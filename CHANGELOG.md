@@ -1,5 +1,10 @@
 # Änderungen
 
+## 3.1.2
+
+- Formular, Listen und Seiten der Veranstaltungen passen sich an dunkle Websites an.
+- Der Flyer zeigt alle Seiten, nicht nur die erste. Weitere Seiten laden erst beim Scrollen.
+
 ## 3.1.1
 
 - Der Abgleich mit Nextcloud und das Formular funktionieren auch auf Websites, die die REST-API nur für angemeldete Personen freigeben (Fehler „401 rest_not_logged_in“). Die Sperre gilt weiter für alle anderen Adressen, und Nextcloud weist sich weiter mit der Signatur aus.

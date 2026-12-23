@@ -101,7 +101,7 @@ Die Liste und die Partnervereine werden nur in Nextcloud gepflegt.
 
 WordPress holt den freigegebenen Flyer (PDF, bis 20 MB) kurz nach dem Veröffentlichen und danach alle 15 Minuten, falls er sich geändert hat. „Flyer jetzt abholen“ in der Übersicht wartet nicht so lange. Ein abgelehnter oder gelöschter Flyer verschwindet auch in WordPress.
 
-Kann der Server PDFs umwandeln (Imagick mit Ghostscript), zeigt die Seite ein fertiges Bild. Sonst zeichnet das mitgelieferte PDF.js die erste Seite im Browser. Ohne JavaScript bleibt ein Link zur PDF. Die Datei liegt öffentlich in `wp-content/uploads/lranm-flyer/`.
+Kann der Server PDFs umwandeln (Imagick mit Ghostscript), zeigt die Seite ein fertiges Bild. Sonst zeichnet das mitgelieferte PDF.js die Seiten im Browser. Ohne JavaScript bleibt ein Link zur PDF. Die Datei liegt öffentlich in `wp-content/uploads/lranm-flyer/`.
 
 ## Statusabfrage (Cron)
 

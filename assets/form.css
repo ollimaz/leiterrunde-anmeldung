@@ -1,18 +1,29 @@
-/* Übernimmt Schrift und Textfarbe des Themes. Akzent über --lranm-accent anpassbar. */
+/* Schrift und Textfarbe kommen vom Theme, Linien und Flächen sind daraus gemischt. So passt das
+ * Formular auf helle und dunkle Seiten. theme.js setzt data-lranm-dark, wenn die Schrift hell ist.
+ * Akzent über --lranm-accent anpassbar. */
 .lranm {
 	--lranm-accent: #b4480a;
-	--lranm-ink: #1f2328;
-	--lranm-soft: #5b626a;
-	--lranm-line: #d9dde1;
-	--lranm-tint: color-mix(in srgb, var(--lranm-accent) 9%, #fff);
+	--lranm-button: var(--lranm-accent);
+	--lranm-bad: #b3261e;
+	--lranm-good: #1d6b36;
+	--lranm-soft: color-mix(in srgb, currentColor 74%, transparent);
+	--lranm-line: color-mix(in srgb, currentColor 18%, transparent);
+	--lranm-edge: color-mix(in srgb, currentColor 48%, transparent);
+	--lranm-tint: color-mix(in srgb, var(--lranm-accent) 12%, transparent);
 	max-width: 36rem;
 	margin-inline: auto;
 	padding: clamp(1.25rem, 5vw, 2.25rem);
 	border: 1px solid var(--lranm-line);
 	border-radius: 20px;
-	background: #fff;
-	color: var(--lranm-ink);
+	background: color-mix(in srgb, currentColor 3%, transparent);
 	line-height: 1.5;
+}
+.lranm[data-lranm-dark] {
+	--lranm-accent: #ff9a5a;
+	--lranm-button: #c4540f;
+	--lranm-bad: #ffa79e;
+	--lranm-good: #86d9a0;
+	color-scheme: dark;
 }
 .lranm *, .lranm *::before, .lranm *::after { box-sizing: border-box; }
 .lranm [hidden] { display: none; }
@@ -33,10 +44,10 @@
 .lranm .lranm-kicker { margin: 0 0 .75rem; color: var(--lranm-soft); font-size: .9rem; }
 .lranm-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .lranm-hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
-.lranm-progress { height: 6px; margin-bottom: 1.75rem; border-radius: 3px; background: #eceef0; }
+.lranm-progress { height: 6px; margin-bottom: 1.75rem; border-radius: 3px; background: var(--lranm-line); }
 .lranm-progress i { display: block; height: 100%; border-radius: 3px; background: var(--lranm-accent); }
 .lranm-note { padding: .8rem 1rem; border-radius: 12px; background: var(--lranm-tint); }
-.lranm .lranm-message { margin: 0 0 1.25rem; padding: .8rem 1rem; border-radius: 12px; background: #fcebeb; color: #7a1516; }
+.lranm .lranm-message { margin: 0 0 1.25rem; padding: .8rem 1rem; border-radius: 12px; background: color-mix(in srgb, var(--lranm-bad) 12%, transparent); color: var(--lranm-bad); }
 
 /* Startansicht */
 .lranm-cta { margin-bottom: 1.5rem; }
@@ -52,6 +63,7 @@
 .lranm-events span { color: var(--lranm-soft); font-size: .95rem; }
 .lranm .lranm-flyer { margin: 1.5rem 0 0; }
 .lranm .lranm-flyer img { display: block; width: auto; max-width: 100%; height: auto; max-height: 85vh; border-radius: 12px; }
+.lranm-flyer > a + a { display: block; margin-top: 1rem; }
 .lranm .lranm-flyer figcaption { margin-top: .4rem; font-size: .9rem; text-align: start; }
 
 /* Felder */
@@ -64,13 +76,15 @@
 .lranm-optional { color: var(--lranm-soft); font-weight: 400; }
 .lranm :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
 	width: 100%; min-height: 3.25rem; margin: 0; padding: .7rem .9rem;
-	border: 1px solid #a9b0b7; border-radius: 12px; box-shadow: none;
-	background: #fff; color: var(--lranm-ink); font: inherit; font-size: max(1rem, 16px);
+	border: 1px solid var(--lranm-edge); border-radius: 12px; box-shadow: none;
+	background: transparent; color: inherit; font: inherit; font-size: max(1rem, 16px);
 }
-.lranm [aria-invalid="true"] { border-color: #b3261e !important; }
+.lranm [aria-invalid="true"] { border-color: var(--lranm-bad) !important; }
+/* Aufgeklappte Listen zeichnet das Betriebssystem, ohne die Farben der Seite. */
+.lranm option { background: Canvas; color: CanvasText; }
 .lranm :is(input, select, textarea, button, a, summary):focus-visible, .lranm-choice:has(:focus-visible) { outline: 3px solid var(--lranm-accent); outline-offset: 2px; }
 .lranm-choice input:focus-visible { outline: none; }
-.lranm-error { color: #b3261e; font-size: .9rem; }
+.lranm-error { color: var(--lranm-bad); font-size: .9rem; }
 .lranm-error:empty { display: none; }
 .lranm-code input { font-family: ui-monospace, monospace; font-size: 1.5rem !important; letter-spacing: .2em; text-align: center; text-transform: uppercase; }
 .lranm-more { margin-top: 1.25rem; }
@@ -79,7 +93,7 @@
 
 /* Antwortkarten */
 .lranm-choices { display: grid; gap: .65rem; }
-.lranm-choice { display: flex; align-items: center; gap: .8rem; min-height: 3.5rem; padding: .8rem 1rem; border: 1px solid #a9b0b7; border-radius: 14px; cursor: pointer; }
+.lranm-choice { display: flex; align-items: center; gap: .8rem; min-height: 3.5rem; padding: .8rem 1rem; border: 1px solid var(--lranm-edge); border-radius: 14px; cursor: pointer; }
 .lranm-choice:has(:checked) { border-color: var(--lranm-accent); background: var(--lranm-tint); box-shadow: inset 0 0 0 1px var(--lranm-accent); }
 .lranm-choice input { flex: none; width: 1.2rem; height: 1.2rem; margin: 0; accent-color: var(--lranm-accent); }
 .lranm-choice span { flex: 1; font-weight: 600; }
@@ -90,13 +104,13 @@ form:has(input[name="member"][value="own"]:checked) .lranm-partner { display: no
 
 /* Knöpfe */
 .lranm .lranm-actions { margin: 1.5rem 0 0; }
-.lranm .lranm-button { width: 100%; min-height: 3.35rem; padding: .8rem 1.5rem; border: 0; border-radius: 14px; background: var(--lranm-accent); color: #fff; font: inherit; font-size: 1.08rem; font-weight: 600; cursor: pointer; }
-.lranm .lranm-button:hover { background: color-mix(in srgb, var(--lranm-accent) 85%, #000); }
+.lranm .lranm-button { width: 100%; min-height: 3.35rem; padding: .8rem 1.5rem; border: 0; border-radius: 14px; background: var(--lranm-button); color: #fff; font: inherit; font-size: 1.08rem; font-weight: 600; cursor: pointer; }
+.lranm .lranm-button:hover { background: color-mix(in srgb, var(--lranm-button) 85%, #000); }
 .lranm[aria-busy="true"] .lranm-button { opacity: .6; cursor: progress; }
 .lranm .lranm-link { min-height: 2.5rem; padding: .4rem 0; border: 0; background: none; color: var(--lranm-soft); font: inherit; text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
-.lranm .lranm-link:hover { color: var(--lranm-ink); }
+.lranm .lranm-link:hover { color: inherit; }
 .lranm-back, .lranm-secondary, .lranm form[data-lranm-restart] { margin-top: .6rem; text-align: center; }
-.lranm .lranm-add { display: flex; justify-content: space-between; gap: 1rem; width: 100%; min-height: 3.25rem; margin: 0 0 1.5rem; padding: .8rem 1rem; border: 1.5px dashed #a9b0b7; border-radius: 14px; background: none; color: inherit; font: inherit; font-weight: 600; text-align: start; cursor: pointer; align-items: center; }
+.lranm .lranm-add { display: flex; justify-content: space-between; gap: 1rem; width: 100%; min-height: 3.25rem; margin: 0 0 1.5rem; padding: .8rem 1rem; border: 1.5px dashed var(--lranm-edge); border-radius: 14px; background: none; color: inherit; font: inherit; font-weight: 600; text-align: start; cursor: pointer; align-items: center; }
 .lranm .lranm-add:hover { border-color: var(--lranm-accent); }
 
 /* Übersicht und Abschluss */
@@ -104,7 +118,7 @@ form:has(input[name="member"][value="own"]:checked) .lranm-partner { display: no
 .lranm-list li > div:first-child { display: grid; flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
 .lranm-list span { color: var(--lranm-soft); font-size: .92rem; }
 .lranm-row-actions { display: flex; gap: 1rem; }
-.lranm-list .is-ok div > span:first-of-type { color: #1d6b36; }
+.lranm-list .is-ok div > span:first-of-type { color: var(--lranm-good); }
 .lranm-list .lranm-total { border-bottom: 0; font-size: 1.1rem; }
 .lranm-check { display: flex; gap: .75rem; align-items: flex-start; }
 .lranm-check input { flex: none; width: 1.35rem; height: 1.35rem; margin: .1rem 0 0; accent-color: var(--lranm-accent); }

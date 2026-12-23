@@ -1100,6 +1100,12 @@ final class Lranm_Tests {
 		$html = Flyer::html( Db::event( $e ) );
 		self::ok( false !== strpos( $html, self::flyer_files()[0] ) && false !== strpos( $html, 'Flyer: Zeltlager' ), 'Flyer wird angezeigt' );
 		self::ok( false !== strpos( Form::shortcode( array( 'event' => $e ) ), 'lranm-flyer' ), 'Flyer steht auf der Seite' );
+		self::ok( false !== strpos( $html, 'data-lranm-pdf=' ), 'Browser kann weitere Seiten zeichnen' );
+		$jpg = Flyer::dir() . '/' . pathinfo( self::flyer_files()[0], PATHINFO_FILENAME ) . '.jpg';
+		imagejpeg( imagecreatetruecolor( 20, 30 ), $jpg );
+		$html = Flyer::html( Db::event( $e ) );
+		self::ok( false !== strpos( $html, '<img ' ) && false !== strpos( $html, 'data-lranm-pdf=' ), 'Erste Seite vom Server, weitere im Browser' );
+		wp_delete_file( $jpg );
 		self::same( 'unchanged', Flyer::refresh( Db::event( $e ) ), 'Unveränderter Flyer wird nicht neu geladen' );
 		self::push( self::event_payload( array( 'title' => 'Neuer Titel' ) ) );
 		self::same( hash( 'sha256', $one ), Db::event( $e )['flyer_sha'], 'Push lässt den Flyer stehen' );

@@ -2,10 +2,12 @@
  * Theme; nur der Akzent ist eigen und über --lranm-accent anpassbar. */
 .lranm-list-events, .lranm-event {
 	--lranm-accent: #b4480a;
+	--lranm-button: var(--lranm-accent);
 	--lranm-line: color-mix(in srgb, currentColor 22%, transparent);
 	--lranm-soft: color-mix(in srgb, currentColor 72%, transparent);
 	font-variant-numeric: tabular-nums;
 }
+[data-lranm-dark]:is(.lranm-list-events, .lranm-event) { --lranm-accent: #ff9a5a; --lranm-button: #c4540f; }
 .lranm-page { padding-block: clamp(2rem, 6vw, 4.5rem); }
 .lranm-page--classic { box-sizing: border-box; max-width: 72rem; margin-inline: auto; padding-inline: 1.25rem; }
 .lranm-page--classic h1 { max-width: none; margin: 0 0 1.5rem; padding: 0; font-size: clamp(2rem, 1.2rem + 3.6vw, 3.5rem); line-height: 1.1; overflow-wrap: anywhere; }
@@ -50,7 +52,7 @@
 
 .lranm-list-events .lranm-all, .lranm-event .lranm-all { margin: 1.75rem 0 0; }
 .lranm-all a { display: inline-block; padding: .75rem 1.4rem; border: 1.5px solid currentColor; font-weight: 600; }
-.lranm-all a:hover { border-color: var(--lranm-accent); background: var(--lranm-accent); color: #fff; }
+.lranm-all a:hover { border-color: var(--lranm-button); background: var(--lranm-button); color: #fff; }
 
 /* Seite einer Veranstaltung */
 .lranm-facts { display: flex; flex-wrap: wrap; gap: 1rem clamp(2rem, 5vw, 4rem); padding-block: 1.25rem !important; border-top: 3px solid currentColor; border-bottom: 1px solid var(--lranm-line); }
@@ -61,6 +63,7 @@
 .lranm-about > :first-child { margin-top: 0; }
 .lranm-event .lranm-flyer { margin: 2rem 0 0; }
 .lranm-event .lranm-flyer img { display: block; width: auto; max-width: 100%; height: auto; }
+.lranm-flyer > a + a { display: block; margin-top: 1.25rem; }
 .lranm-event .lranm-flyer figcaption { margin-top: .5rem; font-size: .9rem; text-align: start; }
 .lranm-over { margin: 0; font-weight: 600; }
 .lranm-event .lranm { scroll-margin-top: 6rem; border-radius: 4px; }

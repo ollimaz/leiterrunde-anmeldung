@@ -245,6 +245,7 @@ final class Page {
 
 	public static function html( array $event, string $extra = '' ): string {
 		wp_enqueue_style( 'lranm-events' );
+		wp_enqueue_script( 'lranm-theme' );
 		$facts = array( __( 'Wann', 'leiterrunde-anmeldung' ) => Event::long_label( $event ) );
 		if ( '' !== $event['location'] ) {
 			$facts[ __( 'Wo', 'leiterrunde-anmeldung' ) ] = $event['location'];

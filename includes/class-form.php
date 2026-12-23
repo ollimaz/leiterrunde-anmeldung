@@ -22,6 +22,7 @@ final class Form {
 	public static function register(): void {
 		add_shortcode( self::SHORTCODE, array( __CLASS__, 'shortcode' ) );
 		wp_register_style( 'lranm-form', LRANM_URL . 'assets/form.css', array(), LRANM_VERSION );
+		wp_register_script( 'lranm-theme', LRANM_URL . 'assets/theme.js', array(), LRANM_VERSION, array( 'in_footer' => true, 'strategy' => 'defer' ) );
 		wp_register_script( 'lranm-form', LRANM_URL . 'assets/form.js', array(), LRANM_VERSION, array( 'in_footer' => true, 'strategy' => 'defer' ) );
 		wp_register_script( 'lranm-flyer', LRANM_URL . 'assets/flyer.js', array(), LRANM_VERSION, array( 'in_footer' => true, 'strategy' => 'defer' ) );
 		wp_register_script( 'lranm-block', LRANM_URL . 'assets/block.js', array( 'wp-blocks', 'wp-element', 'wp-components', 'wp-block-editor' ), LRANM_VERSION, true );
@@ -84,6 +85,7 @@ final class Form {
 		$fixed = trim( (string) $atts['event'] );
 		wp_enqueue_style( 'lranm-form' );
 		wp_enqueue_script( 'lranm-form' );
+		wp_enqueue_script( 'lranm-theme' );
 
 		if ( null !== self::$posted ) {
 			$posted_id  = self::$posted['flow']->data['event'] ?? self::$posted['event']['remote_id'] ?? self::$values['event'] ?? '';

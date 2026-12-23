@@ -58,6 +58,7 @@ final class EventList {
 	public static function shortcode( $atts = array() ): string {
 		$atts = shortcode_atts( array( 'anzahl' => 0, 'vergangene' => 'nein' ), is_array( $atts ) ? $atts : array(), self::SHORTCODE );
 		wp_enqueue_style( 'lranm-events' );
+		wp_enqueue_script( 'lranm-theme' );
 		list( $next, $past ) = self::split();
 		$with_past = in_array( strtolower( (string) $atts['vergangene'] ), array( 'ja', '1', 'true', 'yes' ), true );
 		$limit     = max( 0, (int) $atts['anzahl'] );

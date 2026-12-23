@@ -10,7 +10,8 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * WordPress fragt selbst nach, weil eine Freigabe in Nextcloud keinen Push
  * auslöst. Kann der Server PDFs umwandeln (Imagick mit Ghostscript), entsteht
- * hier ein Bild. Sonst zeichnet PDF.js die erste Seite im Browser.
+ * hier ein Bild der ersten Seite. Alle weiteren Seiten, ohne Imagick auch die
+ * erste, zeichnet PDF.js im Browser.
  */
 final class Flyer {
 
@@ -173,12 +174,10 @@ final class Flyer {
 		$text = esc_html__( 'Flyer als PDF öffnen', 'leiterrunde-anmeldung' );
 		$jpg  = self::path( $event, 'jpg' );
 		$size = $jpg ? wp_getimagesize( $jpg ) : false;
-		if ( $size ) {
-			return '<figure class="lranm-flyer">' . $link . '<img src="' . esc_url( self::url( $jpg ) ) . '" width="' . (int) $size[0] . '" height="' . (int) $size[1]
-				. '" alt="' . esc_attr( $alt ) . '" loading="lazy" decoding="async"></a><figcaption>' . $link . $text . '</a></figcaption></figure>';
-		}
+		$img  = $size ? $link . '<img src="' . esc_url( self::url( $jpg ) ) . '" width="' . (int) $size[0] . '" height="' . (int) $size[1]
+			. '" alt="' . esc_attr( $alt ) . '" loading="lazy" decoding="async"></a>' : '';
 		wp_enqueue_script( 'lranm-flyer' );
 		return '<figure class="lranm-flyer" data-lranm-pdf="' . esc_url( self::url( $pdf ) ) . '" data-lranm-pdfjs="' . esc_url( LRANM_URL . 'assets/pdfjs/' )
-			. '" data-lranm-alt="' . esc_attr( $alt ) . '"><figcaption>' . $link . $text . '</a></figcaption></figure>';
+			. '" data-lranm-alt="' . esc_attr( $alt ) . '">' . $img . '<figcaption>' . $link . $text . '</a></figcaption></figure>';
 	}
 }
