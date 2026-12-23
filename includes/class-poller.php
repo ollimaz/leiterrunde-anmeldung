@@ -10,6 +10,7 @@ final class Poller {
 
 	const HOOK   = 'lranm_cron';
 	const BUDGET = 45; // Sekunden je Lauf.
+	const PAST   = 5; // Vergangene Veranstaltungen je Lauf.
 
 	public static function schedules( $schedules ) {
 		$schedules['lranm_15min'] = array(
@@ -53,12 +54,21 @@ final class Poller {
 			}
 			Mailer::dispatch( $row['reg_id'] );
 		}
-		// Zuletzt, damit Flyer nie Anmeldungen oder Mails aufhalten.
-		foreach ( Db::events() as $event ) {
+		// Zuletzt, damit Flyer und Löschungen nie Anmeldungen oder Mails aufhalten.
+		$events = Db::events();
+		$past   = array_values( array_filter( $events, static fn( $e ) => Event::is_visible( $e ) && Event::is_over( $e ) ) );
+		$groups = max( 1, (int) ceil( count( $past ) / self::PAST ) );
+		$ask    = array(); // Vergangene ändern sich selten: reihum einige je Lauf.
+		foreach ( $past as $i => $event ) {
+			if ( intdiv( $start, 15 * MINUTE_IN_SECONDS ) % $groups === $i % $groups ) {
+				$ask[] = $event['remote_id'];
+			}
+		}
+		foreach ( $events as $event ) {
 			if ( time() - $start > self::BUDGET ) {
 				break;
 			}
-			if ( in_array( Flyer::refresh( $event ), array( 'error', 'unsupported' ), true ) ) {
+			if ( in_array( Flyer::refresh( $event, in_array( $event['remote_id'], $ask, true ) ), array( 'error', 'unsupported' ), true ) ) {
 				break; // Nextcloud antwortet nicht oder kennt den Abruf nicht: nächster Lauf.
 			}
 		}

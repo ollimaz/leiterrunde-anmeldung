@@ -161,6 +161,12 @@ final class Db {
 		$wpdb->update( self::table( 'events' ), array( 'hidden' => $hidden ? 1 : 0 ), array( 'remote_id' => $remote_id ) );
 	}
 
+	/** In Nextcloud gelöscht: nicht mehr zeigen, Anmeldungen bleiben. Ein neuer Push hebt das auf. */
+	public static function event_set_deleted( string $remote_id ): void {
+		global $wpdb;
+		$wpdb->update( self::table( 'events' ), array( 'status' => 'deleted' ), array( 'remote_id' => $remote_id ) );
+	}
+
 	/** Prüfsumme des angezeigten Flyers, leer ohne Flyer. */
 	public static function event_set_flyer( string $remote_id, string $sha ): void {
 		global $wpdb;

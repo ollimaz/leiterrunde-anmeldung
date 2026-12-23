@@ -18,6 +18,7 @@ final class Flyer {
 	const HOOK      = 'lranm_flyer';
 	const MAX_BYTES = 20971520; // Wie in Nextcloud.
 	const WIDTH     = 1400;
+	const GRACE     = 900;
 	const TIMEOUT   = 60; // Große PDFs, als Base64 noch ein Drittel größer.
 
 	/** Kurz nach einem Event-Push abholen; vorher kennt Nextcloud die remote_id nicht. */
@@ -32,14 +33,19 @@ final class Flyer {
 		}
 	}
 
-	/** @return string updated | unchanged | none | unsupported | error */
-	public static function refresh( array $event ): string {
+	/**
+	 * Fragt Nextcloud nach dem Flyer. Kennt Nextcloud die Veranstaltung nicht mehr, wurde sie dort
+	 * gelöscht und verschwindet auch hier.
+	 *
+	 * @param bool $past Auch Vergangene abfragen.
+	 * @return string updated | unchanged | none | deleted | unsupported | error
+	 */
+	public static function refresh( array $event, bool $past = false ): string {
 		if ( ! Event::is_visible( $event ) ) {
 			self::remove( $event );
 			return 'none';
 		}
-		$ends = Event::ends_at( $event );
-		if ( null !== $ends && $ends < time() ) {
+		if ( ! $past && Event::is_over( $event ) ) {
 			return 'unchanged';
 		}
 		$known = self::path( $event, 'pdf' ) ? (string) $event['flyer_sha'] : '';
@@ -63,7 +69,13 @@ final class Flyer {
 			}
 			if ( 'unknown event' === $res['error'] ) {
 				self::remove( $event );
-				return 'none';
+				// Kurz nach einem Push kennt Nextcloud die remote_id manchmal noch nicht.
+				if ( (int) $event['updated_at'] > time() - self::GRACE ) {
+					return 'none';
+				}
+				Db::event_set_deleted( $event['remote_id'] );
+				Page::sync( $event['remote_id'] );
+				return 'deleted';
 			}
 			return 'error';
 		}

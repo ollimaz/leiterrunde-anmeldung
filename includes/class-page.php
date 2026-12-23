@@ -157,7 +157,7 @@ final class Page {
 	/** @return int[] Beiträge mit diesem Namen, auf Wunsch nur aus einem Jahr. */
 	private static function find( string $slug, string $year = '' ): array {
 		global $wpdb;
-		$sql = "SELECT p.ID FROM {$wpdb->posts} p JOIN " . Db::table( 'events' ) . ' e ON e.post_id = p.ID WHERE p.post_type = %s AND p.post_name = %s AND e.start_date LIKE %s ORDER BY p.ID';
+		$sql = "SELECT p.ID FROM {$wpdb->posts} p JOIN " . Db::table( 'events' ) . ' e ON e.post_id = p.ID WHERE p.post_type = %s AND p.post_name = %s AND e.start_date LIKE %s AND e.status <> \'deleted\' ORDER BY p.ID';
 		return array_map( 'intval', $wpdb->get_col( $wpdb->prepare( $sql, self::TYPE, $slug, $wpdb->esc_like( $year ) . '%' ) ) );
 	}
 

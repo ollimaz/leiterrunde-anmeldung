@@ -170,12 +170,12 @@ final class Admin {
 		exit;
 	}
 
-	/** Flyer sofort abholen statt auf den nächsten Lauf zu warten. */
+	/** Flyer und Löschungen sofort abholen statt auf den nächsten Lauf zu warten. */
 	public static function flyer(): void {
 		self::guard( 'lranm_flyer' );
 		$found = array();
 		foreach ( Db::events() as $event ) {
-			$found[] = Flyer::refresh( $event );
+			$found[] = Flyer::refresh( $event, true );
 			if ( in_array( end( $found ), array( 'error', 'unsupported' ), true ) ) {
 				break;
 			}
@@ -183,9 +183,9 @@ final class Admin {
 		if ( in_array( 'unsupported', $found, true ) ) {
 			$msg = array( 'warning', __( 'Diese Nextcloud-App kann noch keine Flyer weitergeben.', 'leiterrunde-anmeldung' ) );
 		} elseif ( in_array( 'error', $found, true ) ) {
-			$msg = array( 'error', __( 'Die Flyer konnten nicht abgeholt werden. Bitte „Verbindung testen“ in den Einstellungen.', 'leiterrunde-anmeldung' ) );
+			$msg = array( 'error', __( 'Der Abgleich hat nicht geklappt. Bitte „Verbindung testen“ in den Einstellungen.', 'leiterrunde-anmeldung' ) );
 		} else {
-			$msg = array( 'success', __( 'Die Flyer sind auf dem Stand von Nextcloud.', 'leiterrunde-anmeldung' ) );
+			$msg = array( 'success', __( 'Flyer und gelöschte Veranstaltungen sind auf dem Stand von Nextcloud.', 'leiterrunde-anmeldung' ) );
 		}
 		set_transient( 'lranm_flyer_' . get_current_user_id(), $msg, MINUTE_IN_SECONDS );
 		wp_safe_redirect( admin_url( 'admin.php?page=lranm' ) );
@@ -229,15 +229,21 @@ final class Admin {
 			);
 			foreach ( $events as $e ) {
 				$titles[ $e['remote_id'] ] = $e['title'];
-				$state = $states[ Event::state( $e ) ];
+				$gone  = 'deleted' === $e['status'];
+				$state = $gone ? __( 'in Nextcloud gelöscht', 'leiterrunde-anmeldung' ) : $states[ Event::state( $e ) ];
 				$url   = Page::url( $e );
-				echo '<tr><td><strong>' . esc_html( $e['title'] ) . '</strong>' . ( '' !== $url ? '<br><a href="' . esc_url( $url ) . '">' . esc_html__( 'Seite ansehen', 'leiterrunde-anmeldung' ) . '</a>' : '' ) . '</td><td>' . esc_html( Event::range_label( $e ) ) . '</td><td>' . esc_html( $state ) . '</td><td><code>[leiterrunde_anmeldung event="' . esc_html( $e['remote_id'] ) . '"]</code></td><td>' . esc_html( '' !== $e['flyer_sha'] ? __( 'vorhanden', 'leiterrunde-anmeldung' ) : '–' ) . '</td><td>' . esc_html( self::time( $e['updated_at'] ) ) . '</td><td><form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="lranm_toggle"><input type="hidden" name="event" value="' . esc_attr( $e['remote_id'] ) . '"><input type="hidden" name="hidden" value="' . ( (int) $e['hidden'] ? '' : '1' ) . '">';
+				echo '<tr><td><strong>' . esc_html( $e['title'] ) . '</strong>' . ( '' !== $url ? '<br><a href="' . esc_url( $url ) . '">' . esc_html__( 'Seite ansehen', 'leiterrunde-anmeldung' ) . '</a>' : '' ) . '</td><td>' . esc_html( Event::range_label( $e ) ) . '</td><td>' . esc_html( $state ) . '</td><td><code>[leiterrunde_anmeldung event="' . esc_html( $e['remote_id'] ) . '"]</code></td><td>' . esc_html( '' !== $e['flyer_sha'] ? __( 'vorhanden', 'leiterrunde-anmeldung' ) : '–' ) . '</td><td>' . esc_html( self::time( $e['updated_at'] ) ) . '</td><td>';
+				if ( $gone ) {
+					echo '</td></tr>';
+					continue;
+				}
+				echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="lranm_toggle"><input type="hidden" name="event" value="' . esc_attr( $e['remote_id'] ) . '"><input type="hidden" name="hidden" value="' . ( (int) $e['hidden'] ? '' : '1' ) . '">';
 				wp_nonce_field( 'lranm_toggle_' . $e['remote_id'] );
 				echo '<button class="button button-small">' . esc_html( (int) $e['hidden'] ? __( 'Einblenden', 'leiterrunde-anmeldung' ) : __( 'Ausblenden', 'leiterrunde-anmeldung' ) ) . '</button></form></td></tr>';
 			}
 			echo '</tbody></table><form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" style="margin-top:1em"><input type="hidden" name="action" value="lranm_flyer">';
 			wp_nonce_field( 'lranm_flyer' );
-			echo '<button class="button">' . esc_html__( 'Flyer jetzt abholen', 'leiterrunde-anmeldung' ) . '</button></form>';
+			echo '<button class="button">' . esc_html__( 'Jetzt mit Nextcloud abgleichen', 'leiterrunde-anmeldung' ) . '</button></form>';
 		}
 
 		echo '<h2>' . esc_html__( 'Lokaler Anmeldestatus', 'leiterrunde-anmeldung' ) . '</h2><p>' . esc_html__( 'Die vollständigen Anmeldungen liegen in Nextcloud. Hier steht nur, was für E-Mails und Statusabfrage nötig ist.', 'leiterrunde-anmeldung' ) . '</p>';

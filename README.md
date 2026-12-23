@@ -55,6 +55,8 @@ Jede Veranstaltung, die Nextcloud sendet, bekommt von selbst eine Seite:
 
 Titel, Termin und Ort kommen immer aus Nextcloud. Im Menü des Plugins unter **Seiten der Veranstaltungen** lassen sich je Seite ein eigener Text und ein Beitragsbild ergänzen; beides bleibt beim nächsten Abgleich erhalten. Wird ein Termin in ein anderes Jahr verschoben, leitet die alte Adresse weiter. Ausgeblendete Veranstaltungen haben keine öffentliche Seite.
 
+Wird eine Veranstaltung in Nextcloud gelöscht, verschwindet sie samt Seite und Flyer auch von der Website. WordPress merkt das bei der Abfrage alle 15 Minuten, bei vergangenen Veranstaltungen nach und nach. „Jetzt mit Nextcloud abgleichen“ in der Übersicht prüft alle sofort. Anmeldungen bleiben bis zum Ende der Löschfrist gespeichert. Ist Nextcloud nur nicht erreichbar, bleibt alles stehen.
+
 Die Adressen brauchen „sprechende“ Permalinks (Einstellungen → Permalinks, nicht „Einfach“). Block-Themes können die beiden Vorlagen im Website-Editor anpassen, klassische Themes mit `single-lranm_event.php` und `archive-lranm_event.php`. Die Akzentfarbe lässt sich über `--lranm-accent` setzen.
 
 ### Umstieg von Version 1.x
@@ -99,7 +101,7 @@ Die Liste und die Partnervereine werden nur in Nextcloud gepflegt.
 
 ### Flyer
 
-WordPress holt den freigegebenen Flyer (PDF, bis 20 MB) kurz nach dem Veröffentlichen und danach alle 15 Minuten, falls er sich geändert hat. „Flyer jetzt abholen“ in der Übersicht wartet nicht so lange. Ein abgelehnter oder gelöschter Flyer verschwindet auch in WordPress.
+WordPress holt den freigegebenen Flyer (PDF, bis 20 MB) kurz nach dem Veröffentlichen und danach alle 15 Minuten, falls er sich geändert hat. „Jetzt mit Nextcloud abgleichen“ in der Übersicht wartet nicht so lange. Ein abgelehnter oder gelöschter Flyer verschwindet auch in WordPress.
 
 Kann der Server PDFs umwandeln (Imagick mit Ghostscript), zeigt die Seite ein fertiges Bild. Sonst zeichnet das mitgelieferte PDF.js die Seiten im Browser. Ohne JavaScript bleibt ein Link zur PDF. Die Datei liegt öffentlich in `wp-content/uploads/lranm-flyer/`.
 

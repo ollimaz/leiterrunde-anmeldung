@@ -1,5 +1,10 @@
 # Änderungen
 
+## 3.1.3
+
+- In Nextcloud gelöschte Veranstaltungen verschwinden mit Seite und Flyer von selbst auch von der Website, spätestens nach etwa 15 Minuten. Vergangene Veranstaltungen folgen nach und nach.
+- „Jetzt mit Nextcloud abgleichen“ in der Übersicht ersetzt „Flyer jetzt abholen“ und prüft Flyer und Löschungen sofort.
+
 ## 3.1.2
 
 - Formular, Listen und Seiten der Veranstaltungen passen sich an dunkle Websites an.

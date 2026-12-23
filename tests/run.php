@@ -1256,6 +1256,67 @@ final class Lranm_Tests {
 		wp_set_current_user( $user );
 		$wp->query_vars = $vars;
 	}
+
+	private static function age_events(): void {
+		global $wpdb;
+		$wpdb->query( 'UPDATE ' . Db::table( 'events' ) . ' SET updated_at = updated_at - 3600' );
+	}
+
+	public static function test_18_deleted_in_nextcloud(): void {
+		self::clear_flyers();
+		$gone = array( 'event_flyer' => array( 404, array( 'error' => 'unknown event' ) ) );
+		$a    = self::event_on( 1, 'Sommerfest', gmdate( 'Y-m-d', time() + 20 * DAY_IN_SECONDS ) );
+		$e    = $a['remote_id'];
+		self::nc( array( 'event_flyer' => self::flyer_reply( "%PDF-1.4\nEins" ) ) );
+		self::same( 'updated', Flyer::refresh( $a ), 'Flyer da' );
+		self::nc( $gone );
+		self::same( 'none', Flyer::refresh( Db::event( $e ) ), 'Kurz nach dem Push noch nicht als gelöscht werten' );
+		self::same( 'publish', get_post_status( (int) $a['post_id'] ), 'Seite bleibt vorerst' );
+
+		self::nc( array( 'event_flyer' => self::flyer_reply( "%PDF-1.4\nEins" ) ) );
+		Flyer::refresh( Db::event( $e ) );
+		self::age_events();
+		foreach ( array( array( 404, array( 'error' => 'not found' ) ), array( 500, array() ), array( 401, array( 'error' => 'unauthorized' ) ), new WP_Error( 'http', 'cURL error 7: x' ) ) as $n => $reply ) {
+			self::nc( array( 'event_flyer' => $reply ) );
+			Flyer::refresh( Db::event( $e ) );
+			self::same( 'publish', get_post_status( (int) $a['post_id'] ), "Störung $n nimmt nichts offline" );
+		}
+		self::nc( $gone );
+		Poller::run();
+		$x = Db::event( $e );
+		self::same( 'deleted', $x['status'], 'Löschung erkannt' );
+		self::same( 'draft', get_post_status( (int) $a['post_id'] ), 'Seite nicht mehr öffentlich' );
+		self::same( array(), self::flyer_files(), 'Flyer-Datei gelöscht' );
+		self::ok( false === strpos( EventList::shortcode(), 'Sommerfest' ), 'Nicht mehr in der Liste' );
+		self::ok( ! Event::is_open( $x ) && false === strpos( Form::shortcode( array( 'event' => $e ) ), 'Jetzt anmelden' ), 'Keine Anmeldung mehr' );
+		$n = count( self::$http );
+		Flyer::refresh( $x, true );
+		self::same( $n, count( self::$http ), 'Gelöschte nicht weiter abfragen' );
+
+		$b = self::event_on( 2, 'Sommerfest', $a['start_date'] );
+		self::same( get_post( (int) $a['post_id'] )->post_name, get_post( (int) $b['post_id'] )->post_name, 'Neu angelegt bekommt dieselbe Adresse' );
+
+		$a = self::event_on( 1, 'Sommerfest', $a['start_date'] );
+		self::same( 'publish', get_post_status( (int) $a['post_id'] ), 'Erneut veröffentlicht: wieder da' );
+		self::ok( get_post( (int) $a['post_id'] )->post_name !== get_post( (int) $b['post_id'] )->post_name, 'Adressen bleiben eindeutig' );
+	}
+
+	public static function test_19_deleted_past(): void {
+		for ( $i = 1; $i <= 12; $i++ ) {
+			self::event_on( $i, "Alt $i", '2020-01-' . sprintf( '%02d', $i ) );
+		}
+		self::age_events();
+		self::nc( array( 'event_flyer' => array( 200, array( 'ok' => true, 'flyer' => null ) ) ) );
+		Poller::run();
+		$n = count( self::$http );
+		self::ok( $n >= 4 && $n <= 5, "Je Lauf nur einige Vergangene ($n)" );
+		self::nc( array( 'event_flyer' => array( 404, array( 'error' => 'unknown event' ) ) ) );
+		foreach ( Db::events() as $event ) {
+			self::same( 'unchanged', Flyer::refresh( $event ), 'Ohne Auftrag keine Abfrage' );
+			self::same( 'deleted', Flyer::refresh( $event, true ), 'Vergangene gelöscht' );
+		}
+		self::ok( false === strpos( EventList::shortcode( array( 'vergangene' => 'ja' ) ), 'Alt ' ), 'Übersicht leer' );
+	}
 }
 
 Lranm_Tests::run();
