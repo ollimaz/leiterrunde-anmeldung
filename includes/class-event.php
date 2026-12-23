@@ -1,0 +1,316 @@
+<?php
+namespace LeiterrundeAnmeldung;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/** Prüfung eingehender Event-Pushes und Regeln zur Anzeige. */
+final class Event {
+
+	const FIELD_TYPES = array( 'text', 'textarea', 'email', 'tel', 'number', 'date', 'select', 'checkbox' );
+	const MAX_FIELDS  = 50;
+
+	/**
+	 * Push in eine Tabellenzeile übersetzen.
+	 *
+	 * @throws \InvalidArgumentException Bei ungültigen Daten (nur Feldname, keine Werte).
+	 */
+	public static function from_push( array $p ): array {
+		if ( ! is_int( $p['id'] ?? null ) || $p['id'] < 1 ) {
+			throw new \InvalidArgumentException( 'id' );
+		}
+		$title = self::str( $p, 'title', 255 );
+		if ( '' === $title ) {
+			throw new \InvalidArgumentException( 'title' );
+		}
+		foreach ( array( 'fee', 'capacity' ) as $k ) {
+			if ( isset( $p[ $k ] ) && ( ! is_numeric( $p[ $k ] ) || $p[ $k ] < 0 || $p[ $k ] > 1000000 ) ) {
+				throw new \InvalidArgumentException( $k );
+			}
+		}
+		$description = $p['description'] ?? '';
+		if ( ! is_string( $description ) || strlen( $description ) > 65536 ) {
+			throw new \InvalidArgumentException( 'description' );
+		}
+		return array(
+			'nc_id'        => $p['id'],
+			'title'        => $title,
+			'description'  => sanitize_textarea_field( $description ),
+			'start_date'   => self::date( $p, 'start_date' ),
+			'end_date'     => self::date( $p, 'end_date' ),
+			'location'     => self::str( $p, 'location', 255 ),
+			'fee'          => isset( $p['fee'] ) ? number_format( (float) $p['fee'], 2, '.', '' ) : null,
+			'capacity'     => isset( $p['capacity'] ) ? (int) $p['capacity'] : null,
+			'reg_deadline' => self::date( $p, 'reg_deadline' ),
+			'reg_fields'   => wp_json_encode( self::fields( $p['reg_fields'] ?? array() ) ),
+			'event_type'   => self::str( $p, 'event_type', 100 ),
+			'audience'     => in_array( $p['audience'] ?? null, array( 'kids', 'youth', 'both' ), true ) ? $p['audience'] : '',
+			'presale'      => wp_json_encode( self::presale( $p['presale'] ?? null ) ),
+			'options'      => wp_json_encode( self::parse_options( $p ) ),
+			// Nextcloud sendet nur beim Veröffentlichen und ohne Status. Kommt
+			// doch einer mit, wird alles außer „published“ nicht angezeigt.
+			'status'       => isset( $p['status'] ) ? ( 'published' === $p['status'] ? 'published' : 'draft' ) : 'published',
+		);
+	}
+
+	private static function str( array $p, string $key, int $max ): string {
+		$v = $p[ $key ] ?? '';
+		if ( ! is_string( $v ) ) {
+			throw new \InvalidArgumentException( $key ); // phpcs:ignore WordPress.Security.EscapeOutput
+		}
+		$v = sanitize_text_field( $v );
+		if ( mb_strlen( $v ) > $max ) {
+			throw new \InvalidArgumentException( $key ); // phpcs:ignore WordPress.Security.EscapeOutput
+		}
+		return $v;
+	}
+
+	private static function date( array $p, string $key ): string {
+		$v = $p[ $key ] ?? '';
+		if ( '' !== $v && ! Input::is_date( $v ) ) {
+			throw new \InvalidArgumentException( $key ); // phpcs:ignore WordPress.Security.EscapeOutput
+		}
+		return $v;
+	}
+
+	/** Werte unverändert übernehmen, aber Typen erzwingen. */
+	private static function presale( $v ): array {
+		if ( null === $v ) {
+			return array( 'enabled' => false, 'until' => null, 'verification_valid_days' => null );
+		}
+		if ( ! is_array( $v ) || ! is_bool( $v['enabled'] ?? null ) ) {
+			throw new \InvalidArgumentException( 'presale' );
+		}
+		$until = $v['until'] ?? null;
+		$days  = $v['verification_valid_days'] ?? null;
+		if ( ( null !== $until && '' !== $until && ! Input::is_date( $until ) ) || ( null !== $days && ! is_int( $days ) ) ) {
+			throw new \InvalidArgumentException( 'presale' );
+		}
+		return array( 'enabled' => $v['enabled'], 'until' => $until, 'verification_valid_days' => $days );
+	}
+
+	/** Anmeldestart, Pause, Ticketarten und Mitgliederprüfung. Fehlen bei älteren Nextcloud-Apps. */
+	private static function parse_options( array $p ): array {
+		$out = array( 'starts_at' => null, 'paused' => false, 'tickets' => array(), 'own_list' => false, 'groups' => array() );
+		$reg = $p['registration'] ?? array();
+		$at  = is_array( $reg ) ? ( $reg['starts_at'] ?? null ) : false;
+		if ( ( null !== $at && ( ! is_int( $at ) || $at < 0 ) ) || ! is_bool( $reg['paused'] ?? false ) ) {
+			throw new \InvalidArgumentException( 'registration' );
+		}
+		$out['starts_at'] = $at;
+		$out['paused']    = $reg['paused'] ?? false;
+
+		$tickets = $p['tickets'] ?? array();
+		if ( ! is_array( $tickets ) || count( $tickets ) > 12 ) {
+			throw new \InvalidArgumentException( 'tickets' );
+		}
+		foreach ( $tickets as $t ) {
+			$price = is_array( $t ) ? ( $t['price'] ?? null ) : null;
+			$id    = is_array( $t ) ? ( $t['id'] ?? null ) : null;
+			$label = is_array( $t ) ? ( $t['label'] ?? '' ) : null;
+			if ( ! is_string( $id ) || ! preg_match( '/^[a-z0-9]{1,32}$/D', $id ) || Ticket::REGULAR === $id || ! is_string( $label ) || mb_strlen( $label ) > 100
+				|| ( ! is_int( $price ) && ! is_float( $price ) ) || $price < 0 || $price > 1000000 ) {
+				throw new \InvalidArgumentException( 'tickets' );
+			}
+			$out['tickets'][] = array( 'id' => $id, 'label' => sanitize_text_field( $label ), 'price' => number_format( (float) $price, 2, '.', '' ) );
+		}
+
+		$m      = $p['membership'] ?? array();
+		$groups = is_array( $m ) ? ( $m['groups'] ?? array() ) : null;
+		if ( ! is_array( $groups ) || count( $groups ) > 50 || ! is_bool( $m['own_list'] ?? false ) ) {
+			throw new \InvalidArgumentException( 'membership' );
+		}
+		foreach ( $groups as $g ) {
+			// Unverändert übernehmen: Nextcloud vergleicht den Namen genau.
+			if ( ! is_string( $g ) || '' === $g || mb_strlen( $g ) > 200 || ! mb_check_encoding( $g, 'UTF-8' ) ) {
+				throw new \InvalidArgumentException( 'membership' );
+			}
+			$out['groups'][] = $g;
+		}
+		$out['own_list'] = $m['own_list'] ?? false;
+		return $out;
+	}
+
+	/** reg_fields ist nicht vertrauenswürdig: harte Grenzen, sonst Ablehnung. */
+	private static function fields( $v ): array {
+		if ( ! is_array( $v ) || count( $v ) > self::MAX_FIELDS ) {
+			throw new \InvalidArgumentException( 'reg_fields' );
+		}
+		$out = array();
+		foreach ( $v as $f ) {
+			$key   = is_array( $f ) ? ( $f['key'] ?? null ) : null;
+			$label = is_array( $f ) ? ( $f['label'] ?? null ) : null;
+			$type  = is_array( $f ) ? ( $f['type'] ?? null ) : null;
+			if ( ! is_string( $key ) || ! preg_match( '/^[a-z0-9_]{1,64}$/D', $key ) || isset( $out[ $key ] )
+				|| ! is_string( $label ) || '' === trim( $label ) || mb_strlen( $label ) > 300
+				|| ! in_array( $type, self::FIELD_TYPES, true ) ) {
+				throw new \InvalidArgumentException( 'reg_fields' );
+			}
+			$field = array(
+				'key'      => $key,
+				'label'    => sanitize_text_field( $label ),
+				'type'     => $type,
+				'required' => ! empty( $f['required'] ),
+			);
+			if ( 'select' === $type ) {
+				$options = $f['options'] ?? null;
+				if ( ! is_array( $options ) || ! $options || count( $options ) > 100 ) {
+					throw new \InvalidArgumentException( 'reg_fields' );
+				}
+				foreach ( $options as $o ) {
+					if ( ! is_scalar( $o ) || mb_strlen( (string) $o ) > 200 ) {
+						throw new \InvalidArgumentException( 'reg_fields' );
+					}
+					$field['options'][] = sanitize_text_field( (string) $o );
+				}
+			}
+			$out[ $key ] = $field;
+		}
+		return array_values( $out );
+	}
+
+	/* -------------------------------------------------------------- Regeln */
+
+	public static function today(): string {
+		return wp_date( 'Y-m-d' );
+	}
+
+	public static function reg_fields( array $event ): array {
+		$f = json_decode( (string) $event['reg_fields'], true );
+		return is_array( $f ) ? $f : array();
+	}
+
+	/** Nur veröffentlichte, nicht ausgeblendete Events mit vollständigen Daten. */
+	public static function is_visible( ?array $event ): bool {
+		return null !== $event
+			&& 'published' === $event['status']
+			&& ! (int) $event['hidden']
+			&& '' !== $event['title']
+			&& '' !== $event['remote_id']
+			&& Input::is_date( $event['start_date'] )
+			&& is_array( json_decode( (string) $event['reg_fields'], true ) );
+	}
+
+	/** @return array{starts_at:?int,paused:bool,tickets:array,own_list:bool,groups:string[]} */
+	public static function options( array $event ): array {
+		$o = json_decode( (string) ( $event['options'] ?? '' ), true );
+		return ( is_array( $o ) ? $o : array() ) + array( 'starts_at' => null, 'paused' => false, 'tickets' => array(), 'own_list' => false, 'groups' => array() );
+	}
+
+	/**
+	 * hidden | closed | paused | soon | open. Der Anmeldeschluss gilt einschließlich.
+	 */
+	public static function state( ?array $event, ?int $now = null ): string {
+		if ( ! self::is_visible( $event ) ) {
+			return 'hidden';
+		}
+		$now  = $now ?? time();
+		$last = '' !== $event['reg_deadline'] ? $event['reg_deadline'] : $event['start_date'];
+		if ( wp_date( 'Y-m-d', $now ) > $last ) {
+			return 'closed';
+		}
+		$o = self::options( $event );
+		if ( null !== $o['starts_at'] && $now < $o['starts_at'] ) {
+			return 'soon';
+		}
+		return $o['paused'] ? 'paused' : 'open';
+	}
+
+	public static function is_open( ?array $event, ?int $now = null ): bool {
+		return 'open' === self::state( $event, $now );
+	}
+
+	/** Datum des laufenden Vorverkaufs (einschließlich) oder null. Nur für Texte. */
+	public static function presale_until( array $event, ?string $today = null ): ?string {
+		$p = json_decode( (string) $event['presale'], true );
+		if ( ! is_array( $p ) || true !== ( $p['enabled'] ?? null ) || ! Input::is_date( $p['until'] ?? null ) ) {
+			return null;
+		}
+		return $p['until'] >= ( $today ?? self::today() ) ? $p['until'] : null;
+	}
+
+	/** Preis dieser Anmeldung; ältere Einträge ohne Preis kosten den Beitrag des Events. */
+	public static function price( array $row, array $event ): float {
+		return (float) ( $row['price'] ?? $event['fee'] );
+	}
+
+	/** Muss oder darf nach einer Mitgliedschaft gefragt werden? */
+	public static function asks_member( array $event ): bool {
+		$o = self::options( $event );
+		return ( $o['own_list'] || $o['groups'] )
+			&& ( null !== self::presale_until( $event ) || isset( Ticket::all( $event )[ Ticket::MEMBER ] ) );
+	}
+
+	public static function ends_at( array $event ): ?int {
+		$date = '' !== $event['end_date'] ? $event['end_date'] : $event['start_date'];
+		if ( '' === $date ) {
+			return null;
+		}
+		return ( new \DateTimeImmutable( $date . ' 23:59:59', wp_timezone() ) )->getTimestamp();
+	}
+
+	/** Der letzte Tag gehört noch dazu. */
+	public static function is_over( array $event ): bool {
+		return max( $event['start_date'], $event['end_date'] ) < self::today();
+	}
+
+	private static function format( string $format, string $date ): string {
+		return self::german_date( $format, ( new \DateTimeImmutable( $date . ' 12:00', wp_timezone() ) )->getTimestamp() );
+	}
+
+	/** Wie wp_date(), aber immer deutsch: Auch die übrigen Texte sind es, egal welche Sprache die Website hat. */
+	public static function german_date( string $format, int $time ): string {
+		$months = array( 1 => 'Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember' );
+		$days   = array( 'Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag' );
+		$out    = '';
+		foreach ( str_split( $format ) as $c ) {
+			$out .= 'F' === $c ? $months[ (int) wp_date( 'n', $time ) ] : ( 'l' === $c ? $days[ (int) wp_date( 'w', $time ) ] : ( ctype_alpha( $c ) ? wp_date( $c, $time ) : $c ) );
+		}
+		return $out;
+	}
+
+	/** „Freitag, 2. Juli 2027“ */
+	public static function day_label( string $date ): string {
+		return self::format( 'l, j. F Y', $date );
+	}
+
+	/**
+	 * Tage und Monat getrennt: ['1.–5.', 'Juli 2027'], über Monatsgrenzen
+	 * ['28.7.–3.8.', '2027'].
+	 */
+	public static function date_parts( array $event, bool $year = true ): array {
+		$a = $event['start_date'];
+		$b = $event['end_date'] > $a ? $event['end_date'] : $a;
+		if ( substr( $a, 0, 7 ) === substr( $b, 0, 7 ) ) {
+			$days = self::format( 'j.', $a );
+			return array( $a === $b ? $days : $days . '–' . self::format( 'j.', $b ), self::format( $year ? 'F Y' : 'F', $a ) );
+		}
+		if ( substr( $a, 0, 4 ) === substr( $b, 0, 4 ) ) {
+			return array( self::format( 'j.n.', $a ) . '–' . self::format( 'j.n.', $b ), $year ? self::format( 'Y', $a ) : '' );
+		}
+		return array( self::format( 'j.n.', $a ) . '–' . self::format( 'j.n.', $b ), self::format( 'Y', $a ) . '/' . self::format( 'y', $b ) );
+	}
+
+	/** „1. bis 5. Juli 2027“ */
+	public static function long_label( array $event ): string {
+		$a = $event['start_date'];
+		$b = $event['end_date'];
+		if ( $b <= $a ) {
+			return self::day_label( $a );
+		}
+		$from = substr( $a, 0, 7 ) === substr( $b, 0, 7 ) ? 'j.' : ( substr( $a, 0, 4 ) === substr( $b, 0, 4 ) ? 'j. F' : 'j. F Y' );
+		/* translators: 1: erster Tag, 2: letzter Tag */
+		return sprintf( __( '%1$s bis %2$s', 'leiterrunde-anmeldung' ), self::format( $from, $a ), self::format( 'j. F Y', $b ) );
+	}
+
+	public static function date_label( string $date ): string {
+		return Input::is_date( $date ) ? substr( $date, 8, 2 ) . '.' . substr( $date, 5, 2 ) . '.' . substr( $date, 0, 4 ) : '';
+	}
+
+	public static function range_label( array $event ): string {
+		$from = self::date_label( $event['start_date'] );
+		$to   = self::date_label( $event['end_date'] );
+		return '' === $to || $to === $from ? $from : $from . ' – ' . $to;
+	}
+}

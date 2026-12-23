@@ -1,0 +1,197 @@
+# Leiterrunde Anmeldung
+
+Öffentliches Anmeldeformular für Veranstaltungen aus den Nextcloud-Apps `leiterrunde` und `leiterrunde_veranstaltungen`. Nextcloud ist führend für Veranstaltungen, Familien, Vorverkauf, Status und Zahlungsreferenzen. WordPress zeigt das Formular, verschickt E-Mails und leitet signierte Anfragen weiter. Der Browser spricht nie direkt mit Nextcloud.
+
+Voraussetzungen: WordPress 6.2 oder neuer, PHP 8.1 oder neuer, HTTPS.
+
+## Benötigte Nextcloud-Version
+
+Das Plugin braucht diese Fähigkeiten von `leiterrunde_veranstaltungen`:
+
+- `family_lookup` liefert `challenge_token` und verschickt den Code
+- `family_verify`
+- `registration` liefert `status` (`active` oder `pending`)
+- `registration_status`
+- `presale` im Event-Push
+- `membership_group` für die Mitglieds-Angabe (ab 0.0.11)
+- Anmeldestart, Pause, Ticketarten und `member_check` (ab 0.0.13)
+- `event_flyer` für den Flyer (ab 0.0.11)
+
+Vorhanden sind sie ab `leiterrunde_veranstaltungen` 0.0.10. Mit einer älteren App gilt:
+
+- Familien werden nie als verifiziert behandelt. Der Token, den die alte App ohne Code-Prüfung liefert, wird absichtlich verworfen.
+- Jede Anmeldung bleibt in WordPress „vorgemerkt“, weil die App keinen Status meldet und nicht abgefragt werden kann.
+
+Der Knopf „Verbindung testen“ in den Einstellungen erkennt diesen Fall.
+
+## Installation
+
+1. Ordner `leiterrunde-anmeldung` nach `wp-content/plugins/` legen und aktivieren.
+2. In `wp-config.php` eintragen (oberhalb von „That's all, stop editing“):
+
+   ```php
+   define( 'LR_NC_SYNC_URL', 'https://cloud.example.org/index.php/apps/leiterrunde/api/sync' );
+   define( 'LR_SHARED_SECRET', '...' ); // aus den Nextcloud-Einstellungen
+   ```
+
+   Alternativ geht beides unter „Anmeldungen → Einstellungen“. Konstanten haben Vorrang.
+3. In Nextcloud als Website-Adresse die Basis-URL von WordPress eintragen, ohne Pfad.
+4. In WordPress unter „Einstellungen → Allgemein“ die Zeitzone „Berlin“ wählen. Anmeldeschluss und Vorverkauf richten sich danach.
+5. „Verbindung testen“ klicken.
+6. Veranstaltung in Nextcloud veröffentlichen. Sie erscheint unter „Anmeldungen“.
+7. Block „Leiterrunde Anmeldung“ oder Shortcode auf einer Seite einfügen:
+
+   - `[leiterrunde_anmeldung]` zeigt die offene Veranstaltung, bei mehreren eine Auswahl.
+   - `[leiterrunde_anmeldung event="evt-…"]` zeigt genau eine. Die Kennung steht in der Übersicht.
+
+   - `[leiterrunde_veranstaltungen]` listet alle kommenden Veranstaltungen, darunter ein Knopf zur Übersicht. `anzahl="3"` begrenzt die Liste, `vergangene="ja"` zeigt auch die vergangenen.
+
+### Seiten der Veranstaltungen (seit 3.1.0)
+
+Jede Veranstaltung, die Nextcloud sendet, bekommt von selbst eine Seite:
+
+- `/veranstaltung/2027/zeltlager/`: Termin, Ort, Beschreibung, Flyer und Anmeldung.
+- `/veranstaltungen/`: alle kommenden und darunter alle vergangenen, nach Jahren. Ältere laden beim Scrollen nach, ohne JavaScript über einen Link. Eine eigene Seite mit dieser Adresse hat Vorrang.
+
+Titel, Termin und Ort kommen immer aus Nextcloud. Im Menü des Plugins unter **Seiten der Veranstaltungen** lassen sich je Seite ein eigener Text und ein Beitragsbild ergänzen; beides bleibt beim nächsten Abgleich erhalten. Wird ein Termin in ein anderes Jahr verschoben, leitet die alte Adresse weiter. Ausgeblendete Veranstaltungen haben keine öffentliche Seite.
+
+Die Adressen brauchen „sprechende“ Permalinks (Einstellungen → Permalinks, nicht „Einfach“). Block-Themes können die beiden Vorlagen im Website-Editor anpassen, klassische Themes mit `single-lranm_event.php` und `archive-lranm_event.php`. Die Akzentfarbe lässt sich über `--lranm-accent` setzen.
+
+### Umstieg von Version 1.x
+
+Version 1.x sprach mit dem internen WordPress-Plugin. Version 2 spricht nur mit Nextcloud. Die Tabellen `*_lra_events` und `*_lra_registrations` bleiben unverändert in der Datenbank, werden aber nicht mehr angezeigt. Der alte Shortcode `[lr_anmeldung]` muss ersetzt werden. Beide Versionen können nicht gleichzeitig aktiv sein; Version 2 schaltet sich dann mit einem Hinweis ab.
+
+## Einstellungen
+
+| Feld | Bedeutung |
+| --- | --- |
+| Sync-Adresse, Shared Secret | Verbindung zu Nextcloud. Das Secret liegt verschlüsselt in der Datenbank und wird nie wieder angezeigt. |
+| Lokale Entwicklung | Erlaubt `http://`, aber nur zu `localhost`, `*.local`, `*.test`, `*.internal` und privaten IPs. |
+| Absender, Kontakt | Absender der Mails und Adresse für Rückfragen. |
+| Störungsmeldungen an | Empfänger für Betriebsfehler. |
+| Bankverbindung | Erscheint in Zahlungshinweisen. Ohne IBAN werden nur Betrag und Verwendungszweck genannt. |
+| Aufbewahrung | Tage nach Veranstaltungsende bis zur Löschung (Standard 30). |
+| Vertrauenswürdige Proxys | Nur dann wird `X-Forwarded-For` für Rate-Limits ausgewertet. |
+
+Die Akzentfarbe lässt sich per CSS ändern: `.lranm { --lranm-accent: #005a9c; }`
+
+## Ablauf
+
+Eine Frage pro Bildschirm, mit „Zurück“ und Fortschrittsbalken:
+
+1. **Kind:** Vorname, Nachname, Geburtsdatum. Kennt Nextcloud die Familie, verschickt Nextcloud einen Code an die gespeicherte Adresse.
+2. **Code:** nur bei einem Treffer. Wer keinen Zugriff auf das Postfach hat, kann ohne Verifizierung weitermachen. Dann entscheidet Nextcloud wie bei einer unbekannten Familie.
+3. **Mitgliedschaft und Ticket:** nur wenn es Vorverkauf, einen Mitgliederpreis oder frei wählbare Tickets gibt.
+4. **Fragen der Veranstaltung:** höchstens vier pro Bildschirm.
+5. **Kontakt, Adresse, Notfallkontakt:** Verifizierte Familien sehen nur Name und E-Mail; Nextcloud behält die übrigen gespeicherten Werte.
+6. **Übersicht:** Preise, Ändern, Geschwisterkind hinzufügen (bis zu 8 Personen), abschicken.
+
+Start, Pause, Preise und Fragen werden in Nextcloud im Reiter „Anmeldungen“ der Veranstaltung eingestellt. Eine offene Seite zeigt Start und Pause ohne Neuladen.
+
+Das Formular funktioniert auch ohne JavaScript.
+
+### Mitgliedschaft
+
+- **Eigene Mitglieder** geben ihre Mitgliedsnummer an. Nextcloud vergleicht sie sofort mit der Mitgliederliste (Nummer und Name, Geburtsdatum falls hinterlegt).
+- **Mitglieder eines Partnervereins** wählen den Verein und geben die Nummer an. Die Anmeldung bleibt vorgemerkt, bis das Team sie in Nextcloud unter „Mitgliedschaften“ bestätigt. Wird sie abgelehnt, gilt der normale Preis.
+
+Die Liste und die Partnervereine werden nur in Nextcloud gepflegt.
+
+### Flyer
+
+WordPress holt den freigegebenen Flyer (PDF, bis 20 MB) kurz nach dem Veröffentlichen und danach alle 15 Minuten, falls er sich geändert hat. „Flyer jetzt abholen“ in der Übersicht wartet nicht so lange. Ein abgelehnter oder gelöschter Flyer verschwindet auch in WordPress.
+
+Kann der Server PDFs umwandeln (Imagick mit Ghostscript), zeigt die Seite ein fertiges Bild. Sonst zeichnet das mitgelieferte PDF.js die erste Seite im Browser. Ohne JavaScript bleibt ein Link zur PDF. Die Datei liegt öffentlich in `wp-content/uploads/lranm-flyer/`.
+
+## Statusabfrage (Cron)
+
+WP-Cron läuft alle 15 Minuten (`lranm_cron`):
+
+1. lokale Daten löschen, deren Frist abgelaufen ist
+2. unterbrochene Übermittlungen mit derselben Anmelde-ID wiederholen, bis zu 3 Tage lang
+3. vorgemerkte Anmeldungen abfragen, bei Fehlern mit wachsender Pause bis 6 Stunden
+4. fällige E-Mails senden
+5. geänderte Flyer abholen
+
+WP-Cron startet nur bei Seitenaufrufen. Auf der echten Website besser einen Server-Cron einrichten:
+
+```
+*/15 * * * * curl -fsS https://www.example.org/wp-cron.php?doing_wp_cron >/dev/null
+```
+
+und in `wp-config.php` `define( 'DISABLE_WP_CRON', true );` setzen.
+
+Abgefragt werden nur vorgemerkte Anmeldungen. Eine Stornierung nach der Bestätigung sieht WordPress nicht.
+
+## E-Mails
+
+| Mail | Absender | Auslöser |
+| --- | --- | --- |
+| Bestätigungscode | Nextcloud | Treffer bei der Suche |
+| Anmeldung eingegangen | WordPress | Status `pending`, ohne Zahlungshinweise |
+| Anmeldung bestätigt | WordPress | Status `active`, sofort oder nach Statusabfrage |
+| Familiendaten zusammenführen | WordPress | `email_match` mit `merge_token` |
+| Anmeldung storniert | WordPress | nur wenn eingeschaltet, nur für vorgemerkte Anmeldungen |
+| Störung | WordPress | ab dem dritten Fehler in Folge, höchstens alle 6 Stunden. Sofort, wenn etwas endgültig nicht zugestellt wurde |
+
+Geschwister aus einer gemeinsamen Anmeldung bekommen bei gleichem Stand eine gemeinsame Mail. Jede Mail wird genau einmal verschickt. Schlägt der Versand fehl, folgen bis zu 7 weitere Versuche. Bricht PHP mitten im Versand ab, wird nach einer Stunde neu gesendet; nur in diesem seltenen Fall ist eine doppelte Mail möglich.
+
+Texte anpassen:
+
+```php
+add_filter( 'lranm_mail_template', function ( $tpl, $type ) {
+	if ( 'confirmed' === $type ) {
+		$tpl['subject'] = 'Wir freuen uns auf {kind}!';
+	}
+	return $tpl;
+}, 10, 2 );
+```
+
+Arten: `pending`, `confirmed`, `cancelled`, `merge`. Platzhalter: `{kind}`, `{veranstaltung}`, `{details}`, `{freigabe}`, `{zahlung}`, `{link}`, `{kontakt}`, `{hinweis}`, `{absender}`.
+
+Für zuverlässige Zustellung ein SMTP-Plugin verwenden.
+
+## Speicherung
+
+Eigene Tabellen statt Custom Post Type: Veranstaltungen werden nicht in WordPress bearbeitet, und Anmeldungen brauchen eindeutige Schlüssel und atomare Statuswechsel.
+
+| Tabelle | Inhalt |
+| --- | --- |
+| `lranm_events` | Kopie der veröffentlichten Veranstaltungen, stabile `remote_id` |
+| `lranm_registrations` | Anmelde-ID, Veranstaltung, Nextcloud-ID, Name, E-Mail, Status, Ticket, Preis, Zahlungsreferenz, Mail-Status |
+| `lranm_limits` | Rate-Limits, nur Hashes |
+
+## Datenschutz
+
+- **Dauerhaft in WordPress:** nur die Felder oben. Löschung nach Veranstaltungsende plus Aufbewahrungsfrist. Veranstaltungen ohne Datum: ein Jahr nach der Anmeldung.
+- **Vollständige Angaben:** liegen verschlüsselt in WordPress, bis Nextcloud geantwortet hat, normalerweise wenige Sekunden. Bei einem Ausfall höchstens 3 Tage. Der betriebliche Grund: Sonst ginge die Anmeldung verloren.
+- **Während des Ausfüllens:** Die Angaben und Tokens liegen bis zu 2 Stunden verschlüsselt in einem Transient. Der Browser hat nur eine zufällige Kennung im HttpOnly-Cookie. Für die Datenschutzerklärung: Die Cookies `lranm_flow` und `lranm_merge` sind technisch notwendig.
+- **Auskunft und Löschung:** Die WordPress-Werkzeuge „Personenbezogene Daten exportieren/löschen“ erfassen die lokalen Daten. Die eigentlichen Daten müssen in Nextcloud gelöscht werden.
+- **Zugriffsprotokoll:** Der Link zur Zusammenführung enthält einen Token und steht deshalb einmal im Zugriffsprotokoll des Webservers. Das Protokoll kurz aufbewahren oder den Parameter `lranm_merge` dort ausschließen.
+- **Deinstallation:** Beim Löschen des Plugins werden Tabellen und Einstellungen entfernt.
+
+## Zusätzlicher Bot-Schutz
+
+Honeypot, Mindest-Ausfüllzeit, Herkunftsprüfung und Rate-Limits sind eingebaut. Turnstile oder reCAPTCHA lassen sich über den Filter `lranm_allow_request` ergänzen: `false` lehnt die Anfrage ab.
+
+## Fehlersuche
+
+| Problem | Lösung |
+| --- | --- |
+| Nextcloud meldet `cURL error 7` beim Veröffentlichen, „Verbindung testen“ klappt aber | Nextcloud erreicht die Website-Adresse nicht. „Verbindung testen“ prüft nur die andere Richtung. Läuft Nextcloud in Docker, ist `localhost` dort der Container selbst |
+| Nextcloud meldet HTTP 401 beim Veröffentlichen | Secret auf beiden Seiten vergleichen, Uhrzeit prüfen (höchstens 5 Minuten Abweichung) |
+| HTTP 422 beim Veröffentlichen | Die Antwort nennt das ungültige Feld |
+| HTTP 404 beim Veröffentlichen | In WordPress die Permalinks auf „Beitragsname“ stellen |
+| Veranstaltung „nicht sichtbar“ | Startdatum fehlt oder sie wurde ausgeblendet |
+| Anmeldungen bleiben „vorgemerkt“ | Cron prüfen, „Verbindung testen“ klicken |
+| „Zu viele Versuche“ bei allen Besuchern | Website steht hinter einem Proxy: „Vertrauenswürdige Proxys“ ausfüllen |
+| Familie nennt eine Referenz `LR-…` | Unter „Anmeldungen“ in Status und Diagnose suchen |
+| Status „fehlgeschlagen“ | Anmeldung kam nicht in Nextcloud an. Familie kontaktieren |
+
+## Tests
+
+```
+wp eval-file wp-content/plugins/leiterrunde-anmeldung/tests/run.php
+```
+
+Läuft ohne Netzwerk und ohne Mailversand in eigenen Tabellen. Die manuelle Prüfliste gegen eine echte Nextcloud steht in `ABNAHME.md`, die Sicherheits-Checkliste in `SICHERHEIT.md`.

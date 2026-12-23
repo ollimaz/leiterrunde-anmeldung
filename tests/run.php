@@ -1,0 +1,1231 @@
+<?php
+/**
+ * Automatische Tests. Start aus dem WordPress-Ordner:
+ *
+ *   wp eval-file wp-content/plugins/leiterrunde-anmeldung/tests/run.php
+ *
+ * Läuft mit echtem WordPress, aber ohne Netzwerk und ohne E-Mail-Versand.
+ * Eigene Testtabellen (lranm_t_*) werden am Ende gelöscht; Einstellungen und
+ * echte Anmeldungen werden nicht verändert.
+ *
+ * @package LeiterrundeAnmeldung
+ */
+
+use LeiterrundeAnmeldung\{Admin, ClientIp, EventList, Page, Client, Controller, Crypto, Db, Diagnostics, Event, Flow, Flyer, Form, Input, Merge, Poller, Redactor, RateLimiter, Registrar, Settings, Ticket};
+
+if ( ! defined( 'WP_CLI' ) || ! WP_CLI ) {
+	exit;
+}
+
+final class Lranm_Tests {
+
+	public static array $opts    = array();
+	public static array $http    = array();
+	public static array $mails   = array();
+	public static array $scheduled = array();
+	public static $responder     = null;
+	public static bool $mail_ok  = true;
+	private static int $passed   = 0;
+	private static array $failed = array();
+
+	public static string $secret = 'test-secret-0123456789';
+
+	public static function ok( bool $cond, string $label ): void {
+		if ( $cond ) {
+			++self::$passed;
+			return;
+		}
+		self::$failed[] = $label;
+		echo "  FEHLER: $label\n";
+	}
+
+	public static function same( $expected, $actual, string $label ): void {
+		self::ok( $expected === $actual, $label . ( $expected === $actual ? '' : ' (erwartet ' . wp_json_encode( $expected ) . ', erhalten ' . wp_json_encode( $actual ) . ')' ) );
+	}
+
+	/* ------------------------------------------------------------ Umgebung */
+
+	public static function setup(): void {
+		Db::$suffix = 't_';
+		if ( defined( 'LR_SHARED_SECRET' ) ) {
+			self::$secret = (string) constant( 'LR_SHARED_SECRET' ); // Konstante hat Vorrang.
+		}
+		// Optionen nur im Speicher halten.
+		foreach ( array( Settings::OPTION, Diagnostics::OPTION, Diagnostics::COUNTS ) as $o ) {
+			add_filter( "pre_option_$o", static fn() => self::$opts[ $o ] ?? array() );
+			add_filter( "pre_update_option_$o", static function ( $v, $old ) use ( $o ) {
+				self::$opts[ $o ] = $v;
+				return $old; // Kein Schreibzugriff auf die Datenbank.
+			}, 10, 2 );
+		}
+		add_filter( 'pre_http_request', static function ( $pre, $args, $url ) {
+			$body         = json_decode( $args['body'], true );
+			self::$http[] = array( 'url' => $url, 'args' => $args, 'body' => $body );
+			$r            = self::$responder ? ( self::$responder )( $body, $args ) : array( 500, array() );
+			return $r instanceof WP_Error ? $r : array( 'headers' => array(), 'body' => is_string( $r[1] ) ? $r[1] : wp_json_encode( $r[1] ), 'response' => array( 'code' => $r[0], 'message' => '' ), 'cookies' => array(), 'filename' => null );
+		}, 99, 3 );
+		add_filter( 'pre_wp_mail', static function ( $pre, $atts ) {
+			if ( self::$mail_ok ) {
+				self::$mails[] = $atts;
+			}
+			return self::$mail_ok;
+		}, 99, 2 );
+		add_filter( 'lranm_retry_delay_us', '__return_zero' );
+		// Keine Testtermine im echten Cron hinterlassen.
+		add_filter( 'pre_schedule_event', static function ( $pre, $event ) {
+			if ( Flyer::HOOK !== $event->hook ) {
+				return $pre;
+			}
+			self::$scheduled[] = $event->args[0];
+			return true;
+		}, 10, 2 );
+	}
+
+	/** Seiten der Testveranstaltungen; echte Seiten bleiben. */
+	private static function delete_pages(): void {
+		global $wpdb;
+		$suppress = $wpdb->suppress_errors( true );
+		foreach ( (array) $wpdb->get_col( 'SELECT post_id FROM ' . Db::table( 'events' ) . ' WHERE post_id > 0' ) as $id ) {
+			wp_delete_post( (int) $id, true );
+		}
+		$wpdb->suppress_errors( $suppress );
+	}
+
+	public static function reset(): void {
+		global $wpdb;
+		self::delete_pages();
+		foreach ( array( 'events', 'registrations', 'limits' ) as $t ) {
+			$wpdb->query( 'DROP TABLE IF EXISTS ' . Db::table( $t ) );
+		}
+		Db::install();
+		self::$opts = array(
+			Settings::OPTION => array(
+				'allow_http'   => defined( 'LR_NC_SYNC_URL' ) ? 1 : 0, // Konstante darf eine lokale Adresse sein.
+				'sync_url'     => 'https://cloud.example.org/index.php/apps/leiterrunde/api/sync',
+				'secret'       => Crypto::encrypt( self::$secret ),
+				'sender_email' => 'team@example.org',
+				'ops_email'    => 'ops@example.org',
+				'bank_iban'    => 'DE02120300000000202051',
+				'bank_holder'  => 'Kolpingjugend',
+			),
+		);
+		self::$http      = array();
+		self::$mails     = array();
+		self::$scheduled = array();
+		self::$responder = null;
+		self::$mail_ok   = true;
+		$_COOKIE         = array();
+		$_SERVER['REMOTE_ADDR'] = '203.0.113.5';
+		unset( $_SERVER['HTTP_ORIGIN'], $_SERVER['HTTP_X_FORWARDED_FOR'], $_SERVER['HTTP_SEC_FETCH_SITE'] );
+	}
+
+	public static function teardown(): void {
+		global $wpdb;
+		self::delete_pages();
+		foreach ( array( 'events', 'registrations', 'limits' ) as $t ) {
+			$wpdb->query( 'DROP TABLE IF EXISTS ' . Db::table( $t ) );
+		}
+		self::clear_flyers();
+		if ( is_dir( Flyer::dir() ) ) {
+			rmdir( Flyer::dir() );
+		}
+	}
+
+	private static function clear_flyers(): void {
+		array_map( 'wp_delete_file', (array) glob( Flyer::dir() . '/*' ) );
+	}
+
+	/* -------------------------------------------------------------- Helfer */
+
+	public static function event_payload( array $over = array() ): array {
+		return array_merge(
+			array(
+				'id'           => 3,
+				'title'        => 'Zeltlager',
+				'description'  => 'Eine Woche am See',
+				'start_date'   => gmdate( 'Y-m-d', time() + 90 * DAY_IN_SECONDS ),
+				'end_date'     => gmdate( 'Y-m-d', time() + 95 * DAY_IN_SECONDS ),
+				'location'     => 'Musterstadt',
+				'fee'          => 25.0,
+				'capacity'     => 30,
+				'reg_deadline' => gmdate( 'Y-m-d', time() + 60 * DAY_IN_SECONDS ),
+				'reg_fields'   => array(
+					array( 'key' => 'swim', 'label' => 'Schwimmabzeichen', 'type' => 'select', 'required' => true, 'options' => array( 'Bronze', 'Silber' ) ),
+					array( 'key' => 'comments', 'label' => 'Bemerkungen', 'type' => 'text', 'required' => false ),
+				),
+				'event_type'   => 'zeltlager',
+				'audience'     => 'kids',
+				'presale'      => array( 'enabled' => true, 'until' => gmdate( 'Y-m-d', time() + 20 * DAY_IN_SECONDS ), 'verification_valid_days' => 30 ),
+			),
+			$over
+		);
+	}
+
+	public static function push( $payload, array $headers = array() ): WP_REST_Response {
+		$raw = is_string( $payload ) ? $payload : wp_json_encode( $payload );
+		$ts  = (string) time();
+		$h   = $headers + array( 'X-LR-Timestamp' => $ts, 'X-LR-Signature' => lr_sign_body( $raw, $ts, self::$secret ), 'Content-Type' => 'application/json' );
+		$req = new WP_REST_Request( 'POST', '/leiterrunde-anmeldung/v1/event' );
+		foreach ( $h as $k => $v ) {
+			$req->set_header( $k, $v );
+		}
+		$req->set_body( $raw );
+		return rest_do_request( $req );
+	}
+
+	public static function browser( string $path, $body, string $type = 'application/json' ): WP_REST_Response {
+		$req = new WP_REST_Request( 'POST', '/leiterrunde-anmeldung/v1/public/' . $path );
+		$req->set_header( 'Content-Type', $type );
+		$req->set_body( is_string( $body ) ? $body : wp_json_encode( $body ) );
+		return rest_do_request( $req );
+	}
+
+	public static function make_event( array $over = array() ): string {
+		return self::push( self::event_payload( $over ) )->get_data()['remote_id'];
+	}
+
+	public static function old_token( int $age = 60 ): string {
+		$t = (string) ( time() - $age );
+		return $t . '.' . substr( Crypto::hash( 'fill', $t ), 0, 24 );
+	}
+
+	public static function start_input( string $event, array $over = array() ): array {
+		return array_merge( array( 'event' => $event, 'lranm_t' => self::old_token(), 'child_first_name' => 'Emma', 'child_last_name' => 'Mustermann', 'child_birthdate' => '2014-03-02' ), $over );
+	}
+
+	public static function details_input( array $over = array() ): array {
+		return array_merge(
+			array(
+				'guardian_name' => 'Max Mustermann', 'guardian_email' => 'max@example.org', 'guardian_mobile' => '+49 170 1234567', 'guardian_phone' => '',
+				'guardian_street' => 'Musterstr.', 'guardian_house_number' => '12', 'guardian_zip' => '12345', 'guardian_city' => 'Musterstadt',
+				'guardian_emergency_name' => 'Marta Mustermann', 'guardian_emergency_phone' => '0170 7654321',
+				'fields' => array( 'swim' => 'Bronze' ),
+			),
+			$over
+		);
+	}
+
+	/** Zeitstempel des Schritts zurückdatieren (Mindest-Ausfüllzeit). */
+	public static function age_flow( int $seconds = 60 ): void {
+		$f = Flow::load();
+		if ( $f ) {
+			$f->data['step_at'] = time() - $seconds;
+			$f->save();
+		}
+	}
+
+	/** Simulierte Nextcloud. */
+	public static function nc( array $map ): void {
+		self::$responder = static function ( $body ) use ( $map ) {
+			$r = $map[ $body['action'] ] ?? array( 400, array( 'error' => 'unknown action' ) );
+			return $r instanceof Closure ? $r( $body ) : $r;
+		};
+	}
+
+	public static function created( array $over = array() ): array {
+		return array( 200, array_merge( array( 'ok' => true, 'registration_id' => 88, 'status' => 'pending', 'presale_access' => false, 'payment_ref' => null, 'child_id' => 5, 'guardian_id' => 2, 'email_match' => false, 'merge_token' => null ), $over ) );
+	}
+
+	public static function status( string $status, array $over = array() ): array {
+		return array( 200, array_merge( array( 'ok' => true, 'registration_id' => 88, 'status' => $status, 'payment_state' => 'open', 'payment_ref' => 'active' === $status ? 'EVT3-REGwp-1' : null, 'presale_access' => false ), $over ) );
+	}
+
+	/** Kompletter Durchlauf ohne Familientreffer. */
+	public static function register_unknown( string $event, array $response, array $details = array(), array $start = array() ): WP_REST_Response {
+		self::nc( array( 'family_lookup' => array( 200, array( 'ok' => true, 'found' => false ) ), 'registration' => $response ) );
+		self::browser( 'lookup', self::start_input( $event, $start ) );
+		return self::finish( $details );
+	}
+
+	/** Alle Bildschirme bis zur Übersicht ausfüllen. Bricht beim ersten Fehler ab. */
+	public static function fill( array $details = array() ): ?WP_REST_Response {
+		$in  = self::details_input( $details );
+		$res = null;
+		for ( $n = 0; $n < 30; $n++ ) {
+			$step = explode( ':', Flow::load()->data['step'] ?? '' )[0];
+			$path = array( 'person' => 'person', 'fields' => 'fields', 'contact' => 'guardian', 'address' => 'guardian', 'emergency' => 'guardian' )[ $step ] ?? null;
+			if ( null === $path ) {
+				break;
+			}
+			$res = self::browser( $path, $in );
+			if ( 200 !== $res->get_status() ) {
+				return $res;
+			}
+		}
+		return $res;
+	}
+
+	public static function finish( array $details = array() ): WP_REST_Response {
+		$res = self::fill( $details );
+		if ( $res && 200 !== $res->get_status() ) {
+			return $res;
+		}
+		self::age_flow();
+		return self::browser( 'register', self::details_input( $details ) );
+	}
+
+	public static function add_child( string $name, array $details = array() ): ?WP_REST_Response {
+		self::browser( 'add', array() );
+		self::browser( 'add', array( 'child_first_name' => $name, 'child_last_name' => 'Mustermann', 'child_birthdate' => '2016-05-01' ) );
+		return self::fill( $details );
+	}
+
+	/** Event mit Geschwister- und Mitgliederpreis. */
+	public static function ticket_event( array $over = array() ): string {
+		return self::make_event( $over + array(
+			'presale'    => null,
+			'tickets'    => array( array( 'id' => 'sibling', 'label' => '', 'price' => 20.0 ), array( 'id' => 'member', 'label' => '', 'price' => 15 ) ),
+			'membership' => array( 'own_list' => true, 'groups' => array( 'Verein Nord', 'Verein Süd' ) ),
+		) );
+	}
+
+	public static function only_reg(): ?array {
+		return Db::regs_all()[0] ?? null;
+	}
+
+	public static function make_due(): void {
+		global $wpdb;
+		$wpdb->query( 'UPDATE ' . Db::table( 'registrations' ) . ' SET next_run_at = 0, mail_next_at = 0' );
+	}
+
+	public static function sent( string $needle ): array {
+		return array_values( array_filter( self::$mails, static fn( $m ) => false !== strpos( $m['subject'], $needle ) ) );
+	}
+
+	public static function calls( string $action ): array {
+		return array_values( array_filter( self::$http, static fn( $h ) => $action === $h['body']['action'] ) );
+	}
+
+	public static function run(): void {
+		self::setup();
+		foreach ( get_class_methods( self::class ) as $m ) {
+			if ( 0 === strpos( $m, 'test_' ) ) {
+				echo $m, "\n";
+				self::reset();
+				try {
+					self::$m();
+				} catch ( Throwable $e ) {
+					self::ok( false, $m . ' brach ab: ' . $e->getMessage() . ' @' . basename( $e->getFile() ) . ':' . $e->getLine() );
+				}
+			}
+		}
+		self::teardown();
+		echo "\n", self::$passed, ' Prüfungen bestanden, ', count( self::$failed ), " fehlgeschlagen.\n";
+		if ( self::$failed ) {
+			WP_CLI::halt( 1 );
+		}
+	}
+
+	/* ===================================================== 1 + 2: Signatur */
+
+	public static function test_01_hmac_vector_and_skew(): void {
+		// Unabhängig mit `openssl dgst -sha256 -hmac` berechnet.
+		$body = '{"action":"family_lookup","x":"ä/"}';
+		$sig  = '01a14f99c928123e507e2f50579805bc968f2be42059dc3b1c6263794f4d5320';
+		self::same( $sig, lr_sign_body( $body, '1714507200', 'geheim' ), 'Fester Testvektor' );
+		self::ok( lr_verify_body( $body, '1714507200', $sig, 'geheim', 1714507200 + 300 ), '300 s Abweichung erlaubt' );
+		self::ok( ! lr_verify_body( $body, '1714507200', $sig, 'geheim', 1714507200 + 301 ), '301 s zu alt' );
+		self::ok( ! lr_verify_body( $body, '1714507200', $sig, 'geheim', 1714507200 - 301 ), '301 s in der Zukunft' );
+		foreach ( array( null, '', 'abc', '1714507200abc', '-1', "1714507200\n" ) as $bad ) {
+			self::ok( ! lr_verify_body( $body, $bad, lr_sign_body( $body, (string) $bad, 'geheim' ), 'geheim', 1714507200 ), 'Zeitstempel abgelehnt: ' . wp_json_encode( $bad ) );
+		}
+		self::ok( ! lr_verify_body( $body, '1714507200', lr_sign_body( $body, '1714507200', '' ), '', 1714507200 ), 'Leeres Secret nie gültig' );
+	}
+
+	public static function test_02_raw_body(): void {
+		$raw = wp_json_encode( self::event_payload() );
+		$ts  = (string) time();
+		$sig = lr_sign_body( $raw, $ts, self::$secret );
+		self::same( 401, self::push( substr_replace( $raw, 'X', 20, 1 ), array( 'X-LR-Timestamp' => $ts, 'X-LR-Signature' => $sig ) )->get_status(), 'Ein geändertes Byte' );
+		self::same( 401, self::push( str_replace( '":', '": ', $raw ), array( 'X-LR-Timestamp' => $ts, 'X-LR-Signature' => $sig ) )->get_status(), 'Gleiche Daten, anders formatiert' );
+		$res = self::push( $raw, array( 'X-LR-Timestamp' => (string) ( time() - 400 ), 'X-LR-Signature' => lr_sign_body( $raw, (string) ( time() - 400 ), self::$secret ) ) );
+		self::same( 401, $res->get_status(), 'Alter Zeitstempel' );
+		self::same( 'unauthorized', $res->get_data()['message'], 'Neutrale Fehlermeldung' );
+		self::same( array(), Db::events(), 'Nichts gespeichert' );
+		self::same( 200, self::push( $raw, array( 'X-LR-Timestamp' => $ts, 'X-LR-Signature' => $sig ) )->get_status(), 'Original gültig' );
+	}
+
+	public static function test_02b_outbound_signature_covers_sent_bytes(): void {
+		self::nc( array( 'x' => array( 200, array( 'ok' => true ) ) ) );
+		Client::call( array( 'action' => 'x', 'v' => 'ä/ö' ), false );
+		$a = self::$http[0]['args'];
+		self::ok( lr_verify_body( $a['body'], $a['headers']['X-LR-Timestamp'], $a['headers']['X-LR-Signature'], self::$secret ), 'Signatur passt zum gesendeten Body' );
+		self::same( 15, $a['timeout'], 'Timeout 15 s' );
+		self::same( true, $a['sslverify'], 'TLS-Prüfung an' );
+		self::same( 0, $a['redirection'], 'Keine Weiterleitungen' );
+	}
+
+	/* ====================================================== 3: Event-Push */
+
+	public static function test_03_event_push(): void {
+		$a = self::push( self::event_payload() );
+		self::same( 200, $a->get_status(), 'Push angenommen' );
+		$id = $a->get_data()['remote_id'];
+		self::ok( is_string( $id ) && strlen( $id ) <= 100, 'remote_id ist ein String' );
+		Db::event_set_hidden( $id, true );
+		$b = self::push( self::event_payload( array( 'title' => 'Neuer Titel' ) ) );
+		self::same( $id, $b->get_data()['remote_id'], 'remote_id bleibt stabil' );
+		self::same( 1, count( Db::events() ), 'Kein doppeltes Event' );
+		self::same( 'Neuer Titel', Db::event( $id )['title'], 'Titel aktualisiert' );
+		self::same( 1, (int) Db::event( $id )['hidden'], 'Ausblenden bleibt erhalten' );
+		self::ok( $id !== self::make_event( array( 'id' => 4 ) ), 'Anderes Event, andere remote_id' );
+		$presale = array( 'enabled' => true, 'until' => '2027-01-01', 'verification_valid_days' => 30 );
+		$c       = self::make_event( array( 'id' => 5, 'presale' => $presale ) );
+		self::same( $presale, json_decode( Db::event( $c )['presale'], true ), 'presale unverändert' );
+		self::same( 200, self::push( array( 'id' => 6, 'title' => 'Minimal', 'description' => null, 'start_date' => '2027-05-01', 'end_date' => null, 'location' => null, 'fee' => null, 'capacity' => null, 'reg_deadline' => null, 'reg_fields' => array(), 'event_type' => null, 'audience' => null ) )->get_status(), 'null-Werte und fehlendes presale (heutiger Nextcloud-Stand)' );
+	}
+
+	public static function test_03b_event_push_rejects_bad_schema(): void {
+		$f   = array( 'key' => 'a', 'label' => 'A', 'type' => 'text' );
+		$bad = array(
+			'id als Text'        => array( 'id' => '3' ),
+			'leerer Titel'       => array( 'title' => '<b></b>' ),
+			'Datum'              => array( 'start_date' => '2027-02-30' ),
+			'Feldtyp'            => array( 'reg_fields' => array( array( 'type' => 'file' ) + $f ) ),
+			'Feldschlüssel'      => array( 'reg_fields' => array( array( 'key' => 'a"><script>' ) + $f ) ),
+			'doppelter Schlüssel' => array( 'reg_fields' => array( $f, $f ) ),
+			'zu viele Felder'    => array( 'reg_fields' => array_fill( 0, 51, $f ) ),
+			'Select ohne Wahl'   => array( 'reg_fields' => array( array( 'type' => 'select' ) + $f ) ),
+			'presale-Typ'        => array( 'presale' => array( 'enabled' => 'ja' ) ),
+			'Gebühr'             => array( 'fee' => -5 ),
+		);
+		foreach ( $bad as $label => $over ) {
+			self::same( 422, self::push( self::event_payload( $over ) )->get_status(), "Abgelehnt: $label" );
+		}
+		$id   = self::make_event( array( 'title' => 'Lager <script>alert(1)</script>', 'description' => '<img src=x onerror=alert(1)>', 'reg_fields' => array( array( 'label' => 'A <script>x</script> "quoted"' ) + $f ) ) );
+		$html = Form::shortcode( array( 'event' => $id ) );
+		self::ok( false === strpos( $html, '<script' ) && false === strpos( $html, '<img' ), 'Kein HTML aus dem Push' );
+	}
+
+	public static function test_03c_visibility(): void {
+		$id = self::make_event();
+		self::ok( false !== strpos( Form::shortcode( array( 'event' => $id ) ), 'Jetzt anmelden' ), 'Offenes Event zeigt Knopf' );
+		self::ok( false !== strpos( self::browser( 'begin', array( 'event' => $id ) )->get_data()['html'], 'child_first_name' ), 'Danach die Frage nach dem Kind' );
+		self::ok( false === strpos( Form::shortcode( array( 'event' => $id ) ), '"3"' ), 'Nextcloud-ID nicht im HTML' );
+		Db::event_set_hidden( $id, true );
+		self::ok( false === strpos( Form::shortcode( array( 'event' => $id ) ), 'Zeltlager' ), 'Ausgeblendetes Event unsichtbar' );
+		$draft = self::make_event( array( 'id' => 9, 'title' => 'Geheim', 'status' => 'draft' ) );
+		self::ok( false === strpos( Form::shortcode( array( 'event' => $draft ) ) . Form::shortcode(), 'Geheim' ), 'Entwurf unsichtbar' );
+		$incomplete = self::make_event( array( 'id' => 10, 'title' => 'Ohne Datum', 'start_date' => null ) );
+		self::ok( false === strpos( Form::shortcode( array( 'event' => $incomplete ) ), 'Ohne Datum' ), 'Unvollständiges Event unsichtbar' );
+		$closed = self::make_event( array( 'id' => 11, 'reg_deadline' => gmdate( 'Y-m-d', time() - 2 * DAY_IN_SECONDS ) ) );
+		self::ok( false === strpos( Form::shortcode( array( 'event' => $closed ) ), 'Jetzt anmelden' ), 'Nach Anmeldeschluss kein Formular' );
+		self::same( 409, self::browser( 'lookup', self::start_input( $closed ) )->get_status(), 'Suche nach Anmeldeschluss abgelehnt' );
+	}
+
+	/* ========================================================== 4: Suche */
+
+	public static function test_04_lookup(): void {
+		$e = self::make_event();
+		self::nc( array( 'family_lookup' => array( 200, array( 'ok' => true, 'found' => false ) ) ) );
+		$r = self::browser( 'lookup', self::start_input( $e ) );
+		self::same( 'fields:0', $r->get_data()['step'], 'found:false führt zur Anmeldung' );
+		self::same( array( 'action' => 'family_lookup', 'lookup' => array( 'first_name' => 'Emma', 'last_name' => 'Mustermann', 'birthdate' => '2014-03-02' ) ), self::$http[0]['body'], 'Suchanfrage exakt wie vereinbart' );
+
+		self::nc( array( 'family_lookup' => array( 200, array( 'ok' => true, 'found' => 'ambiguous' ) ) ) );
+		$r = self::browser( 'lookup', self::start_input( $e ) );
+		self::same( 'ambiguous', $r->get_data()['step'], 'ambiguous führt zum Team' );
+		self::ok( false !== strpos( $r->get_data()['html'], 'Team' ) && false === strpos( $r->get_data()['html'], 'guardian_name' ), 'Kein Anmeldeformular bei ambiguous' );
+
+		self::nc( array( 'family_lookup' => array( 200, array( 'ok' => true, 'found' => true, 'masked_email' => 'm***@e***.org', 'masked_phone' => '**67', 'challenge_token' => 'CHALLENGE-abc', 'expires_at' => time() + 1800 ) ) ) );
+		$r    = self::browser( 'lookup', self::start_input( $e ) );
+		$json = wp_json_encode( $r->get_data() );
+		self::same( 'code', $r->get_data()['step'], 'Treffer führt zur Code-Eingabe' );
+		self::ok( false !== strpos( $json, 'm***@e***.org' ), 'Maskierte Adresse sichtbar' );
+		self::ok( false === strpos( $json, 'CHALLENGE' ), 'challenge_token nicht im Browser' );
+		self::same( 'CHALLENGE-abc', Flow::load()->data['challenge_token'], 'challenge_token serverseitig' );
+
+		self::nc( array( 'family_lookup' => array( 200, array( 'ok' => true, 'found' => true, 'masked_email' => 'echt@example.org', 'challenge_token' => 'c', 'expires_at' => 1 ) ) ) );
+		self::ok( false === strpos( wp_json_encode( self::browser( 'lookup', self::start_input( $e ) )->get_data() ), 'echt@' ), 'Unmaskierte Adresse wird nie angezeigt' );
+	}
+
+	public static function test_04b_lookup_errors(): void {
+		$e = self::make_event();
+		self::nc( array( 'family_lookup' => array( 503, array( 'error' => 'verification email could not be sent' ) ) ) );
+		$r = self::browser( 'lookup', self::start_input( $e ) );
+		self::same( 503, $r->get_status(), 'Mailfehler 503' );
+		self::ok( false !== strpos( $r->get_data()['message'], 'Bestätigungscode' ), 'Hinweis auf Code-Versand' );
+		self::same( 1, count( self::$http ), 'Suche wird nach 503 nicht wiederholt (sonst zweite Code-Mail)' );
+
+		self::$responder = static fn() => new WP_Error( 'http_request_failed', 'cURL error 28: Operation timed out' );
+		self::$http      = array();
+		$r               = self::browser( 'lookup', self::start_input( $e ) );
+		self::same( 1, count( self::$http ), 'Kein Wiederholen nach Timeout' );
+		self::ok( 1 === preg_match( '/LR-[A-Z2-9]{10}/', $r->get_data()['message'] ), 'Referenz für das Team' );
+		self::ok( false === strpos( wp_json_encode( $r->get_data() ), 'cURL' ), 'Keine technischen Details' );
+
+		self::$responder = static fn() => new WP_Error( 'http_request_failed', 'cURL error 7: Failed to connect' );
+		self::$http      = array();
+		self::browser( 'lookup', self::start_input( $e ) );
+		self::same( 2, count( self::$http ), 'Ohne Verbindung wird wiederholt' );
+	}
+
+	public static function test_04c_old_nextcloud_is_never_verified(): void {
+		$e = self::make_event();
+		self::nc( array( 'family_lookup' => array( 200, array( 'ok' => true, 'found' => true, 'masked_email' => 'm***@e***.org', 'lookup_token' => 'SOFORT', 'expires_at' => time() + 7200 ) ), 'registration' => array( 200, array( 'ok' => true, 'registration_id' => 1 ) ) ) );
+		self::same( 'fields:0', self::browser( 'lookup', self::start_input( $e ) )->get_data()['step'], 'Weiter ohne Verifizierung' );
+		self::finish();
+		self::ok( ! isset( self::calls( 'registration' )[0]['body']['registration']['lookup_token'] ), 'Token ohne Code-Prüfung wird nicht verwendet' );
+		self::same( 'pending', self::only_reg()['status'], 'Fehlender Status gilt als vorgemerkt' );
+	}
+
+	/* =========================================================== 5: Code */
+
+	private static function to_code_step( string $event ): void {
+		$verify = static fn( $b ) => 'ABCD2345' === $b['verify']['code']
+			? array( 200, array( 'ok' => true, 'verified' => true, 'lookup_token' => 'LOOKUP-xyz', 'expires_at' => time() + 7200, 'presale_access' => true, 'presale_expires_at' => time() + 7200 ) )
+			: array( 403, array( 'error' => 'invalid or expired verification code' ) );
+		self::nc(
+			array(
+				'family_lookup' => static fn() => array( 200, array( 'ok' => true, 'found' => true, 'masked_email' => 'm***@e***.org', 'challenge_token' => 'CH-' . wp_generate_password( 8, false ), 'expires_at' => time() + 1800 ) ),
+				'family_verify' => $verify,
+				'registration'  => self::created( array( 'status' => 'active', 'payment_ref' => 'EVT3-REGwp-1' ) ),
+			)
+		);
+		self::browser( 'lookup', self::start_input( $event ) );
+	}
+
+	public static function test_05_verify(): void {
+		$e = self::make_event();
+		self::to_code_step( $e );
+		$bad = self::browser( 'family-verify', array( 'code' => 'WRNG2345' ) );
+		self::same( 403, $bad->get_status(), 'Falscher Code' );
+		self::ok( false === stripos( wp_json_encode( $bad->get_data() ), 'vorverkauf' ) && false === stripos( wp_json_encode( $bad->get_data() ), 'presale' ), 'Kein Hinweis auf Vorverkauf vor der Prüfung' );
+		self::ok( ! isset( Flow::load()->data['lookup_token'] ), 'Kein Token nach falschem Code' );
+		$ok = self::browser( 'family-verify', array( 'code' => " abcd\u{2013}2345 " ) );
+		self::same( 'fields:0', $ok->get_data()['step'], 'Richtiger Code, tolerante Eingabe' );
+		$v = end( self::$http )['body']['verify'];
+		self::same( array( 'challenge_token', 'code', 'event_id' ), array_keys( $v ), 'Verify-Payload' );
+		self::same( $e, $v['event_id'], 'event_id ist die remote_id' );
+		$json = wp_json_encode( $ok->get_data(), JSON_UNESCAPED_UNICODE );
+		self::ok( false === strpos( $json, 'LOOKUP' ), 'lookup_token nicht im Browser' );
+		self::same( 'LOOKUP-xyz', Flow::load()->data['lookup_token'], 'lookup_token serverseitig' );
+	}
+
+	public static function test_05b_code_step_does_not_disclose_presale(): void {
+		$e = self::make_event();
+		self::to_code_step( $e );
+		self::ok( false === stripos( Form::step_html( array( 'step' => 'code', 'flow' => Flow::load() ) ), 'vorverkauf' ), 'Code-Schritt ohne Vorverkaufsangabe' );
+		self::same( 'fields:0', self::browser( 'family-verify', array( 'skip' => '1' ) )->get_data()['step'], 'Ohne Code weiter' );
+		self::finish();
+		self::ok( ! isset( self::calls( 'registration' )[0]['body']['registration']['lookup_token'] ), 'Ohne Code kein lookup_token' );
+	}
+
+	public static function test_05c_tokens_encrypted_at_rest(): void {
+		$e = self::make_event();
+		self::to_code_step( $e );
+		$raw = (string) get_transient( 'lranm_f_' . substr( Crypto::hash( 'flow', $_COOKIE[ Flow::COOKIE ] ), 0, 40 ) );
+		self::ok( 0 === strpos( $raw, Crypto::PREFIX ) && false === strpos( $raw, 'CH-' ) && false === strpos( $raw, 'Emma' ), 'Flow-Zustand verschlüsselt' );
+	}
+
+	/* ===================================================== 6: Anmelde-Payload */
+
+	public static function test_06_payload(): void {
+		$e = self::make_event();
+		self::register_unknown( $e, self::created(), array( 'status' => 'active', 'payment_state' => 'paid', 'payment_ref' => 'X', 'lookup_token' => 'GEKLAUT', 'id' => 'wp-1', 'event_id' => 'evt-x', 'child' => array( 'first_name' => 'Böse' ), 'guardian_role' => 'admin', 'fields' => array( 'swim' => 'Bronze', 'extra' => 'x' ) ) );
+		$r = self::calls( 'registration' )[0]['body']['registration'];
+		self::same( array( 'id', 'event_id', 'name', 'email', 'phone', 'data', 'child', 'guardian', 'consent', 'ticket', 'booking_id', 'accepted_at' ), array_keys( $r ), 'Nur erlaubte Felder' );
+		self::ok( 1 === preg_match( '/^wp-[a-z2-9]{12}$/', $r['id'] ), 'Eigene Anmelde-ID' );
+		self::same( $e, $r['event_id'], 'event_id vom Server' );
+		self::same( array( 'first_name' => 'Emma', 'last_name' => 'Mustermann', 'birthdate' => '2014-03-02' ), $r['child'], 'child aus Schritt A' );
+		self::same( array( 'name', 'email', 'phone', 'mobile', 'street', 'house_number', 'zip', 'city', 'emergency_name', 'emergency_phone' ), array_keys( $r['guardian'] ), 'guardian-Felder' );
+		self::same( array( 'swim' => 'Bronze' ), $r['data'], 'Nur bekannte Zusatzfelder' );
+		self::same( false, $r['consent'], 'Einwilligung standardmäßig aus' );
+	}
+
+	public static function test_06a_membership(): void {
+		$groups = array( 'own_list' => false, 'groups' => array( 'Stamm Ameise', 'Stamm Biber' ) );
+		$e      = self::make_event( array( 'membership' => $groups ) );
+		$ev     = Db::event( $e );
+		$claim  = array( 'member' => 'partner', 'membership_group' => 'Stamm Biber', 'member_number' => 'M 17' );
+		$r      = self::register_unknown( $e, self::created( array( 'membership_claim' => 'pending', 'awaiting_membership' => true, 'ticket' => 'regular', 'price' => 25.0 ) ), $claim );
+		$reg    = self::calls( 'registration' )[0]['body']['registration'];
+		self::same( array( 'M 17', 'Stamm Biber' ), array( $reg['member_number'], $reg['membership_group'] ), 'Nummer und Partnerverein gehen an Nextcloud' );
+		self::same( 0, count( self::calls( 'member_check' ) ), 'Partnernummern kann Nextcloud nicht sofort prüfen' );
+		self::same( 'pending', self::only_reg()['status'], 'Angabe allein bestätigt nichts' );
+		self::ok( false !== strpos( $r->get_data()['html'], 'Mitgliedschaft wird geprüft' ), 'Hinweis auf der Seite' );
+		self::ok( false !== strpos( self::sent( 'eingegangen' )[0]['message'], 'prüft gerade die Mitgliedschaft' ), 'Hinweis in der Mail' );
+
+		self::same( array(), Input::person( array(), $ev )[1], 'Ohne Angabe: kein Mitglied' );
+		self::ok( isset( Input::person( array( 'member_number' => '' ) + $claim, $ev )[1]['member_number'] ), 'Nummer ist Pflicht' );
+		foreach ( array( 'Stamm Fuchs', 'stamm biber', '', array( 'Stamm Biber' ) ) as $bad ) {
+			self::ok( isset( Input::person( array( 'membership_group' => $bad ) + $claim, $ev )[1]['membership_group'] ), 'Unbekannter Verein abgelehnt: ' . wp_json_encode( $bad ) );
+		}
+		self::same( 'no', Input::person( array( 'member' => 'own' ) + $claim, $ev )[0]['member'], 'Eigene Liste nur, wenn es eine gibt' );
+		self::same( 'no', Input::person( array( 'member' => 'verified' ) + $claim, $ev )[0]['member'], 'Browser kann sich nicht selbst bestätigen' );
+		$plain = Db::event( self::make_event( array( 'id' => 4, 'presale' => null, 'membership' => $groups ) ) );
+		self::ok( ! Event::asks_member( $plain ), 'Ohne Vorverkauf und Mitgliederpreis keine Frage' );
+
+		$_COOKIE = array();
+		self::register_unknown( $e, self::created( array( 'membership_claim' => 'invalid_group' ) ), array( 'guardian_email' => 'lea@example.org' ) + $claim, array( 'child_first_name' => 'Lea' ) );
+		self::same( 0, (int) self::only_reg()['member_pending'], 'Unbekannte Gruppe wird nicht als „in Prüfung“ gezeigt' );
+		self::same( 'contract', Diagnostics::entries()[0]['type'] ?? '', 'Abweichende Gruppenliste steht in der Diagnose' );
+	}
+
+	public static function test_06g_member_number(): void {
+		$e     = self::ticket_event();
+		$valid = static fn( $b ) => array( 200, array( 'ok' => true, 'valid' => '4711' === $b['member']['number'] && 'Emma' === $b['member']['first_name'] ) );
+		self::nc( array( 'family_lookup' => array( 200, array( 'ok' => true, 'found' => false ) ), 'member_check' => $valid, 'registration' => self::created( array( 'status' => 'active', 'ticket' => 'member', 'price' => 15.0, 'payment_ref' => 'EVT3-REGx' ) ) ) );
+		self::same( 'person', self::browser( 'lookup', self::start_input( $e ) )->get_data()['step'], 'Frage nach der Mitgliedschaft' );
+		$bad = self::browser( 'person', array( 'member' => 'own', 'member_number' => '1' ) );
+		self::same( 422, $bad->get_status(), 'Falsche Nummer' );
+		self::ok( isset( ( (array) $bad->get_data()['errors'] )['member_number'] ), 'Fehler am Feld' );
+		self::same( array( 'action' => 'member_check', 'member' => array( 'number' => '1', 'first_name' => 'Emma', 'last_name' => 'Mustermann', 'birthdate' => '2014-03-02' ) ), self::calls( 'member_check' )[0]['body'], 'Prüfanfrage' );
+		$r = self::fill( array( 'member' => 'own', 'member_number' => ' 4711 ' ) );
+		self::ok( false !== strpos( $r->get_data()['html'], '15,00 €' ), 'Mitgliederpreis in der Übersicht' );
+		self::age_flow();
+		$r   = self::browser( 'register', array() );
+		$reg = self::calls( 'registration' )[0]['body']['registration'];
+		self::same( array( 'member', '4711' ), array( $reg['ticket'], $reg['member_number'] ), 'Ticket und Nummer gehen an Nextcloud' );
+		self::ok( ! isset( $reg['membership_group'] ), 'Ohne Verein bei eigener Nummer' );
+		self::same( 15.0, (float) self::only_reg()['price'], 'Preis aus der Antwort' );
+		self::ok( false !== strpos( $r->get_data()['html'], '15,00 €' ), 'Preis auf der Abschlussseite' );
+
+		// Eine Nummer mit vielen Namen durchprobieren: auch mit wechselnder IP gebremst.
+		$codes = array();
+		for ( $i = 0; $i < 11; $i++ ) {
+			$_SERVER['REMOTE_ADDR'] = "198.51.100.$i";
+			$_COOKIE                = array();
+			self::browser( 'lookup', self::start_input( $e, array( 'child_first_name' => 'Kind' . chr( 65 + $i ) ) ) );
+			$codes[] = self::browser( 'person', array( 'member' => 'own', 'member_number' => '99' ) )->get_status();
+		}
+		self::same( array_merge( array_fill( 0, 10, 422 ), array( 429 ) ), $codes, 'Zehn Versuche je Nummer und Tag' );
+		self::nc( array( 'member_check' => array( 500, array() ) ) );
+		$_SERVER['REMOTE_ADDR'] = '198.51.100.200';
+		self::same( 502, self::browser( 'person', array( 'member' => 'own', 'member_number' => '5' ) )->get_status(), 'Ohne Antwort keine Zusage' );
+	}
+
+	public static function test_06h_tickets(): void {
+		$e  = Db::event( self::ticket_event() );
+		$no = array( 'choice' => '', 'member' => 'no' );
+		self::same( 'regular', Ticket::pick( $e, $no, false ), 'Erstes Kind regulär' );
+		self::same( 'sibling', Ticket::pick( $e, $no, true ), 'Weiteres Kind' );
+		self::same( 'member', Ticket::pick( $e, array( 'member' => 'own' ) + $no, true ), 'Günstigstes zählt' );
+		$plain = Db::event( self::make_event( array( 'id' => 4 ) ) );
+		self::same( 'regular', Ticket::pick( $plain, array( 'member' => 'own' ) + $no, true ), 'Nur regulärer Preis' );
+		self::same( array(), Event::options( $plain )['tickets'], 'Ältere App ohne Ticketarten' );
+		$extra = Db::event( self::ticket_event( array( 'id' => 5, 'tickets' => array( array( 'id' => 't0a1b2c3d', 'label' => 'Tagesgast', 'price' => 5 ) ), 'membership' => null ) ) );
+		self::same( 't0a1b2c3d', Input::person( array( 'ticket' => 't0a1b2c3d' ), $extra )[0]['choice'], 'Freies Ticket wählbar' );
+		self::same( '', Input::person( array( 'ticket' => 'member' ), $e )[0]['choice'], 'Mitgliederticket nicht frei wählbar' );
+		foreach ( array(
+			'Preis als Text'  => array( 'tickets' => array( array( 'id' => 'sibling', 'price' => '5' ) ) ),
+			'negativ'         => array( 'tickets' => array( array( 'id' => 'sibling', 'price' => -1 ) ) ),
+			'Kennung'         => array( 'tickets' => array( array( 'id' => 'a"b', 'price' => 1 ) ) ),
+			'Start als Text'  => array( 'registration' => array( 'starts_at' => 'morgen' ) ),
+			'Pause als Text'  => array( 'registration' => array( 'paused' => 'ja' ) ),
+			'Verein kein Text' => array( 'membership' => array( 'groups' => array( 5 ) ) ),
+		) as $label => $over ) {
+			self::same( 422, self::push( self::event_payload( $over ) )->get_status(), "Abgelehnt: $label" );
+		}
+	}
+
+	public static function test_06i_siblings_one_booking(): void {
+		$e   = self::ticket_event();
+		$ids = 0;
+		self::nc( array(
+			'family_lookup' => array( 200, array( 'ok' => true, 'found' => false ) ),
+			'registration'  => static function ( $b ) use ( &$ids ) {
+				$r = $b['registration'];
+				return self::created( array( 'status' => 'active', 'ticket' => $r['ticket'], 'price' => 'sibling' === $r['ticket'] ? 20.0 : 25.0, 'payment_ref' => 'EVT3-REG' . ( ++$ids ) ) );
+			},
+		) );
+		self::browser( 'lookup', self::start_input( $e ) );
+		self::fill();
+		$r = self::add_child( 'Emma', array() );
+		self::same( 'summary', $r->get_data()['step'], 'Anderes Geburtsdatum ist eine andere Person' );
+		self::browser( 'move', array( 'to' => 'remove', 'n' => 1 ) );
+		self::browser( 'move', array( 'to' => 'remove', 'n' => 0 ) );
+		self::same( 1, count( Flow::load()->data['persons'] ), 'Entfernen, aber nie die erste Person' );
+		self::browser( 'add', array() );
+		self::same( 422, self::browser( 'add', array( 'child_first_name' => 'emma', 'child_last_name' => 'Mustermann', 'child_birthdate' => '2014-03-02' ) )->get_status(), 'Gleiche Person nicht doppelt' );
+		self::browser( 'move', array( 'to' => 'back' ) );
+		$html = self::add_child( 'Tom' )->get_data()['html'];
+		self::ok( false !== strpos( $html, '45,00 €' ), 'Summe in der Übersicht' );
+		self::ok( false === strpos( $html, Flow::load()->data['booking'] ), 'Buchungskennung nicht im Browser' );
+		self::same( 0, count( self::calls( 'registration' ) ), 'Vor dem Abschicken geht nichts raus' );
+		self::age_flow();
+		$html = self::browser( 'register', array( 'consent' => '1' ) )->get_data()['html'];
+		$c    = array_column( array_column( self::calls( 'registration' ), 'body' ), 'registration' );
+		self::same( array( 'regular', 'sibling' ), array_column( $c, 'ticket' ), 'Tickets in Reihenfolge' );
+		self::same( $c[0]['booking_id'], $c[1]['booking_id'], 'Gemeinsame Buchung' );
+		self::ok( $c[0]['id'] !== $c[1]['id'], 'Eigene Anmelde-IDs' );
+		self::same( $c[0]['guardian'], $c[1]['guardian'], 'Gleiche Kontaktdaten' );
+		self::ok( false !== strpos( $html, 'EVT3-REG1' ) && false !== strpos( $html, 'EVT3-REG2' ), 'Beide Verwendungszwecke' );
+		$m = self::sent( 'bestätigt' );
+		self::same( 1, count( $m ), 'Eine gemeinsame Mail' );
+		foreach ( array( 'Emma Mustermann und Tom Mustermann', '25,00 €', '20,00 €', 'EVT3-REG1', 'EVT3-REG2', 'Zusammen: 45,00 €' ) as $x ) {
+			self::ok( false !== strpos( $m[0]['message'], $x ), "Mail enthält $x" );
+		}
+		self::same( array( 'event', 'step', 'reg_ids', 'refused' ), array_keys( Flow::load()->data ), 'Personendaten nach dem Absenden gelöscht' );
+	}
+
+	public static function test_06j_siblings_queue_and_refusal(): void {
+		$e = self::ticket_event();
+		self::nc( array( 'family_lookup' => array( 200, array( 'ok' => true, 'found' => false ) ), 'registration' => array( 500, array() ) ) );
+		self::browser( 'lookup', self::start_input( $e ) );
+		self::fill();
+		self::add_child( 'Tom' );
+		self::finish();
+		self::same( array( 'queued', 'queued' ), array_column( Db::regs_all(), 'status' ), 'Beide warten' );
+		self::same( 2, count( self::calls( 'registration' ) ), 'Zweites Kind wird nach einem Ausfall nicht erst versucht' );
+		self::nc( array( 'registration' => self::created( array( 'status' => 'active', 'payment_ref' => 'EVT3-REGq' ) ) ) );
+		self::$http = array();
+		self::make_due();
+		Poller::run();
+		self::make_due();
+		Poller::run();
+		self::same( array( 'Emma', 'Tom' ), array_map( static fn( $c ) => $c['body']['registration']['child']['first_name'], self::calls( 'registration' ) ), 'Reihenfolge bleibt beim Nachliefern' );
+		self::same( array( 'active', 'active' ), array_column( Db::regs_all(), 'status' ), 'Beide nachgeliefert' );
+
+		$_COOKIE = array();
+		self::nc( array( 'family_lookup' => array( 200, array( 'ok' => true, 'found' => false ) ), 'registration' => static fn( $b ) => 'Pia' === $b['registration']['child']['first_name'] ? array( 422, array( 'error' => 'x' ) ) : self::created() ) );
+		self::browser( 'lookup', self::start_input( $e, array( 'child_first_name' => 'Ole' ) ) );
+		self::fill();
+		self::add_child( 'Pia' );
+		$html = self::finish()->get_data()['html'];
+		self::ok( false !== strpos( $html, 'Nicht geklappt hat es für: Pia' ) && false !== strpos( $html, 'Ole Mustermann' ), 'Abgelehntes Geschwisterkind wird genannt' );
+		self::same( 3, count( Db::regs_all() ), 'Abgelehnte Anmeldung nicht gespeichert' );
+	}
+
+	public static function test_06k_start_and_pause(): void {
+		$at = time() + 3600;
+		$e  = self::make_event( array( 'registration' => array( 'starts_at' => $at, 'paused' => false ) ) );
+		self::same( 'soon', Event::state( Db::event( $e ) ), 'Vor dem Start' );
+		self::same( 'open', Event::state( Db::event( $e ), $at ), 'Genau zum Start offen' );
+		$html = Form::shortcode( array( 'event' => $e ) );
+		self::ok( false !== strpos( $html, wp_date( 'H:i', $at ) . ' Uhr' ) && false === strpos( $html, 'Jetzt anmelden' ), 'Startzeit statt Knopf' );
+		self::same( 409, self::browser( 'begin', array( 'event' => $e ) )->get_status(), 'Vorher nicht möglich' );
+		self::same( 409, self::browser( 'lookup', self::start_input( $e ) )->get_status(), 'Auch nicht direkt' );
+		$view = static function ( string $id ): array {
+			$q = new WP_REST_Request( 'GET', '/leiterrunde-anmeldung/v1/public/view' );
+			$q->set_param( 'event', $id );
+			return rest_do_request( $q )->get_data();
+		};
+		self::make_event( array( 'registration' => array( 'starts_at' => null, 'paused' => false ) ) );
+		self::same( 'open', $view( $e )['state'], 'Ansicht meldet offen' );
+		self::nc( array( 'family_lookup' => array( 200, array( 'ok' => true, 'found' => false ) ), 'registration' => self::created() ) );
+		self::browser( 'lookup', self::start_input( $e ) );
+		self::fill();
+		self::make_event( array( 'registration' => array( 'starts_at' => null, 'paused' => true ) ) );
+		self::same( 'paused', $view( $e )['state'], 'Ansicht meldet Pause' );
+		self::ok( false !== strpos( $view( $e )['html'], 'gerade pausiert' ), 'Hinweis auf der Seite' );
+		$r = self::finish();
+		self::same( 409, $r->get_status(), 'Pause stoppt auch laufende Vorgänge' );
+		self::same( null, self::only_reg(), 'Nichts gespeichert' );
+		self::make_event();
+		self::same( 'done', self::browser( 'register', array() )->get_data()['step'], 'Nach der Pause geht es ohne neues Ausfüllen weiter' );
+		Db::event_set_hidden( $e, true );
+		self::same( 'hidden', $view( $e )['state'], 'Ausgeblendet' );
+		self::ok( false === strpos( $view( $e )['html'], 'Zeltlager' ), 'Ansicht verrät nichts Ausgeblendetes' );
+	}
+
+	public static function test_06l_back_and_edit(): void {
+		$e = self::ticket_event();
+		self::nc( array( 'family_lookup' => array( 200, array( 'ok' => true, 'found' => false ) ) ) );
+		self::browser( 'lookup', self::start_input( $e ) );
+		self::same( 'fields:0', self::browser( 'person', array() )->get_data()['step'], 'Weiter' );
+		self::same( 400, self::browser( 'register', array() )->get_status() >= 400 ? 400 : 0, 'Absenden erst nach der Übersicht' );
+		self::same( 400, self::browser( 'guardian', self::details_input() )->get_status() >= 400 ? 400 : 0, 'Kein Schritt überspringbar' );
+		self::same( 'person', self::browser( 'move', array( 'to' => 'back' ) )->get_data()['step'], 'Zurück' );
+		self::fill();
+		self::same( 'summary', Flow::load()->data['step'], 'Übersicht' );
+		$html = self::browser( 'move', array( 'to' => 'contact' ) )->get_data()['html'];
+		self::ok( false !== strpos( $html, 'value="Max Mustermann"' ), 'Angaben sind vorbelegt' );
+		self::same( 'summary', self::browser( 'move', array( 'to' => 'back' ) )->get_data()['step'], 'Zurück zur Übersicht' );
+		self::browser( 'move', array( 'to' => 'edit', 'n' => 0 ) );
+		self::browser( 'person', array() );
+		self::same( 'summary', self::browser( 'fields', array( 'fields' => array( 'swim' => 'Silber' ) ) )->get_data()['step'], 'Nach dem Ändern direkt zur Übersicht' );
+		self::same( 'Silber', Flow::load()->data['persons'][0]['data']['swim'], 'Änderung gespeichert' );
+		$many = array();
+		for ( $i = 0; $i < 9; $i++ ) {
+			$many[] = array( 'key' => "t$i", 'label' => "T$i", 'type' => 'text' );
+		}
+		self::same( 3, count( Controller::field_pages( Db::event( self::make_event( array( 'id' => 8, 'reg_fields' => $many ) ) ) ) ), 'Höchstens vier Fragen je Bildschirm' );
+	}
+
+	public static function test_06b_empty_data_is_object_and_lookup_token_after_verify(): void {
+		$e = self::make_event( array( 'reg_fields' => array() ) );
+		self::to_code_step( $e );
+		self::browser( 'family-verify', array( 'code' => 'ABCD2345' ) );
+		self::browser( 'guardian', array( 'guardian_name' => 'Max', 'guardian_email' => 'max@example.org' ) );
+		self::age_flow();
+		$r = self::browser( 'register', array( 'consent' => '1' ) );
+		self::same( 'done', $r->get_data()['step'], 'Verifizierte Familie darf Adresse leer lassen' );
+		$call = self::calls( 'registration' )[0];
+		self::ok( false !== strpos( $call['args']['body'], '"data":{}' ), 'data ist ein JSON-Objekt' );
+		self::same( 'LOOKUP-xyz', $call['body']['registration']['lookup_token'], 'lookup_token nach Code-Prüfung' );
+		self::same( true, $call['body']['registration']['consent'], 'Einwilligung gesetzt' );
+	}
+
+	public static function test_06c_validation(): void {
+		$e = self::make_event();
+		self::nc( array( 'family_lookup' => array( 200, array( 'ok' => true, 'found' => false ) ) ) );
+		foreach ( array( array( 'child_first_name' => '' ), array( 'child_first_name' => array( 'x' ) ), array( 'child_birthdate' => '2014-13-01' ), array( 'child_birthdate' => '2999-01-01' ), array( 'child_last_name' => str_repeat( 'a', 200 ) ), array( 'child_first_name' => 'Gewinn https://spam.example' ), array( 'child_first_name' => 'spam.example' ) ) as $bad ) {
+			self::same( 422, self::browser( 'lookup', self::start_input( $e, $bad ) )->get_status(), 'Suche abgelehnt: ' . key( $bad ) );
+		}
+		self::same( array(), self::$http, 'Ungültiges geht nicht an Nextcloud' );
+		self::browser( 'lookup', self::start_input( $e ) );
+		self::age_flow();
+		$bad = array( 'fields' => array( 'swim' => 'Gold' ), 'guardian_email' => 'kaputt', 'guardian_mobile' => 'abc', 'guardian_house_number' => str_repeat( '1', 31 ), 'guardian_zip' => array( 1 ) );
+		foreach ( $bad as $k => $v ) {
+			$r = self::fill( array( $k => $v ) );
+			self::same( 422, $r->get_status(), "Anmeldung abgelehnt: $k" );
+			self::ok( isset( ( (array) $r->get_data()['errors'] )[ 'fields' === $k ? 'fields_swim' : $k ] ), "Fehler am Feld: $k" );
+		}
+		self::same( 0, count( self::calls( 'registration' ) ), 'Keine ungültige Anmeldung gesendet' );
+		$many = array();
+		for ( $i = 0; $i < 5; $i++ ) {
+			$many[] = array( 'key' => "t$i", 'label' => "T$i", 'type' => 'textarea' );
+		}
+		$ev = Db::event( self::make_event( array( 'id' => 20, 'reg_fields' => $many ) ) );
+		self::browser( 'lookup', self::start_input( $ev['remote_id'] ) );
+		$r = self::fill( array( 'fields' => array_fill_keys( array( 't0', 't1', 't2', 't3', 't4' ), str_repeat( 'x', 4000 ) ) ) );
+		self::ok( isset( ( (array) $r->get_data()['errors'] )['form'] ), 'data über 16 KiB abgelehnt' );
+		self::same( 400, self::browser( 'lookup', str_repeat( ' ', 70000 ) . '{}' )->get_status(), 'Zu große Anfrage' );
+		self::same( 400, self::browser( 'lookup', 'a=b', 'application/x-www-form-urlencoded' )->get_status(), 'Nur JSON' );
+	}
+
+	public static function test_06d_idempotent_retry_and_queue(): void {
+		$e = self::make_event();
+		self::register_unknown( $e, array( 500, array( 'error' => 'internal error' ) ) );
+		$calls = self::calls( 'registration' );
+		self::same( 2, count( $calls ), 'Ein sofortiger Wiederholungsversuch' );
+		self::same( $calls[0]['args']['body'], $calls[1]['args']['body'], 'Wiederholung mit derselben ID und denselben Daten' );
+		$row = self::only_reg();
+		self::same( 'queued', $row['status'], 'Bleibt in der Warteschlange' );
+		self::ok( 0 === strpos( $row['payload_enc'], Crypto::PREFIX ), 'Payload nur verschlüsselt' );
+		self::same( array(), self::$mails, 'Keine Mail ohne Antwort' );
+		self::same( 'done', self::browser( 'register', self::details_input() )->get_data()['step'], 'Erneutes Absenden zeigt nur den Stand' );
+		self::same( 2, count( self::calls( 'registration' ) ), 'Kein zusätzlicher Versand' );
+		self::nc( array( 'registration' => self::created() ) );
+		self::make_due();
+		Poller::run();
+		$row2 = self::only_reg();
+		self::same( 'pending', $row2['status'], 'Cron liefert nach' );
+		self::same( $calls[0]['body']['registration']['id'], self::calls( 'registration' )[2]['body']['registration']['id'], 'Cron nutzt dieselbe ID' );
+		self::same( null, $row2['payload_enc'], 'Payload nach Erfolg gelöscht' );
+		self::same( 1, count( self::sent( 'eingegangen' ) ), 'Eingangsmail nach Nachlieferung' );
+	}
+
+	public static function test_06e_rejection_allows_correction(): void {
+		$e = self::make_event();
+		$r = self::register_unknown( $e, array( 422, array( 'error' => 'guardian.name required SELECT * FROM geheim' ) ) );
+		self::same( 422, $r->get_status(), 'Abgelehnt' );
+		self::ok( false === strpos( wp_json_encode( $r->get_data() ), 'geheim' ), 'Fehlertext aus Nextcloud nicht sichtbar' );
+		self::same( null, self::only_reg(), 'Kein lokaler Rest' );
+		self::nc( array( 'registration' => self::created() ) );
+		self::same( 'done', self::browser( 'register', self::details_input() )->get_data()['step'], 'Korrektur möglich' );
+		$c = self::calls( 'registration' );
+		self::same( $c[0]['body']['registration']['id'], $c[1]['body']['registration']['id'], 'Gleiche Anmelde-ID' );
+	}
+
+	public static function test_06f_duplicate_submission(): void {
+		$e = self::make_event();
+		self::register_unknown( $e, self::created() );
+		self::same( 409, self::register_unknown( $e, self::created() )->get_status(), 'Zweite gleiche Anmeldung abgelehnt' );
+		self::same( 1, count( Db::regs_all() ), 'Nur ein Eintrag' );
+		self::same( 'done', self::register_unknown( $e, self::created(), array(), array( 'child_first_name' => 'Ben' ) )->get_data()['step'], 'Geschwisterkind erlaubt' );
+	}
+
+	/* ============================================ 7: Keine Zahlung bei pending */
+
+	public static function test_07_pending_has_no_payment(): void {
+		$e = self::make_event();
+		$r = self::register_unknown( $e, self::created( array( 'payment_ref' => 'EVT3-REGgeheim' ) ) );
+		$h = $r->get_data()['html'];
+		self::ok( false === strpos( $h, 'EVT3' ) && false === strpos( $h, 'IBAN' ) && false === strpos( $h, 'DE02' ), 'Keine Zahlungsdaten auf der Seite' );
+		self::ok( false !== strpos( $h, 'noch nicht bestätigt' ), 'Platz nicht bestätigt' );
+		self::same( 1, count( self::$mails ), 'Genau eine Mail' );
+		$m = self::$mails[0];
+		self::same( 'max@example.org', $m['to'], 'An die eingegebene Adresse' );
+		foreach ( array( 'IBAN', 'EVT3', 'Verwendungszweck', '25,00', 'DE02' ) as $x ) {
+			self::ok( false === strpos( $m['message'], $x ), "Mail ohne $x" );
+		}
+		self::ok( false !== strpos( $m['message'], Event::date_label( gmdate( 'Y-m-d', time() + 20 * DAY_IN_SECONDS ) ) ), 'Nennt Ende des Vorverkaufs' );
+		self::ok( false !== strpos( $m['message'], 'keine Werbung' ), 'Hinweis auf Servicenachricht' );
+	}
+
+	public static function test_07b_active_has_payment(): void {
+		$e = self::make_event( array( 'presale' => null ) );
+		$h = self::register_unknown( $e, self::created( array( 'status' => 'active', 'payment_ref' => 'EVT3-REGwp-7' ) ) )->get_data()['html'];
+		self::ok( false !== strpos( $h, 'EVT3-REGwp-7' ), 'Verwendungszweck auf der Seite' );
+		$m = self::sent( 'bestätigt' );
+		self::same( 1, count( $m ), 'Bestätigungsmail' );
+		self::ok( false !== strpos( $m[0]['message'], 'EVT3-REGwp-7' ) && false !== strpos( $m[0]['message'], 'DE02 1203' ) && false !== strpos( $m[0]['message'], '25,00' ), 'Zahlungshinweise in der Mail' );
+		self::same( 0, count( self::sent( 'eingegangen' ) ), 'Keine Eingangsmail zusätzlich' );
+		self::ok( false === strpos( $m[0]['message'], '{' ), 'Alle Platzhalter ersetzt' );
+	}
+
+	/* ================================================== 8: Statusabfrage */
+
+	public static function test_08_poll_exactly_once(): void {
+		$e = self::make_event();
+		self::register_unknown( $e, self::created() );
+		$id = self::only_reg()['reg_id'];
+		self::nc( array( 'registration_status' => self::status( 'pending' ) ) );
+		self::make_due();
+		Poller::run();
+		self::same( array( 'action' => 'registration_status', 'registration' => array( 'id' => $id, 'event_id' => $e ) ), self::calls( 'registration_status' )[0]['body'], 'Statusanfrage exakt wie vereinbart' );
+		self::same( 0, count( self::sent( 'bestätigt' ) ), 'Noch keine Bestätigung' );
+		self::nc( array( 'registration_status' => self::status( 'active' ) ) );
+		for ( $i = 0; $i < 3; $i++ ) {
+			self::make_due();
+			Poller::run();
+		}
+		self::same( 1, count( self::sent( 'bestätigt' ) ), 'Genau eine Bestätigung' );
+		self::same( 1, count( self::sent( 'eingegangen' ) ), 'Genau eine Eingangsmail' );
+		self::ok( false !== strpos( self::sent( 'bestätigt' )[0]['message'], 'EVT3-REGwp-1' ), 'Mit Zahlungsreferenz' );
+		self::same( 'EVT3-REGwp-1', self::only_reg()['payment_ref'], 'Referenz gespeichert' );
+		self::same( 2, count( self::calls( 'registration_status' ) ), 'Nach Bestätigung keine weiteren Abfragen' );
+	}
+
+	public static function test_08b_mail_failure_is_retried(): void {
+		$e = self::make_event();
+		self::register_unknown( $e, self::created() );
+		self::$mail_ok = false;
+		self::nc( array( 'registration_status' => self::status( 'active' ) ) );
+		self::make_due();
+		Poller::run();
+		self::same( 0, (int) self::only_reg()['mail_confirmed'], 'Nicht als versendet markiert' );
+		self::$mail_ok = true;
+		self::make_due();
+		Poller::run();
+		self::make_due();
+		Poller::run();
+		self::same( 1, count( self::sent( 'bestätigt' ) ), 'Nach Mailfehler genau einmal nachgeholt' );
+	}
+
+	public static function test_08c_cancel_backoff_and_claims(): void {
+		$e = self::make_event();
+		self::register_unknown( $e, self::created() );
+		$id = self::only_reg()['reg_id'];
+		self::nc( array( 'registration_status' => array( 500, array() ) ) );
+		$waits = array();
+		for ( $i = 0; $i < 3; $i++ ) {
+			self::make_due();
+			Poller::run();
+			$waits[] = (int) self::only_reg()['next_run_at'] - time();
+		}
+		self::ok( $waits[0] < $waits[1] && $waits[1] < $waits[2] && 'pending' === self::only_reg()['status'], 'Wartezeit wächst, bleibt vorgemerkt' );
+		self::same( Registrar::MAX_BACKOFF, Registrar::backoff( 50 ), 'Wartezeit gedeckelt' );
+		self::nc( array( 'registration_status' => self::status( 'cancelled' ) ) );
+		self::make_due();
+		Poller::run();
+		$n = count( self::calls( 'registration_status' ) );
+		self::make_due();
+		Poller::run();
+		self::same( $n, count( self::calls( 'registration_status' ) ), 'Nach Storno keine Abfragen' );
+		self::same( 0, count( self::sent( 'storniert' ) ), 'Storno-Mail standardmäßig aus' );
+		self::ok( Db::reg_claim( $id, 'mail_confirmed', 0, 1 ) && ! Db::reg_claim( $id, 'mail_confirmed', 0, 1 ), 'Nur ein Prozess darf senden' );
+	}
+
+	public static function test_08d_retention(): void {
+		$e = self::make_event();
+		self::register_unknown( $e, self::created() );
+		$end = Event::ends_at( Db::event( $e ) );
+		self::same( 0, Db::purge( $end + 29 * DAY_IN_SECONDS, 30 * DAY_IN_SECONDS ), 'Innerhalb der Frist behalten' );
+		self::same( 1, Db::purge( $end + 31 * DAY_IN_SECONDS, 30 * DAY_IN_SECONDS ), 'Nach der Frist gelöscht' );
+		self::same( null, self::only_reg(), 'Keine lokalen Daten mehr' );
+	}
+
+	/* ==================================================== 9: Rate-Limits */
+
+	public static function test_09_rate_limits(): void {
+		$e = self::make_event();
+		self::nc( array( 'family_lookup' => array( 200, array( 'ok' => true, 'found' => false ) ) ) );
+		$codes = array();
+		for ( $i = 0; $i < 6; $i++ ) {
+			$codes[] = self::browser( 'lookup', self::start_input( $e ) )->get_status();
+		}
+		self::same( array( 200, 200, 200, 200, 200, 429 ), $codes, 'Suche: 5 je 10 Minuten' );
+		$_SERVER['HTTP_X_FORWARDED_FOR'] = '198.51.100.9';
+		self::same( 429, self::browser( 'lookup', self::start_input( $e ) )->get_status(), 'Gefälschter X-Forwarded-For hilft nicht' );
+		$_SERVER['REMOTE_ADDR'] = '203.0.113.6';
+		self::same( 200, self::browser( 'lookup', self::start_input( $e ) )->get_status(), 'Andere IP nicht betroffen' );
+		global $wpdb;
+		self::ok( false === strpos( wp_json_encode( $wpdb->get_results( 'SELECT * FROM ' . Db::table( 'limits' ) ) ), '203.0.113' ), 'Keine IP im Klartext' );
+		$now = time();
+		for ( $i = 0; $i < 20; $i++ ) {
+			RateLimiter::hit( array( array( 'tag', 20, DAY_IN_SECONDS ) ), $now );
+		}
+		self::ok( ! RateLimiter::hit( array( array( 'tag', 20, DAY_IN_SECONDS ) ), $now + 3600 ), 'Tageslimit' );
+		self::ok( RateLimiter::hit( array( array( 'tag', 20, DAY_IN_SECONDS ) ), $now + DAY_IN_SECONDS + 1 ), 'Fenster läuft ab' );
+	}
+
+	public static function test_09b_challenge_limit_across_ips(): void {
+		$e = self::make_event();
+		self::to_code_step( $e );
+		for ( $i = 1; $i <= 5; $i++ ) {
+			$_SERVER['REMOTE_ADDR'] = "203.0.113.$i";
+			self::same( 403, self::browser( 'family-verify', array( 'code' => 'WRNG2345' ) )->get_status(), "Versuch $i" );
+		}
+		$_SERVER['REMOTE_ADDR'] = '203.0.113.77';
+		self::same( 429, self::browser( 'family-verify', array( 'code' => 'ABCD2345' ) )->get_status(), 'Sechster Versuch gesperrt, auch von neuer IP' );
+		self::same( 5, count( self::calls( 'family_verify' ) ), 'Gesperrter Versuch geht nicht an Nextcloud' );
+	}
+
+	public static function test_09c_client_ip(): void {
+		$s = array( 'REMOTE_ADDR' => '10.0.0.2', 'HTTP_X_FORWARDED_FOR' => '6.6.6.6, 198.51.100.7, 10.0.0.9' );
+		self::same( '10.0.0.2', ClientIp::resolve( $s, '' ), 'Ohne Einstellung zählt REMOTE_ADDR' );
+		self::same( '198.51.100.7', ClientIp::resolve( $s, '10.0.0.0/8' ), 'Hinter Proxy: letzter fremder Eintrag' );
+		self::same( '9.9.9.9', ClientIp::resolve( array( 'REMOTE_ADDR' => '9.9.9.9' ) + $s, '10.0.0.0/8' ), 'Direkter Zugriff am Proxy vorbei' );
+		self::ok( ! ClientIp::valid_range( '0.0.0.0/0' ) && ! ClientIp::valid_range( 'abc' ), 'Unsinnige Netze abgelehnt' );
+	}
+
+	public static function test_09d_abuse_controls(): void {
+		$e = self::make_event();
+		self::nc( array( 'family_lookup' => array( 200, array( 'ok' => true, 'found' => false ) ) ) );
+		self::same( 400, self::browser( 'lookup', self::start_input( $e, array( 'lranm_hp_url' => 'x' ) ) )->get_status(), 'Honeypot' );
+		self::same( 422, self::browser( 'lookup', self::start_input( $e, array( 'lranm_t' => self::old_token( 0 ) ) ) )->get_status(), 'Zu schnell ausgefüllt' );
+		self::same( 422, self::browser( 'lookup', self::start_input( $e, array( 'lranm_t' => '1.fake' ) ) )->get_status(), 'Gefälschter Zeitwert' );
+		$_SERVER['HTTP_ORIGIN'] = 'https://boese.example';
+		self::same( 400, self::browser( 'lookup', self::start_input( $e ) )->get_status(), 'Fremde Herkunft' );
+		$_SERVER['HTTP_ORIGIN'] = untrailingslashit( home_url() );
+		self::same( 200, self::browser( 'lookup', self::start_input( $e ) )->get_status(), 'Eigene Herkunft' );
+		self::fill();
+		self::same( 422, self::browser( 'register', array() )->get_status(), 'Zu schnell abgeschickt' );
+	}
+
+	/* ====================================================== 10: Schwärzung */
+
+	public static function test_10_redaction(): void {
+		$token = '1714507200.5.2.' . str_repeat( 'ab12', 16 );
+		$out   = Redactor::text( "Fehler für max@example.org Tel +49 170 1234567 geb. 2014-03-02 Token $token Code ABCD2345" );
+		foreach ( array( 'max@', '1234567', '2014', 'ab12', 'ABCD2345', '1714507200' ) as $x ) {
+			self::ok( false === strpos( $out, $x ), "Geschwärzt: $x" );
+		}
+		$ctx = wp_json_encode( Redactor::context( array( 'action' => 'registration', 'child_name' => 'Emma Mustermann', 'street' => 'Musterstr.', 'lookup_token' => 'x', 'guardian' => array( 'name' => 'Max' ) ) ) );
+		self::ok( false === strpos( $ctx, 'Emma' ) && false === strpos( $ctx, 'Muster' ) && false === strpos( $ctx, 'Max' ), 'Unbekannte Felder immer geschwärzt' );
+	}
+
+	public static function test_10b_diagnostics_and_ops_mail_have_no_pii(): void {
+		$e = self::make_event();
+		self::nc( array( 'family_lookup' => static fn( $b ) => array( 500, array( 'error' => 'Emma Mustermann max@example.org CH-TOKEN' ) ) ) );
+		for ( $i = 0; $i < 4; $i++ ) {
+			self::browser( 'lookup', self::start_input( $e ) );
+		}
+		self::same( 4, count( Diagnostics::entries() ), 'Fehler aufgezeichnet' );
+		self::same( 1, count( self::$mails ), 'Eine Störungsmail nach dem dritten Fehler' );
+		self::same( 'ops@example.org', self::$mails[0]['to'], 'An die Betriebsadresse' );
+		$all = wp_json_encode( Diagnostics::entries() ) . self::$mails[0]['message'];
+		foreach ( array( 'Emma', 'Mustermann', 'max@', 'CH-TOKEN', self::$secret ) as $x ) {
+			self::ok( false === strpos( $all, $x ), "Diagnose ohne $x" );
+		}
+	}
+
+	/* ================================================== Zusammenführung */
+
+	public static function test_11_merge(): void {
+		$token = ( time() + 14 * DAY_IN_SECONDS ) . '.5.7.2.' . str_repeat( 'ab', 32 );
+		$e     = self::make_event();
+		$r     = self::register_unknown( $e, self::created( array( 'email_match' => true, 'merge_token' => $token ) ) );
+		self::ok( false === strpos( wp_json_encode( $r->get_data() ), $token ), 'Token nicht in der Antwort' );
+		$m = self::sent( 'zusammenführen' );
+		self::same( 1, count( $m ), 'Merge-Mail' );
+		self::same( 'max@example.org', $m[0]['to'], 'An die eingegebene Adresse' );
+		self::ok( false !== strpos( $m[0]['message'], Merge::link( $token ) ), 'Link enthalten' );
+		self::same( null, self::only_reg()['merge_enc'], 'Token nach Versand gelöscht' );
+		$_COOKIE = array();
+		self::browser( 'lookup', self::start_input( $e, array( 'child_first_name' => 'Ole' ) ) );
+		self::fill();
+		self::add_child( 'Pia' );
+		self::finish();
+		self::same( 2, count( self::sent( 'zusammenführen' ) ), 'Geschwister: nur eine weitere Merge-Mail' );
+		self::same( 0, count( self::calls( 'guardian_verify' ) ), 'Nichts ohne Bestätigung' );
+
+		self::same( 400, self::browser( 'merge-confirm', array( 'merge_token' => $token ) )->get_status(), 'Token im Body wird ignoriert' );
+		Flow::start( array( 'merge_token' => $token ), Flow::MERGE_COOKIE );
+		self::nc( array( 'guardian_verify' => array( 200, array( 'ok' => true, 'verified' => true, 'guardian_id' => 2, 'child_id' => 5 ) ) ) );
+		$r = self::browser( 'merge-confirm', array() );
+		self::same( array( 'ok' => true ), $r->get_data(), 'Nur Erfolg, keine Familiendaten' );
+		self::same( array( 'action' => 'guardian_verify', 'verify' => array( 'merge_token' => $token ) ), end( self::$http )['body'], 'Merge-Payload' );
+		self::same( 400, self::browser( 'merge-confirm', array() )->get_status(), 'Nur einmal verwendbar' );
+		self::ok( Merge::looks_expired( '1500000000.1.2.3.x' ) && ! Merge::plausible( 'a b' ), 'Formprüfung' );
+	}
+
+	/* ==================================================== Einstellungen */
+
+	public static function test_12_settings(): void {
+		self::ok( Settings::url_allowed( 'https://cloud.example.org/x', false ), 'HTTPS erlaubt' );
+		self::ok( ! Settings::url_allowed( 'http://cloud.example.org/x', true ), 'HTTP zu fremdem Host nie' );
+		self::ok( ! Settings::url_allowed( 'http://localhost/x', false ) && Settings::url_allowed( 'http://localhost/x', true ), 'HTTP lokal nur mit Schalter' );
+		$s = Settings::sanitize( array( 'secret' => 'neu', 'sync_url' => 'http://cloud.example.org/x' ) );
+		self::same( 'neu', Crypto::decrypt( $s['secret'] ), 'Secret verschlüsselt' );
+		self::same( 'neu', Crypto::decrypt( Settings::sanitize( $s )['secret'] ), 'Doppelter Aufruf verschlüsselt nicht doppelt' );
+		self::same( 'https://cloud.example.org/index.php/apps/leiterrunde/api/sync', $s['sync_url'], 'Unsichere URL verworfen' );
+		self::same( Crypto::decrypt( Settings::get( 'secret' ) ), Crypto::decrypt( Settings::sanitize( array() )['secret'] ), 'Leeres Feld behält Secret' );
+		if ( ! defined( 'LR_SHARED_SECRET' ) ) {
+			ob_start();
+			Admin::field( array( 'key' => 'secret', 'type' => 'secret', 'help' => '' ) );
+			$html = ob_get_clean();
+			self::ok( false === strpos( $html, self::$secret ) && false === strpos( $html, Crypto::PREFIX ), 'Secret nicht im Admin-HTML' );
+		}
+		self::same( 'warning', Admin::describe_test( array( 'ok' => false, 'code' => 400, 'error' => 'unknown action' ) )[0], 'Alte Nextcloud-App wird erkannt' );
+		self::same( 'error', Admin::describe_test( array( 'ok' => false, 'code' => 401, 'error' => 'invalid signature' ) )[0], 'Falsches Secret wird erkannt' );
+	}
+
+	/* ============================================================= Flyer */
+
+	private static function flyer_files(): array {
+		return array_values( array_diff( array_map( 'basename', (array) glob( Flyer::dir() . '/*.pdf' ) ), array( 'index.php' ) ) );
+	}
+
+	private static function flyer_reply( string $pdf, array $over = array() ): Closure {
+		return static function ( $b ) use ( $pdf, $over ) {
+			$sha = hash( 'sha256', $pdf );
+			$f   = array( 'sha256' => $sha, 'size' => strlen( $pdf ) );
+			if ( $b['flyer']['known_sha256'] !== $sha ) {
+				$f['data'] = base64_encode( $pdf );
+			}
+			return array( 200, array( 'ok' => true, 'flyer' => array_merge( $f, $over ) ) );
+		};
+	}
+
+	public static function test_13_flyer(): void {
+		self::clear_flyers();
+		$one = "%PDF-1.4\nEins";
+		$two = "%PDF-1.4\nZwei";
+		$e   = self::make_event();
+		self::same( array( $e ), self::$scheduled, 'Abholung nach dem Push geplant' );
+		self::same( '', Flyer::html( Db::event( $e ) ), 'Ohne Flyer keine Ausgabe' );
+
+		self::nc( array() );
+		self::same( 'unsupported', Flyer::refresh( Db::event( $e ) ), 'Ältere App erkannt' );
+		self::same( 0, count( Diagnostics::entries() ), 'Ältere App ist keine Störung' );
+
+		self::nc( array( 'event_flyer' => self::flyer_reply( $one ) ) );
+		Flyer::run( $e );
+		self::same( array( 'action' => 'event_flyer', 'flyer' => array( 'event_id' => $e, 'known_sha256' => '' ) ), end( self::$http )['body'], 'Abruf' );
+		self::same( 1, count( self::flyer_files() ), 'Flyer gespeichert' );
+		$html = Flyer::html( Db::event( $e ) );
+		self::ok( false !== strpos( $html, self::flyer_files()[0] ) && false !== strpos( $html, 'Flyer: Zeltlager' ), 'Flyer wird angezeigt' );
+		self::ok( false !== strpos( Form::shortcode( array( 'event' => $e ) ), 'lranm-flyer' ), 'Flyer steht auf der Seite' );
+		self::same( 'unchanged', Flyer::refresh( Db::event( $e ) ), 'Unveränderter Flyer wird nicht neu geladen' );
+		self::push( self::event_payload( array( 'title' => 'Neuer Titel' ) ) );
+		self::same( hash( 'sha256', $one ), Db::event( $e )['flyer_sha'], 'Push lässt den Flyer stehen' );
+
+		foreach ( array(
+			'falsche Prüfsumme' => self::flyer_reply( $two, array( 'sha256' => str_repeat( 'a', 64 ) ) ),
+			'keine PDF'         => self::flyer_reply( '<script>alert(1)</script>' ),
+			'kein Base64'       => self::flyer_reply( $two, array( 'data' => '***' ) ),
+			'Pfad als Prüfsumme' => self::flyer_reply( $two, array( 'sha256' => '../../x' ) ),
+			'Netzfehler'        => new WP_Error( 'http', 'cURL error 7: x' ),
+		) as $label => $reply ) {
+			self::nc( array( 'event_flyer' => $reply ) );
+			self::same( 'error', Flyer::refresh( Db::event( $e ) ), "Abgelehnt: $label" );
+			self::same( hash( 'sha256', $one ), Db::event( $e )['flyer_sha'], "Alter Flyer bleibt: $label" );
+		}
+
+		self::nc( array( 'event_flyer' => self::flyer_reply( $two ) ) );
+		Poller::run();
+		self::same( hash( 'sha256', $two ), Db::event( $e )['flyer_sha'], 'Cron holt den neuen Flyer' );
+		self::same( 1, count( self::flyer_files() ), 'Alte Datei gelöscht' );
+
+		self::nc( array( 'event_flyer' => array( 200, array( 'ok' => true, 'flyer' => null ) ) ) );
+		self::same( 'none', Flyer::refresh( Db::event( $e ) ), 'Zurückgezogen' );
+		self::same( array(), self::flyer_files(), 'Datei gelöscht' );
+		self::same( '', Flyer::html( Db::event( $e ) ), 'Keine Anzeige mehr' );
+
+		self::nc( array( 'event_flyer' => self::flyer_reply( $one ) ) );
+		Flyer::refresh( Db::event( $e ) );
+		Db::event_set_hidden( $e, true );
+		$n = count( self::$http );
+		self::same( 'none', Flyer::refresh( Db::event( $e ) ), 'Ausgeblendet' );
+		self::same( array(), self::flyer_files(), 'Ausgeblendete Veranstaltung hat keine öffentliche Datei' );
+		self::same( $n, count( self::$http ), 'Kein Abruf für ausgeblendete Veranstaltungen' );
+	}
+
+	/* ============================================================= Seiten */
+
+	private static function event_on( int $id, string $title, string $from, ?string $to = null, array $over = array() ): array {
+		return Db::event( self::make_event( $over + array( 'id' => $id, 'title' => $title, 'start_date' => $from, 'end_date' => $to, 'reg_deadline' => null ) ) );
+	}
+
+	private static function resolve( string $year, string $name ): int {
+		return (int) ( Page::resolve( array( 'post_type' => Page::TYPE, Page::YEAR => $year, 'name' => $name ) )['p'] ?? 0 );
+	}
+
+	public static function test_14_pages(): void {
+		add_filter( 'pre_option_permalink_structure', $pretty = static fn() => '/%postname%/' );
+		$a = self::event_on( 1, 'Frühlingsfest 2031', '2031-04-05' );
+		$b = self::event_on( 2, 'Frühlingsfest 2032', '2032-04-05' );
+		$c = self::event_on( 3, 'Frühlingsfest', '2031-05-05' );
+		self::same( home_url( '/veranstaltung/2031/fruehlingsfest' ), untrailingslashit( Page::url( $a ) ), 'Adresse mit Jahr, ohne doppeltes Jahr' );
+		self::same( home_url( '/veranstaltung/2032/fruehlingsfest' ), untrailingslashit( Page::url( $b ) ), 'Gleicher Name in anderem Jahr' );
+		self::same( home_url( '/veranstaltung/2031/fruehlingsfest-2' ), untrailingslashit( Page::url( $c ) ), 'Gleicher Name im selben Jahr' );
+		self::same( array( (int) $a['post_id'], (int) $b['post_id'], (int) $c['post_id'] ), array( self::resolve( '2031', 'fruehlingsfest' ), self::resolve( '2032', 'fruehlingsfest' ), self::resolve( '2031', 'fruehlingsfest-2' ) ), 'Adressen führen zur richtigen Seite' );
+		self::same( 0, self::resolve( '2030', 'fruehlingsfest' ), 'Falsches Jahr bei mehreren Treffern: nicht gefunden' );
+
+		wp_update_post( array( 'ID' => (int) $a['post_id'], 'post_content' => 'Eigener Text' ) );
+		$a2 = self::event_on( 1, 'Neuer Name', '2033-04-05' );
+		self::same( $a['post_id'], $a2['post_id'], 'Aktualisierung behält die Seite' );
+		self::same( 'Neuer Name', get_post( (int) $a['post_id'] )->post_title, 'Titel folgt Nextcloud' );
+		self::same( 'Eigener Text', get_post( (int) $a['post_id'] )->post_content, 'Eigener Text bleibt' );
+		self::same( home_url( '/veranstaltung/2033/fruehlingsfest' ), untrailingslashit( Page::url( $a2 ) ), 'Name in der Adresse bleibt, Jahr folgt dem Datum' );
+		self::same( (int) $c['post_id'], self::resolve( '2030', 'fruehlingsfest-2' ), 'Verschobener Termin: alte Adresse findet die Seite' );
+
+		Db::event_set_hidden( $b['remote_id'], true );
+		Page::sync( $b['remote_id'] );
+		self::same( 'draft', get_post_status( (int) $b['post_id'] ), 'Ausgeblendet: Seite nicht öffentlich' );
+		self::same( '', Page::url( Db::event( $b['remote_id'] ) ), 'Ausgeblendet: keine Adresse' );
+		$draft = self::event_on( 4, 'Entwurf', '2031-01-01', null, array( 'status' => 'draft' ) );
+		self::same( 0, (int) $draft['post_id'], 'Entwurf bekommt keine Seite' );
+		self::ok( ! user_can( 1, 'delete_post', (int) $a['post_id'] ), 'Seiten lassen sich nicht aus Versehen löschen' );
+		remove_filter( 'pre_option_permalink_structure', $pretty );
+	}
+
+	public static function test_15_lists(): void {
+		$soon = self::event_on( 1, 'Bald <b>da</b> & mehr', gmdate( 'Y-m-d', time() + 5 * DAY_IN_SECONDS ) );
+		self::event_on( 2, 'Läuft', gmdate( 'Y-m-d', time() - 2 * DAY_IN_SECONDS ), Event::today() );
+		self::event_on( 3, 'Später', gmdate( 'Y-m-d', time() + 50 * DAY_IN_SECONDS ) );
+		for ( $i = 0; $i < 30; $i++ ) {
+			self::event_on( 100 + $i, "Alt $i.", ( 2010 + intdiv( $i, 5 ) ) . '-0' . ( 1 + $i % 5 ) . '-10' );
+		}
+		self::event_on( 200, 'Geheim', gmdate( 'Y-m-d', time() + 9 * DAY_IN_SECONDS ), null, array( 'status' => 'draft' ) );
+		$html = EventList::shortcode();
+		self::ok( strpos( $html, 'Läuft</a>' ) < strpos( $html, 'Bald' ) && strpos( $html, 'Bald' ) < strpos( $html, 'Später' ), 'Kommende nach Datum, letzter Tag zählt mit' );
+		self::ok( false === strpos( $html, 'Alt ' ) && false === strpos( $html, 'Geheim' ), 'Ohne vergangene und Entwürfe' );
+		self::ok( false === strpos( $html, '<b>da' ), 'Kein HTML aus dem Titel' );
+		self::ok( false !== strpos( $html, esc_url( Page::url( $soon ) ) ) && false !== strpos( $html, esc_url( Page::list_url() ) ), 'Links zur Seite und zur Übersicht' );
+		$two = EventList::shortcode( array( 'anzahl' => '2' ) );
+		self::ok( false !== strpos( $two, 'Bald' ) && false === strpos( $two, 'Später' ), 'Anzahl begrenzt' );
+
+		$all = EventList::shortcode( array( 'vergangene' => 'ja' ) );
+		self::ok( strpos( $all, 'Alt 29.' ) < strpos( $all, 'Alt 28.' ) && false !== strpos( $all, 'data-lranm-page="2"' ), 'Neueste zuerst, mit Link zu älteren' );
+		$seen  = array();
+		$years = array();
+		$page  = 1;
+		do {
+			$q = new WP_REST_Request( 'GET', '/leiterrunde-anmeldung/v1/public/past' );
+			$q->set_param( 'page', $page );
+			$d = rest_do_request( $q )->get_data();
+			preg_match_all( '/Alt (\d+)\./', $d['html'], $m );
+			preg_match_all( '/<h3>(\d{4})</', $d['html'], $y );
+			$seen  = array_merge( $seen, $m[1] );
+			$years = array_merge( $years, $y[1] );
+			$page  = $d['more'];
+		} while ( $page && count( $seen ) < 99 );
+		self::same( array_map( 'strval', range( 29, 0 ) ), $seen, 'Nachladen liefert jede genau einmal' );
+		self::same( array( '2015', '2014', '2013', '2012', '2011', '2010' ), $years, 'Jede Jahreszahl genau einmal' );
+		$q->set_param( 'page', 'x' );
+		self::same( 400, rest_do_request( $q )->get_status(), 'Ungültige Seite abgelehnt' );
+	}
+
+	public static function test_16_dates_and_page_content(): void {
+		$d = static fn( $a, $b ) => array( 'start_date' => $a, 'end_date' => $b );
+		self::same( array( '1.–5.', 'Juli 2031' ), Event::date_parts( $d( '2031-07-01', '2031-07-05' ) ), 'Im selben Monat' );
+		self::same( array( '28.7.–3.8.', '2031' ), Event::date_parts( $d( '2031-07-28', '2031-08-03' ) ), 'Über den Monatswechsel' );
+		self::same( array( '26.12.–6.1.', '2026/27' ), Event::date_parts( $d( '2026-12-26', '2027-01-06' ) ), 'Über den Jahreswechsel' );
+		self::same( array( '3.', 'März' ), Event::date_parts( $d( '2031-03-03', '' ), false ), 'Ein Tag, deutsch' );
+		self::same( '26. Dezember 2026 bis 6. Januar 2027', Event::long_label( $d( '2026-12-26', '2027-01-06' ) ), 'Ausgeschrieben' );
+		self::same( 'Samstag, 5. April 2031', Event::long_label( $d( '2031-04-05', '' ) ), 'Mit Wochentag' );
+
+		$html = Page::html( Db::event( self::make_event() ), '<p>Extra</p>' );
+		self::ok( false !== strpos( $html, 'Jetzt anmelden' ) && false !== strpos( $html, 'Eine Woche am See' ) && false !== strpos( $html, '<p>Extra</p>' ), 'Anmeldung, Beschreibung und eigener Text' );
+		self::same( 1, substr_count( $html, 'Eine Woche am See' ), 'Beschreibung nur einmal' );
+		$old = Page::html( self::event_on( 50, 'Vorbei', '2020-01-01' ) );
+		self::ok( false !== strpos( $old, 'ist vorbei' ) && false === strpos( $old, 'Jetzt anmelden' ) && false === strpos( $old, 'data-lranm-api' ), 'Vergangene ohne Formular' );
+	}
+}
+
+Lranm_Tests::run();

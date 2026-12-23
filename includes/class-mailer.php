@@ -1,0 +1,283 @@
+<?php
+namespace LeiterrundeAnmeldung;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Lebenszyklus-Mails (Klartext). Der Bestätigungscode kommt immer von Nextcloud.
+ *
+ * Versandstatus je Mailart: 0 = offen, 1 = in Arbeit, 2 = versendet.
+ */
+final class Mailer {
+
+	const MAX_ATTEMPTS = 8;
+	const LEASE        = HOUR_IN_SECONDS;
+
+	/** Alle fälligen Mails einer Anmeldung senden. */
+	public static function dispatch( string $reg_id ): void {
+		foreach ( array( 'pending', 'confirmed', 'cancelled', 'merge' ) as $type ) {
+			$row = Db::reg( $reg_id );
+			if ( $row && self::wanted( $type, $row ) && (int) $row['mail_next_at'] <= time() ) {
+				self::send_once( $type, $row );
+			}
+		}
+	}
+
+	private static function wanted( string $type, array $row ): bool {
+		if ( 2 === (int) $row[ 'mail_' . $type ] ) {
+			return false;
+		}
+		switch ( $type ) {
+			case 'pending':
+				return 'pending' === $row['status'];
+			case 'confirmed':
+				return 'active' === $row['status'];
+			case 'cancelled':
+				return 'cancelled' === $row['status'];
+			default:
+				return null !== $row['merge_enc'];
+		}
+	}
+
+	private static function send_once( string $type, array $row ): void {
+		$column = 'mail_' . $type;
+		$id     = $row['reg_id'];
+		if ( 'cancelled' === $type && ! Settings::get( 'cancel_mail' ) ) {
+			Db::reg_claim( $id, $column, (int) $row[ $column ], 2 );
+			return;
+		}
+		// Abgelaufene Reservierung eines abgebrochenen Prozesses freigeben.
+		if ( 1 === (int) $row[ $column ] && ! Db::reg_claim( $id, $column, 1, 0 ) ) {
+			return;
+		}
+		if ( ! Db::reg_claim( $id, $column, 0, 1 ) ) {
+			return;
+		}
+		Db::reg_update( $id, array( 'mail_next_at' => time() + self::LEASE ) );
+		// Geschwister derselben Buchung mit gleichem Stand kommen in dieselbe Mail.
+		$rows = array( $row );
+		foreach ( 'merge' === $type ? array() : Db::regs_by_booking( $row['booking_id'] ) as $other ) {
+			if ( $other['reg_id'] !== $id && self::wanted( $type, $other ) && 0 === (int) $other[ $column ] && (int) $other['mail_next_at'] <= time()
+				&& Db::reg_claim( $other['reg_id'], $column, 0, 1 ) ) {
+				Db::reg_update( $other['reg_id'], array( 'mail_next_at' => time() + self::LEASE ) );
+				$rows[] = $other;
+			}
+		}
+		usort( $rows, static fn( $a, $b ) => (int) $a['id'] <=> (int) $b['id'] );
+
+		$event = Db::event( $row['event_remote_id'] );
+		$sent  = $event && self::send( $type, $rows, $event );
+		if ( $sent ) {
+			$update = array( $column => 2, 'mail_attempts' => 0, 'mail_next_at' => 0 );
+			if ( 'merge' === $type ) {
+				$update['merge_enc'] = null;
+			}
+			foreach ( $rows as $r ) {
+				Db::reg_update( $r['reg_id'], $update );
+			}
+			Diagnostics::success( 'mail' );
+			return;
+		}
+		$give = false;
+		foreach ( $rows as $r ) {
+			$n    = (int) $r['mail_attempts'] + 1;
+			$last = $n >= self::MAX_ATTEMPTS;
+			$give = $give || $last;
+			$back = array( $column => $last ? 2 : 0, 'mail_attempts' => $last ? 0 : $n, 'mail_next_at' => $last ? 0 : time() + Registrar::backoff( $n ) );
+			if ( $last && 'merge' === $type ) {
+				$back['merge_enc'] = null;
+			}
+			Db::reg_update( $r['reg_id'], $back );
+		}
+		Diagnostics::failure( $give ? 'lost' : 'mail', 'mail_' . $type, 0, $give ? 'gave_up' : 'wp_mail_failed', $row['ref'] );
+	}
+
+	private static function send( string $type, array $rows, array $event ): bool {
+		$row  = $rows[0];
+		$vars = self::vars( $rows, $event );
+		if ( 'merge' === $type ) {
+			$token = Crypto::decrypt( (string) $row['merge_enc'] );
+			if ( null === $token ) {
+				return false;
+			}
+			$vars['{link}'] = Merge::link( $token );
+		}
+		$tpl = self::template( $type );
+		/**
+		 * Vorlage anpassen.
+		 *
+		 * @param array  $tpl  subject und body mit Platzhaltern.
+		 * @param string $type pending | confirmed | cancelled | merge.
+		 */
+		$tpl = (array) apply_filters( 'lranm_mail_template', $tpl, $type );
+		return self::mail( $row['email'], strtr( (string) $tpl['subject'], $vars ), strtr( (string) $tpl['body'], $vars ) );
+	}
+
+	/** Alle Werte einzeilig und ohne Steuerzeichen; Blöcke sind selbst gebaut. */
+	private static function vars( array $rows, array $event ): array {
+		$line  = static fn( $v ): string => trim( (string) preg_replace( '/[\p{Cc}\s]+/u', ' ', (string) $v ) );
+		$until = Event::presale_until( $event );
+		$block = __( 'Veranstaltung: ', 'leiterrunde-anmeldung' ) . $line( $event['title'] )
+			. "\n" . __( 'Zeitraum: ', 'leiterrunde-anmeldung' ) . Event::range_label( $event );
+		if ( '' !== $event['location'] ) {
+			$block .= "\n" . __( 'Ort: ', 'leiterrunde-anmeldung' ) . $line( $event['location'] );
+		}
+		$contact = Settings::contact_email();
+		return array(
+			'{kind}'          => $line( self::names( $rows ) ),
+			'{veranstaltung}' => $line( $event['title'] ),
+			'{details}'       => $block,
+			'{freigabe}'      => ( $until
+				/* translators: %s: Datum */
+				? sprintf( __( 'Bis einschließlich %s läuft der Vorverkauf für Mitglieder. Danach wird die Anmeldung automatisch geprüft.', 'leiterrunde-anmeldung' ), Event::date_label( $until ) )
+				: __( 'Sobald die Anmeldung freigegeben ist, melden wir uns automatisch.', 'leiterrunde-anmeldung' ) )
+				. ( array_filter( array_column( $rows, 'member_pending' ) ) ? "\n\n" . Form::member_note() : '' ),
+			'{zahlung}'       => self::payment_text( $rows, $event ),
+			'{kontakt}'       => '' !== $contact
+				/* translators: %s: E-Mail-Adresse */
+				? sprintf( __( 'Fragen? Schreib uns an %s.', 'leiterrunde-anmeldung' ), $contact )
+				: __( 'Fragen? Wende dich an das Leitungsteam.', 'leiterrunde-anmeldung' ),
+			'{hinweis}'       => __( 'Dies ist eine automatische Nachricht zu einer Anmeldung und keine Werbung. Eine Abmeldung ist deshalb nicht vorgesehen.', 'leiterrunde-anmeldung' ),
+			'{absender}'      => self::from_name(),
+		);
+	}
+
+	/** „Mia und Tom“, „Mia, Tom und Lea“. */
+	public static function names( array $rows ): string {
+		$names = array_column( $rows, 'child_name' );
+		$last  = array_pop( $names );
+		return $names ? implode( ', ', $names ) . ' ' . __( 'und', 'leiterrunde-anmeldung' ) . ' ' . $last : (string) $last;
+	}
+
+	private static function payment_text( array $rows, array $event ): string {
+		$open = array_values( array_filter( $rows, static fn( $r ) => 'active' === $r['status'] && Event::price( $r, $event ) > 0 && ! in_array( $r['payment_state'], array( 'paid', 'waived' ), true ) ) );
+		if ( ! $open ) {
+			return '';
+		}
+		$many  = count( $open ) > 1;
+		$bank  = array();
+		$items = array();
+		foreach ( $open as $r ) {
+			/* translators: %s: Betrag */
+			$text = sprintf( __( 'Teilnahmebeitrag: %s', 'leiterrunde-anmeldung' ), Ticket::money( Event::price( $r, $event ) ) );
+			if ( ! in_array( $r['ticket'], array( '', Ticket::REGULAR ), true ) ) {
+				$text .= ' (' . Ticket::label( $event, $r['ticket'] ) . ')';
+			}
+			if ( Registrar::payment_due( $r, $event ) ) {
+				$bank  = self::bank_lines();
+				$text .= "\n" . __( 'Verwendungszweck: ', 'leiterrunde-anmeldung' ) . $r['payment_ref'];
+			} else {
+				$text .= "\n" . __( 'Wie du bezahlen kannst, teilt dir das Team noch mit.', 'leiterrunde-anmeldung' );
+			}
+			$items[] = ( $many ? trim( (string) preg_replace( '/[\p{Cc}\s]+/u', ' ', $r['child_name'] ) ) . "\n" : '' ) . $text;
+		}
+		$text = implode( "\n\n", $items );
+		if ( $many ) {
+			/* translators: %s: Betrag */
+			$text .= "\n\n" . sprintf( __( 'Zusammen: %s', 'leiterrunde-anmeldung' ), Ticket::money( array_sum( array_map( static fn( $r ) => Event::price( $r, $event ), $open ) ) ) );
+		}
+		$lines = array();
+		foreach ( $bank as $label => $value ) {
+			$lines[] = $label . ': ' . $value;
+		}
+		if ( array_filter( $open, static fn( $r ) => Registrar::payment_due( $r, $event ) ) ) {
+			$lines[] = $many
+				? __( 'Bitte überweise für jede Person einzeln und gib den Verwendungszweck genau so an, damit wir die Zahlungen zuordnen können.', 'leiterrunde-anmeldung' )
+				: __( 'Bitte gib den Verwendungszweck genau so an, damit wir die Zahlung zuordnen können.', 'leiterrunde-anmeldung' );
+		}
+		return $text . ( $lines ? "\n\n" . implode( "\n", $lines ) : '' ) . "\n\n";
+	}
+
+	/** @return array<string,string> */
+	public static function bank_lines(): array {
+		$s = Settings::all();
+		if ( '' === $s['bank_iban'] ) {
+			return array();
+		}
+		return array_filter(
+			array(
+				__( 'Empfänger', 'leiterrunde-anmeldung' ) => $s['bank_holder'],
+				__( 'IBAN', 'leiterrunde-anmeldung' )      => trim( chunk_split( $s['bank_iban'], 4, ' ' ) ),
+				__( 'BIC', 'leiterrunde-anmeldung' )       => $s['bank_bic'],
+				__( 'Bank', 'leiterrunde-anmeldung' )      => $s['bank_name'],
+			),
+			static fn( $v ) => '' !== $v
+		);
+	}
+
+	private static function template( string $type ): array {
+		$hello = __( 'Hallo,', 'leiterrunde-anmeldung' ) . "\n\n";
+		$end   = "{kontakt}\n\n" . __( 'Viele Grüße', 'leiterrunde-anmeldung' ) . "\n{absender}\n\n--\n{hinweis}\n";
+		switch ( $type ) {
+			case 'pending':
+				return array(
+					'subject' => __( 'Anmeldung eingegangen: {veranstaltung}', 'leiterrunde-anmeldung' ),
+					'body'    => $hello
+						. __( 'wir haben die Anmeldung für {kind} erhalten. Der Platz ist noch nicht bestätigt.', 'leiterrunde-anmeldung' ) . "\n\n"
+						. "{details}\n\n{freigabe}\n\n"
+						. __( 'Du bekommst dann eine weitere E-Mail. Bis dahin musst du nichts tun.', 'leiterrunde-anmeldung' ) . "\n\n" . $end,
+				);
+			case 'confirmed':
+				return array(
+					'subject' => __( 'Anmeldung bestätigt: {veranstaltung}', 'leiterrunde-anmeldung' ),
+					'body'    => $hello
+						. __( 'die Anmeldung für {kind} ist bestätigt.', 'leiterrunde-anmeldung' ) . "\n\n"
+						. "{details}\n\n{zahlung}" . $end,
+				);
+			case 'cancelled':
+				return array(
+					'subject' => __( 'Anmeldung storniert: {veranstaltung}', 'leiterrunde-anmeldung' ),
+					'body'    => $hello
+						. __( 'die Anmeldung für {kind} wurde storniert.', 'leiterrunde-anmeldung' ) . "\n\n{details}\n\n" . $end,
+				);
+			default:
+				return array(
+					'subject' => __( 'Bitte bestätigen: Familiendaten zusammenführen', 'leiterrunde-anmeldung' ),
+					'body'    => $hello
+						. __( 'mit dieser E-Mail-Adresse wurde gerade eine Anmeldung abgeschickt. Zu der Adresse gibt es bei uns schon einen Eintrag. Wenn die Anmeldung von dir ist, kannst du beide Einträge hier zusammenführen:', 'leiterrunde-anmeldung' )
+						. "\n\n{link}\n\n"
+						. __( 'Der Link gilt höchstens 14 Tage. Bitte leite ihn nicht weiter.', 'leiterrunde-anmeldung' ) . "\n\n"
+						. __( 'Du hast dich nicht angemeldet? Dann ignoriere diese E-Mail. Es ändert sich nichts.', 'leiterrunde-anmeldung' ) . "\n\n" . $end,
+				);
+		}
+	}
+
+	/** Nur Betriebsdaten: keine Tokens, Namen oder Adressen. */
+	public static function send_ops( array $entry, int $count ): void {
+		$lost = 'lost' === $entry['type'];
+		$body = ( $lost
+			? __( 'Ein Vorgang konnte endgültig nicht zugestellt werden. Bitte in WordPress unter „Anmeldungen“ über die Referenz nachsehen und die Familie kontaktieren.', 'leiterrunde-anmeldung' )
+			: __( 'Bei der Anmeldung treten wiederholt Fehler auf. WordPress versucht es automatisch weiter.', 'leiterrunde-anmeldung' ) ) . "\n\n"
+			. __( 'Bereich: ', 'leiterrunde-anmeldung' ) . $entry['type'] . "\n"
+			. __( 'Aktion: ', 'leiterrunde-anmeldung' ) . $entry['action'] . "\n"
+			. __( 'HTTP-Code: ', 'leiterrunde-anmeldung' ) . $entry['code'] . "\n"
+			. __( 'Fehler: ', 'leiterrunde-anmeldung' ) . $entry['message'] . "\n"
+			. __( 'Referenz: ', 'leiterrunde-anmeldung' ) . $entry['ref'] . "\n"
+			. __( 'Fehler in Folge: ', 'leiterrunde-anmeldung' ) . $count . "\n\n"
+			. admin_url( 'admin.php?page=lranm' ) . "\n";
+		self::mail( Settings::ops_email(), $lost ? __( 'Anmeldung: Vorgang fehlgeschlagen', 'leiterrunde-anmeldung' ) : __( 'Anmeldung: wiederholte Störung', 'leiterrunde-anmeldung' ), $body );
+	}
+
+	private static function from_name(): string {
+		$name = (string) Settings::get( 'sender_name' );
+		$name = '' !== $name ? $name : wp_specialchars_decode( (string) get_option( 'blogname' ), ENT_QUOTES );
+		return trim( (string) preg_replace( '/[\p{Cc}<>"]+/u', ' ', $name ) );
+	}
+
+	private static function mail( string $to, string $subject, string $body ): bool {
+		if ( ! is_email( $to ) ) {
+			return false;
+		}
+		$headers = array( 'Content-Type: text/plain; charset=UTF-8' );
+		$from    = (string) Settings::get( 'sender_email' );
+		if ( is_email( $from ) ) {
+			$headers[] = 'From: ' . self::from_name() . ' <' . $from . '>';
+		}
+		if ( is_email( Settings::contact_email() ) ) {
+			$headers[] = 'Reply-To: ' . Settings::contact_email();
+		}
+		return (bool) wp_mail( $to, $subject, $body, $headers );
+	}
+}

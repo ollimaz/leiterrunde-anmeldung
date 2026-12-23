@@ -1,0 +1,86 @@
+/* Listen und Seiten der Veranstaltungen. Schrift, Größe und Farben kommen vom
+ * Theme; nur der Akzent ist eigen und über --lranm-accent anpassbar. */
+.lranm-list-events, .lranm-event {
+	--lranm-accent: #b4480a;
+	--lranm-line: color-mix(in srgb, currentColor 22%, transparent);
+	--lranm-soft: color-mix(in srgb, currentColor 72%, transparent);
+	font-variant-numeric: tabular-nums;
+}
+.lranm-page { padding-block: clamp(2rem, 6vw, 4.5rem); }
+.lranm-page--classic { box-sizing: border-box; max-width: 72rem; margin-inline: auto; padding-inline: 1.25rem; }
+.lranm-page--classic h1 { max-width: none; margin: 0 0 1.5rem; padding: 0; font-size: clamp(2rem, 1.2rem + 3.6vw, 3.5rem); line-height: 1.1; overflow-wrap: anywhere; }
+.lranm-list-events :is(ol, li, p, h2, h3), .lranm-event :is(dl, dd, dt) { margin: 0; padding: 0; }
+.lranm-list-events ol { list-style: none; }
+.lranm-list-events a, .lranm-all a { color: inherit; text-decoration: none; }
+.lranm-list-events a:focus-visible, .lranm-all a:focus-visible { outline: 3px solid var(--lranm-accent); outline-offset: 4px; }
+
+/* Manche Themes setzen Bildmaße als style-Attribut, daher !important bei den Vorschaubildern.
+ * Kommende: Datum und Titel in derselben Größe, damit man wie in einem Programmheft liest. */
+.lranm-next li {
+	position: relative;
+	display: grid;
+	grid-template-columns: minmax(9.5rem, 15rem) minmax(0, 1fr) auto;
+	gap: .4rem 2rem;
+	padding-block: 1.6rem 1.8rem;
+	border-top: 1px solid var(--lranm-line);
+}
+.lranm-next li:first-child { border-top: 3px solid currentColor; }
+.lranm-next li:last-child { border-bottom: 1px solid var(--lranm-line); }
+.lranm-next :is(.lranm-date b, h3) { font-size: clamp(1.45rem, 1.1rem + 1.5vw, 2.15rem); font-weight: 600; line-height: 1.15; letter-spacing: -.02em; }
+.lranm-next .lranm-date b { display: block; white-space: nowrap; }
+.lranm-next .lranm-date span, .lranm-what p { color: var(--lranm-soft); line-height: 1.5; }
+.lranm-next h3 { margin-bottom: .3rem; overflow-wrap: anywhere; text-wrap: balance; }
+.lranm-next h3 a::after { content: ""; position: absolute; inset: 0; }
+.lranm-next li:hover h3 a, .lranm-past a:hover { text-decoration: underline; text-decoration-color: var(--lranm-accent); text-decoration-thickness: .09em; text-underline-offset: .16em; }
+.lranm-what .lranm-state.is-open { color: var(--lranm-accent); font-weight: 600; }
+.lranm-list-events .lranm-next img { width: 9rem !important; height: 7rem !important; object-fit: cover; }
+.lranm-none { padding-block: 1.5rem; border-block: 1px solid var(--lranm-line); }
+
+/* Vergangene: eine Zeile je Veranstaltung, nach Jahren getrennt. */
+.lranm-past { margin-top: clamp(3.5rem, 8vw, 6rem); }
+.lranm-past h2 { font-size: clamp(1.45rem, 1.1rem + 1.5vw, 2.15rem); font-weight: 600; letter-spacing: -.02em; }
+.lranm-past li { display: grid; grid-template-columns: minmax(9.5rem, 15rem) minmax(0, 1.6fr) minmax(0, 1fr); gap: 0 2rem; padding-block: .7rem; border-bottom: 1px solid var(--lranm-line); }
+.lranm-past :is(.lranm-date, .lranm-where) { color: var(--lranm-soft); }
+.lranm-past .lranm-what { font-weight: 600; overflow-wrap: anywhere; }
+.lranm-past .lranm-year { display: block; padding-block: 2.2rem .5rem; border-bottom: 1px solid currentColor; }
+.lranm-year h3 { font-size: 1.1rem; font-weight: 600; }
+.lranm-list-events .lranm-older { margin-top: 1.5rem; }
+.lranm-older a { text-decoration: underline; text-underline-offset: .2em; }
+.lranm-past[aria-busy="true"] .lranm-older { opacity: .5; }
+
+.lranm-list-events .lranm-all, .lranm-event .lranm-all { margin: 1.75rem 0 0; }
+.lranm-all a { display: inline-block; padding: .75rem 1.4rem; border: 1.5px solid currentColor; font-weight: 600; }
+.lranm-all a:hover { border-color: var(--lranm-accent); background: var(--lranm-accent); color: #fff; }
+
+/* Seite einer Veranstaltung */
+.lranm-facts { display: flex; flex-wrap: wrap; gap: 1rem clamp(2rem, 5vw, 4rem); padding-block: 1.25rem !important; border-top: 3px solid currentColor; border-bottom: 1px solid var(--lranm-line); }
+.lranm-facts dt { color: var(--lranm-soft); font-size: .9rem; }
+.lranm-facts dd { font-size: 1.15rem; font-weight: 600; }
+.lranm-columns { display: grid; gap: 2.5rem clamp(2.5rem, 6vw, 5rem); margin-top: 2.5rem; }
+.lranm-about { min-width: 0; max-width: 42rem; }
+.lranm-about > :first-child { margin-top: 0; }
+.lranm-event .lranm-flyer { margin: 2rem 0 0; }
+.lranm-event .lranm-flyer img { display: block; width: auto; max-width: 100%; height: auto; }
+.lranm-event .lranm-flyer figcaption { margin-top: .5rem; font-size: .9rem; text-align: start; }
+.lranm-over { margin: 0; font-weight: 600; }
+.lranm-event .lranm { scroll-margin-top: 6rem; border-radius: 4px; }
+.lranm--compact .lranm-kicker { display: none; }
+.lranm.lranm--compact .lranm-cta .lranm-actions { margin-top: 0; }
+.lranm--compact .lranm-step > :last-child { margin-bottom: 0; }
+.lranm-event .lranm-all { margin-top: 4rem; }
+
+@media (min-width: 60rem) {
+	.lranm-columns:not(.is-over) { grid-template-columns: minmax(0, 1fr) 25rem; }
+	.lranm-signup { grid-column: 2; grid-row: 1; }
+	.lranm-about { grid-column: 1; grid-row: 1; }
+	.is-over .lranm-about { grid-column: 1; grid-row: 2; }
+}
+@media (max-width: 44rem) {
+	.lranm-next li { grid-template-columns: minmax(0, 1fr) auto; padding-block: 1.25rem 1.4rem; }
+	.lranm-next .lranm-date { grid-column: 1 / -1; }
+	.lranm-next .lranm-date b { display: inline; font-size: 1.05rem; letter-spacing: 0; }
+	.lranm-list-events .lranm-next img { width: 5.5rem !important; height: 5.5rem !important; }
+	.lranm-past li { grid-template-columns: 6.5rem minmax(0, 1fr); gap: 0 1rem; }
+	.lranm-past .lranm-date { grid-row: 1 / span 2; }
+	.lranm-past .lranm-where { grid-column: 2; font-size: .95rem; }
+}

@@ -1,0 +1,96 @@
+# Testet das Plugin und baut das ZIP für WordPress.
+#
+# Bitte beim Ändern beibehalten:
+# - Der Lauf braucht keine Secrets und darf nur lesen.
+# - Actions sind auf einen Commit festgelegt, weil sich ihre Tags verschieben lassen.
+name: Prüfen und bauen
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  test:
+    name: Tests (PHP ${{ matrix.php }}, WordPress ${{ matrix.wp }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - php: '8.1'
+            wp: '6.7'
+          - php: '8.4'
+            wp: latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: plugin
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mysqli, openssl
+          coverage: none
+          tools: wp-cli:2.12.0
+
+      - name: Syntax
+        run: |
+          find plugin -name '*.php' -print0 | xargs -0 -n1 -P4 php -l > /dev/null
+          for file in plugin/assets/*.js; do node --check "$file"; done
+
+      - name: WordPress einrichten
+        run: |
+          sudo systemctl start mysql
+          wp core download --path=site --version="${{ matrix.wp }}"
+          cd site
+          wp config create --dbname=wp --dbuser=root --dbpass=root --dbhost=127.0.0.1
+          wp db create
+          wp core install --url=http://localhost --title=Test --admin_user=test --admin_email=test@example.org --skip-email
+          ln -s ../../../plugin wp-content/plugins/leiterrunde-anmeldung
+          wp plugin activate leiterrunde-anmeldung
+
+      - name: Tests
+        run: wp eval-file wp-content/plugins/leiterrunde-anmeldung/tests/run.php
+        working-directory: site
+
+  build:
+    name: ZIP
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Dateien sammeln
+        id: pack
+        run: |
+          version=$(sed -nE 's/^ \* Version: +([0-9.]+)$/\1/p' leiterrunde-anmeldung.php)
+          constant=$(sed -nE "s/^define\( 'LRANM_VERSION', '([0-9.]+)' \);$/\1/p" leiterrunde-anmeldung.php)
+          [[ -n $version && $version == "$constant" ]] || { echo "::error::Version im Kopf ($version) und LRANM_VERSION ($constant) stimmen nicht überein"; exit 1; }
+          mkdir build
+          git archive --prefix=leiterrunde-anmeldung/ HEAD | tar -x -C build
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      # GitHub packt den Ordner selbst: Der Download ist direkt das installierbare ZIP.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: leiterrunde-anmeldung-${{ steps.pack.outputs.version }}
+          path: build
+          if-no-files-found: error
+          retention-days: 30

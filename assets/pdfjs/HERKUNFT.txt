@@ -1,0 +1,2 @@
+pdfjs-dist 6.5.438 (npm, legacy/build), Apache-2.0. Unverändert, nur .mjs in .js umbenannt,
+weil manche Webserver .mjs nicht als JavaScript ausliefern.

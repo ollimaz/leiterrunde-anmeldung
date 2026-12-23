@@ -1,0 +1,151 @@
+<?php
+namespace LeiterrundeAnmeldung;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/** Einstellungen. Konstanten in wp-config.php haben Vorrang. */
+final class Settings {
+
+	const OPTION = 'lranm_settings';
+
+	public static function defaults(): array {
+		return array(
+			'sync_url'        => '',
+			'secret'          => '',
+			'allow_http'      => 0,
+			'sender_name'     => '',
+			'sender_email'    => '',
+			'contact_email'   => '',
+			'ops_email'       => '',
+			'trusted_proxies' => '',
+			'retention_days'  => 30,
+			'cancel_mail'     => 0,
+			'bank_holder'     => '',
+			'bank_iban'       => '',
+			'bank_bic'        => '',
+			'bank_name'       => '',
+		);
+	}
+
+	public static function all(): array {
+		$s = get_option( self::OPTION, array() );
+		return array_merge( self::defaults(), is_array( $s ) ? array_intersect_key( $s, self::defaults() ) : array() );
+	}
+
+	public static function get( string $key ) {
+		return self::all()[ $key ] ?? null;
+	}
+
+	public static function secret(): string {
+		if ( defined( 'LR_SHARED_SECRET' ) ) {
+			return (string) constant( 'LR_SHARED_SECRET' );
+		}
+		return (string) Crypto::decrypt( (string) self::get( 'secret' ) );
+	}
+
+	/** Geprüfte Sync-URL oder leerer String. */
+	public static function sync_url(): string {
+		$url = trim( defined( 'LR_NC_SYNC_URL' ) ? (string) constant( 'LR_NC_SYNC_URL' ) : (string) self::get( 'sync_url' ) );
+		return self::url_allowed( $url, (bool) self::get( 'allow_http' ) ) ? $url : '';
+	}
+
+	/**
+	 * HTTPS ist Pflicht. HTTP nur mit ausdrücklicher Entwicklungs-Einstellung
+	 * und nur zu lokalen Hosts.
+	 */
+	public static function url_allowed( string $url, bool $allow_http ): bool {
+		$p = wp_parse_url( $url );
+		if ( ! is_array( $p ) || empty( $p['host'] ) || isset( $p['user'] ) || isset( $p['pass'] ) ) {
+			return false;
+		}
+		$scheme = strtolower( $p['scheme'] ?? '' );
+		if ( 'https' === $scheme ) {
+			return true;
+		}
+		return 'http' === $scheme && $allow_http && self::is_local_host( $p['host'] );
+	}
+
+	private static function is_local_host( string $host ): bool {
+		$host = strtolower( trim( $host, '[]' ) );
+		if ( 'localhost' === $host || preg_match( '/(\.localhost|\.local|\.test|\.internal)$/', $host ) ) {
+			return true;
+		}
+		return false !== filter_var( $host, FILTER_VALIDATE_IP )
+			&& false === filter_var( $host, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE );
+	}
+
+	public static function contact_email(): string {
+		$mail = (string) self::get( 'contact_email' );
+		return '' !== $mail ? $mail : (string) self::get( 'sender_email' );
+	}
+
+	public static function ops_email(): string {
+		$mail = (string) self::get( 'ops_email' );
+		return '' !== $mail ? $mail : (string) get_option( 'admin_email' );
+	}
+
+	public static function retention_seconds(): int {
+		return max( 1, (int) self::get( 'retention_days' ) ) * DAY_IN_SECONDS;
+	}
+
+	/** Sanitize-Callback der Settings API. */
+	public static function sanitize( $input ): array {
+		$old   = self::all();
+		$input = is_array( $input ) ? $input : array();
+		$text  = static fn( string $k ): string => sanitize_text_field( is_scalar( $input[ $k ] ?? null ) ? (string) $input[ $k ] : '' );
+		$mail  = static fn( string $k ): string => (string) sanitize_email( $text( $k ) );
+		$new   = array(
+			'allow_http'     => empty( $input['allow_http'] ) ? 0 : 1,
+			'cancel_mail'    => empty( $input['cancel_mail'] ) ? 0 : 1,
+			'sender_name'    => $text( 'sender_name' ),
+			'sender_email'   => $mail( 'sender_email' ),
+			'contact_email'  => $mail( 'contact_email' ),
+			'ops_email'      => $mail( 'ops_email' ),
+			'retention_days' => min( 730, max( 1, (int) $text( 'retention_days' ) ) ),
+			'bank_holder'    => $text( 'bank_holder' ),
+			'bank_name'      => $text( 'bank_name' ),
+			'bank_iban'      => preg_replace( '/[^A-Z0-9]/', '', strtoupper( $text( 'bank_iban' ) ) ),
+			'bank_bic'       => preg_replace( '/[^A-Z0-9]/', '', strtoupper( $text( 'bank_bic' ) ) ),
+		);
+
+		$url = esc_url_raw( trim( $text( 'sync_url' ) ), array( 'http', 'https' ) );
+		if ( '' !== $url && ! self::url_allowed( $url, (bool) $new['allow_http'] ) ) {
+			self::error( 'sync_url', __( 'Die Sync-Adresse muss mit https:// beginnen. HTTP ist nur mit der Entwicklungs-Einstellung und nur für lokale Adressen erlaubt.', 'leiterrunde-anmeldung' ) );
+			$url = $old['sync_url'];
+		}
+		$new['sync_url'] = $url;
+
+		$proxies = array();
+		$raw     = is_scalar( $input['trusted_proxies'] ?? null ) ? (string) $input['trusted_proxies'] : '';
+		foreach ( preg_split( '/[\s,;]+/', $raw, -1, PREG_SPLIT_NO_EMPTY ) as $entry ) {
+			if ( ClientIp::valid_range( $entry ) ) {
+				$proxies[] = $entry;
+			} else {
+				self::error( 'proxy', __( 'Ein Eintrag bei „Vertrauenswürdige Proxys“ ist keine gültige IP-Adresse und wurde entfernt.', 'leiterrunde-anmeldung' ) );
+			}
+		}
+		$new['trusted_proxies'] = implode( "\n", $proxies );
+
+		// Leeres Feld = unverändert. WordPress ruft diesen Callback beim ersten
+		// Speichern zweimal auf, daher bereits verschlüsselte Werte durchreichen.
+		$secret = is_scalar( $input['secret'] ?? null ) ? trim( (string) $input['secret'] ) : '';
+		if ( ! empty( $input['secret_clear'] ) ) {
+			$new['secret'] = '';
+		} elseif ( '' === $secret ) {
+			$new['secret'] = $old['secret'];
+		} elseif ( null !== Crypto::decrypt( $secret ) ) {
+			$new['secret'] = $secret;
+		} else {
+			$new['secret'] = Crypto::encrypt( $secret );
+		}
+		return $new;
+	}
+
+	private static function error( string $code, string $message ): void {
+		if ( function_exists( 'add_settings_error' ) ) {
+			add_settings_error( self::OPTION, 'lranm_' . $code, $message );
+		}
+	}
+}

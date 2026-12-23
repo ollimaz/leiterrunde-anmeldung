@@ -1,0 +1,56 @@
+( function ( blocks, element, components, editor ) {
+	'use strict';
+	var el = element.createElement;
+	blocks.registerBlockType( 'leiterrunde-anmeldung/formular', {
+		edit: function ( props ) {
+			return el( 'div', editor.useBlockProps(),
+				el( components.Placeholder, {
+					icon: 'clipboard',
+					label: 'Leiterrunde Anmeldung',
+					instructions: 'Hier erscheint das Anmeldeformular. Ohne Kennung werden alle offenen Veranstaltungen angeboten.'
+				}, el( components.TextControl, {
+					label: 'Kennung der Veranstaltung (siehe „Anmeldungen“)',
+					value: props.attributes.event,
+					onChange: function ( value ) {
+						props.setAttributes( { event: value.trim() } );
+					},
+					__nextHasNoMarginBottom: true
+				} ) )
+			);
+		},
+		save: function () {
+			return null;
+		}
+	} );
+
+	blocks.registerBlockType( 'leiterrunde-anmeldung/veranstaltungen', {
+		edit: function ( props ) {
+			return el( 'div', editor.useBlockProps(),
+				el( components.Placeholder, {
+					icon: 'calendar-alt',
+					label: 'Veranstaltungen (Liste)',
+					instructions: 'Hier erscheinen alle kommenden Veranstaltungen mit Link zur Anmeldung.'
+				}, el( components.TextControl, {
+					label: 'Höchstens so viele (0 = alle)',
+					type: 'number',
+					min: 0,
+					value: props.attributes.count,
+					onChange: function ( value ) {
+						props.setAttributes( { count: Math.max( 0, parseInt( value, 10 ) || 0 ) } );
+					},
+					__nextHasNoMarginBottom: true
+				} ), el( components.ToggleControl, {
+					label: 'Auch vergangene zeigen',
+					checked: props.attributes.past,
+					onChange: function ( value ) {
+						props.setAttributes( { past: value } );
+					},
+					__nextHasNoMarginBottom: true
+				} ) )
+			);
+		},
+		save: function () {
+			return null;
+		}
+	} );
+}( window.wp.blocks, window.wp.element, window.wp.components, window.wp.blockEditor ) );
