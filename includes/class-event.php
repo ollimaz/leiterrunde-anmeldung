@@ -90,9 +90,9 @@ final class Event {
 		return array( 'enabled' => $v['enabled'], 'until' => $until, 'verification_valid_days' => $days );
 	}
 
-	/** Anmeldestart, Pause, Ticketarten und Mitgliederprüfung. Fehlen bei älteren Nextcloud-Apps. */
+	/** Anmeldestart, Pause, Ticketarten, Mitgliederprüfung und Alter. Fehlen bei älteren Nextcloud-Apps. */
 	private static function parse_options( array $p ): array {
-		$out = array( 'starts_at' => null, 'paused' => false, 'tickets' => array(), 'own_list' => false, 'groups' => array() );
+		$out = array( 'starts_at' => null, 'paused' => false, 'tickets' => array(), 'own_list' => false, 'groups' => array(), 'age_min' => null, 'age_max' => null );
 		$reg = $p['registration'] ?? array();
 		$at  = is_array( $reg ) ? ( $reg['starts_at'] ?? null ) : false;
 		if ( ( null !== $at && ( ! is_int( $at ) || $at < 0 ) ) || ! is_bool( $reg['paused'] ?? false ) ) {
@@ -129,6 +129,15 @@ final class Event {
 			$out['groups'][] = $g;
 		}
 		$out['own_list'] = $m['own_list'] ?? false;
+
+		$age = $p['age'] ?? array();
+		foreach ( array( 'min', 'max' ) as $k ) {
+			$v = is_array( $age ) ? ( $age[ $k ] ?? null ) : false;
+			if ( null !== $v && ( ! is_int( $v ) || $v < 0 || $v > 120 ) ) {
+				throw new \InvalidArgumentException( 'age' );
+			}
+			$out[ 'age_' . $k ] = $v;
+		}
 		return $out;
 	}
 
@@ -192,10 +201,10 @@ final class Event {
 			&& is_array( json_decode( (string) $event['reg_fields'], true ) );
 	}
 
-	/** @return array{starts_at:?int,paused:bool,tickets:array,own_list:bool,groups:string[]} */
+	/** @return array{starts_at:?int,paused:bool,tickets:array,own_list:bool,groups:string[],age_min:?int,age_max:?int} */
 	public static function options( array $event ): array {
 		$o = json_decode( (string) ( $event['options'] ?? '' ), true );
-		return ( is_array( $o ) ? $o : array() ) + array( 'starts_at' => null, 'paused' => false, 'tickets' => array(), 'own_list' => false, 'groups' => array() );
+		return ( is_array( $o ) ? $o : array() ) + array( 'starts_at' => null, 'paused' => false, 'tickets' => array(), 'own_list' => false, 'groups' => array(), 'age_min' => null, 'age_max' => null );
 	}
 
 	/**
@@ -215,6 +224,37 @@ final class Event {
 			return 'soon';
 		}
 		return $o['paused'] ? 'paused' : 'open';
+	}
+
+	/** „6 bis 12 Jahre“ oder leer, wenn das Alter egal ist. */
+	public static function age_label( array $event ): string {
+		$o   = self::options( $event );
+		$min = $o['age_min'];
+		$max = $o['age_max'];
+		if ( null === $min && null === $max ) {
+			return '';
+		}
+		if ( null === $max ) {
+			/* translators: %d: Mindestalter */
+			return sprintf( __( 'ab %d Jahren', 'leiterrunde-anmeldung' ), $min );
+		}
+		if ( null === $min ) {
+			/* translators: %d: Höchstalter */
+			return sprintf( __( 'bis %d Jahre', 'leiterrunde-anmeldung' ), $max );
+		}
+		/* translators: 1: Mindestalter, 2: Höchstalter */
+		return $min === $max ? sprintf( __( '%d Jahre', 'leiterrunde-anmeldung' ), $min ) : sprintf( __( '%1$d bis %2$d Jahre', 'leiterrunde-anmeldung' ), $min, $max );
+	}
+
+	/** Alter am ersten Tag, wenn es nicht zur Veranstaltung passt, sonst null. Nur ein Hinweis, keine Sperre. */
+	public static function age_mismatch( array $event, string $birthdate ): ?int {
+		$day = $event['start_date'];
+		if ( ! Input::is_date( $birthdate ) || ! Input::is_date( $day ) || $birthdate > $day ) {
+			return null;
+		}
+		$o   = self::options( $event );
+		$age = ( new \DateTimeImmutable( $birthdate ) )->diff( new \DateTimeImmutable( $day ) )->y;
+		return ( null !== $o['age_min'] && $age < $o['age_min'] ) || ( null !== $o['age_max'] && $age > $o['age_max'] ) ? $age : null;
 	}
 
 	/** Käme die nächste Anmeldung auf die Warteliste? Die Entscheidung trifft Nextcloud. */

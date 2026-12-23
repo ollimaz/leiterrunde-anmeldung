@@ -1,5 +1,9 @@
 # Änderungen
 
+## 3.3.0
+
+- Alter: Hat eine Veranstaltung in Nextcloud ein Mindest- oder Höchstalter, steht es auf der Seite der Veranstaltung. Passt das Alter am ersten Tag nicht, zeigt das Formular einen Hinweis. Anmelden bleibt möglich. Braucht die passende Version der App „Leiterrunde Veranstaltungen“.
+
 ## 3.2.0
 
 - Warteliste: Sind alle Plätze vergeben, zeigt das Formular das vor der Anmeldung an, und die Anmeldung kommt auf die Warteliste. Bis ein Platz frei wird, ist nichts zu bezahlen. Die Plätze zählt Nextcloud, dafür braucht es eine Version der App „Leiterrunde Veranstaltungen“ mit Warteliste.

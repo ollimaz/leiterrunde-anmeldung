@@ -96,6 +96,7 @@ Das Formular funktioniert auch ohne JavaScript.
 
 - **Eigene Mitglieder** geben ihre Mitgliedsnummer an. Nextcloud vergleicht sie sofort mit der Mitgliederliste (Nummer und Name, Geburtsdatum falls hinterlegt).
 - **Warteliste:** Nextcloud zählt die Plätze (Kapazität der Veranstaltung). Sind alle vergeben, weist das Formular vorher darauf hin, und die Anmeldung kommt auf die Warteliste, ohne Zahlungsdaten. Das Team lässt in Nextcloud nachrücken, dann kommt die normale Bestätigung. Den Stand der Plätze holt WordPress nach jeder Anmeldung und beim Abgleich; es entscheidet immer Nextcloud. Ältere Apps ohne Warteliste begrenzen die Plätze nicht.
+- **Alter:** Mindest- und Höchstalter kommen aus Nextcloud, es zählt das Alter am ersten Tag. Wer zu jung oder zu alt ist, sieht einen Hinweis und kann sich trotzdem anmelden. Nextcloud berechnet den Hinweis für das Team selbst aus dem Geburtsdatum.
 - **Mitglieder eines Partnervereins** wählen den Verein und geben die Nummer an. Die Anmeldung bleibt vorgemerkt, bis das Team sie in Nextcloud unter „Mitgliedschaften“ bestätigt. Wird sie abgelehnt, gilt der normale Preis.
 
 Die Liste und die Partnervereine werden nur in Nextcloud gepflegt.

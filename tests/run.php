@@ -1483,6 +1483,30 @@ final class Lranm_Tests {
 		Flyer::refresh( Db::event( $e ) );
 		self::same( array(), array_diff( array_map( 'basename', glob( Flyer::dir() . '/*' ) ), array( 'index.php' ) ), 'Ausgeblendet: alle Dateien weg' );
 	}
+
+	public static function test_21_age(): void {
+		$push = array( 'id' => 77, 'title' => 'Zeltlager', 'start_date' => '2027-07-24', 'reg_fields' => array() );
+		$row  = static fn( $age ) => Event::from_push( null === $age ? $push : $push + array( 'age' => $age ) );
+		self::same( '', Event::age_label( $row( null ) ), 'Ältere App ohne Alter' );
+		self::same( '', Event::age_label( $row( array( 'min' => null, 'max' => null ) ) ), 'Alter egal' );
+		self::same( 'ab 6 Jahren', Event::age_label( $row( array( 'min' => 6, 'max' => null ) ) ), 'Nur Mindestalter' );
+		self::same( 'bis 12 Jahre', Event::age_label( $row( array( 'min' => null, 'max' => 12 ) ) ), 'Nur Höchstalter' );
+		$e = $row( array( 'min' => 6, 'max' => 12 ) );
+		self::same( '6 bis 12 Jahre', Event::age_label( $e ), 'Bereich' );
+		foreach ( array( array( '2021-07-25', 5 ), array( '2021-07-24', null ), array( '2014-07-25', null ), array( '2014-07-24', 13 ), array( '', null ), array( '2028-01-01', null ) ) as $c ) {
+			self::same( $c[1], Event::age_mismatch( $e, $c[0] ), 'Alter am ersten Tag: ' . $c[0] );
+		}
+		self::same( null, Event::age_mismatch( $row( null ), '2020-01-01' ), 'Ohne Bereich kein Hinweis' );
+		foreach ( array( 'x', array( 'min' => '6' ), array( 'min' => -1 ), array( 'max' => 121 ) ) as $bad ) {
+			$error = '';
+			try {
+				$row( $bad );
+			} catch ( InvalidArgumentException $x ) {
+				$error = $x->getMessage();
+			}
+			self::same( 'age', $error, 'Ungültiges Alter abgelehnt' );
+		}
+	}
 }
 
 Lranm_Tests::run();

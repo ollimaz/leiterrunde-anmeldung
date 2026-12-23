@@ -250,6 +250,9 @@ final class Page {
 		if ( '' !== $event['location'] ) {
 			$facts[ __( 'Wo', 'leiterrunde-anmeldung' ) ] = $event['location'];
 		}
+		if ( '' !== Event::age_label( $event ) ) {
+			$facts[ __( 'Alter', 'leiterrunde-anmeldung' ) ] = Event::age_label( $event );
+		}
 		$over = Event::is_over( $event );
 		if ( ! $over && '' !== $event['reg_deadline'] && 'closed' !== Event::state( $event ) ) {
 			$facts[ __( 'Anmelden bis', 'leiterrunde-anmeldung' ) ] = Event::day_label( $event['reg_deadline'] );

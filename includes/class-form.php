@@ -185,7 +185,39 @@ final class Form {
 				$body = self::start( $event, $res['child'] ?? array() );
 		}
 		$head = '<p class="lranm-kicker">' . esc_html( $event['title'] ) . '</p>';
-		return self::step( $head . self::progress( $event, $flow, $res['step'] ) . $body );
+		return self::step( $head . self::progress( $event, $flow, $res['step'] ) . self::age_note( $event, $flow, $res['step'] ) . $body );
+	}
+
+	/**
+	 * Hinweis, wenn das Alter nicht passt: auf dem ersten Bildschirm zur Person
+	 * und noch einmal in der Übersicht. Anmelden bleibt möglich.
+	 */
+	private static function age_note( array $event, ?Flow $flow, string $step ): string {
+		if ( ! $flow || empty( $flow->data['persons'] ) ) {
+			return '';
+		}
+		$persons = $flow->data['persons'];
+		if ( 'summary' !== $step ) {
+			if ( ( Controller::path( $event, $flow->data )[0] ?? '' ) !== $step ) {
+				return '';
+			}
+			$persons = array( $persons[ $flow->data['at'] ] );
+		}
+		$lines = array();
+		foreach ( $persons as $p ) {
+			$age = Event::age_mismatch( $event, $p['child']['birthdate'] );
+			if ( null !== $age ) {
+				/* translators: 1: Vorname, 2: Datum, 3: Alter */
+				$lines[] = sprintf( _n( '%1$s ist am %2$s %3$d Jahr alt.', '%1$s ist am %2$s %3$d Jahre alt.', $age, 'leiterrunde-anmeldung' ), $p['child']['first_name'], Event::date_label( $event['start_date'] ), $age );
+			}
+		}
+		if ( ! $lines ) {
+			return '';
+		}
+		/* translators: %s: Altersbereich, z. B. „6 bis 12 Jahre“ */
+		$lines[] = sprintf( __( 'Die Veranstaltung ist für dieses Alter gedacht: %s.', 'leiterrunde-anmeldung' ), Event::age_label( $event ) );
+		return '<div class="lranm-note lranm-note--warn" role="alert"><strong>' . esc_html__( 'Passt das Alter?', 'leiterrunde-anmeldung' ) . '</strong> ' . esc_html( implode( ' ', $lines ) ) . ' '
+			. esc_html__( 'Du kannst trotzdem anmelden. Das Team sieht diesen Hinweis auch.', 'leiterrunde-anmeldung' ) . '</div>';
 	}
 
 	/** Fortschritt als Balken; Vorlesegeräte bekommen „Schritt 2 von 6“. */
@@ -209,6 +241,9 @@ final class Form {
 		$meta  = array( Event::range_label( $e ) );
 		if ( '' !== $e['location'] ) {
 			$meta[] = $e['location'];
+		}
+		if ( '' !== Event::age_label( $e ) ) {
+			$meta[] = Event::age_label( $e );
 		}
 		$html = $short ? '' : '<h2 class="lranm-title">' . esc_html( $e['title'] ) . '</h2><p class="lranm-meta">' . esc_html( implode( ' · ', $meta ) ) . '</p>';
 		$html .= '<div class="lranm-cta">';

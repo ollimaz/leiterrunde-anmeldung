@@ -47,6 +47,7 @@
 .lranm-progress { height: 6px; margin-bottom: 1.75rem; border-radius: 3px; background: var(--lranm-line); }
 .lranm-progress i { display: block; height: 100%; border-radius: 3px; background: var(--lranm-accent); }
 .lranm-note { padding: .8rem 1rem; border-radius: 12px; background: var(--lranm-tint); }
+.lranm-note--warn { margin: 0 0 1.25rem; border-inline-start: 4px solid #d9822b; }
 .lranm .lranm-message { margin: 0 0 1.25rem; padding: .8rem 1rem; border-radius: 12px; background: color-mix(in srgb, var(--lranm-bad) 12%, transparent); color: var(--lranm-bad); }
 
 /* Startansicht */
