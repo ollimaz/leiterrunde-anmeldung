@@ -1450,6 +1450,14 @@ final class Lranm_Tests {
 		$e   = self::make_event();
 		self::nc( array( 'event_flyer' => self::flyer_reply( $raw ) ) );
 		Flyer::refresh( Db::event( $e ) );
+		try {
+			( new Imagick() )->readImageBlob( $raw );
+		} catch ( ImagickException $x ) {
+			// Imagick nennt PDF auch dann, wenn Ghostscript fehlt oder gesperrt ist.
+			self::same( 0, Flyer::pages( Db::event( $e ) ), 'Umwandeln nicht möglich' );
+			self::ok( false !== strpos( Flyer::html( Db::event( $e ) ), 'data-lranm-pdf' ), 'Dann zeichnet der Browser' );
+			return;
+		}
 		self::same( 3, Flyer::pages( Db::event( $e ) ), 'Drei Seiten' );
 		self::same( 3, substr_count( Flyer::html( Db::event( $e ) ), '<img ' ), 'Drei Bilder' );
 

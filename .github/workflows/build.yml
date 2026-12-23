@@ -49,6 +49,10 @@ jobs:
           coverage: none
           tools: wp-cli:2.12.0
 
+      # Imagick braucht es, um Flyer umzuwandeln; ohne prüft der Test nur den Ersatzweg.
+      - name: Ghostscript
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ghostscript > /dev/null
+
       - name: Syntax
         run: |
           find plugin -name '*.php' -print0 | xargs -0 -n1 -P4 php -l > /dev/null
