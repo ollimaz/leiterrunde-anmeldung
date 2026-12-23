@@ -106,7 +106,7 @@
 		}
 		if ( form.hasAttribute( 'data-lranm-restart' ) ) {
 			event.preventDefault();
-			window.location.assign( window.location.pathname + window.location.search ); // Zurück zur Startansicht.
+			window.location.assign( window.location.href.split( '#' )[ 0 ] ); // Zurück zur Startansicht.
 			return;
 		}
 		var step = form.getAttribute( 'data-lranm-step' );
