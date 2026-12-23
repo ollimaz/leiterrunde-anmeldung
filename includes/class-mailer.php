@@ -17,7 +17,7 @@ final class Mailer {
 
 	/** Alle fälligen Mails einer Anmeldung senden. */
 	public static function dispatch( string $reg_id ): void {
-		foreach ( array( 'pending', 'confirmed', 'cancelled', 'merge' ) as $type ) {
+		foreach ( array( 'pending', 'waitlist', 'confirmed', 'cancelled', 'merge' ) as $type ) {
 			$row = Db::reg( $reg_id );
 			if ( $row && self::wanted( $type, $row ) && (int) $row['mail_next_at'] <= time() ) {
 				self::send_once( $type, $row );
@@ -31,7 +31,9 @@ final class Mailer {
 		}
 		switch ( $type ) {
 			case 'pending':
-				return 'pending' === $row['status'];
+				return 'pending' === $row['status'] && ! (int) $row['waitlisted'];
+			case 'waitlist':
+				return 'pending' === $row['status'] && (int) $row['waitlisted'];
 			case 'confirmed':
 				return 'active' === $row['status'];
 			case 'cancelled':
@@ -109,7 +111,7 @@ final class Mailer {
 		 * Vorlage anpassen.
 		 *
 		 * @param array  $tpl  subject und body mit Platzhaltern.
-		 * @param string $type pending | confirmed | cancelled | merge.
+		 * @param string $type pending | waitlist | confirmed | cancelled | merge.
 		 */
 		$tpl = (array) apply_filters( 'lranm_mail_template', $tpl, $type );
 		return self::mail( $row['email'], strtr( (string) $tpl['subject'], $vars ), strtr( (string) $tpl['body'], $vars ) );
@@ -134,6 +136,9 @@ final class Mailer {
 				? sprintf( __( 'Bis einschließlich %s läuft der Vorverkauf für Mitglieder. Danach wird die Anmeldung automatisch geprüft.', 'leiterrunde-anmeldung' ), Event::date_label( $until ) )
 				: __( 'Sobald die Anmeldung freigegeben ist, melden wir uns automatisch.', 'leiterrunde-anmeldung' ) )
 				. ( array_filter( array_column( $rows, 'member_pending' ) ) ? "\n\n" . Form::member_note() : '' ),
+			// Nur wer schon eine Mail zur Warteliste hat, weiß davon.
+			'{nachgerueckt}'  => $rows && ! array_filter( $rows, static fn( $r ) => 2 !== (int) $r['mail_waitlist'] ) ? __( 'gute Nachricht: Es ist ein Platz frei geworden.', 'leiterrunde-anmeldung' ) . "\n\n" : '',
+			'{mitglied}'      => array_filter( array_column( $rows, 'member_pending' ) ) ? Form::member_note() . "\n\n" : '',
 			'{zahlung}'       => self::payment_text( $rows, $event ),
 			'{kontakt}'       => '' !== $contact
 				/* translators: %s: E-Mail-Adresse */
@@ -219,11 +224,19 @@ final class Mailer {
 						. "{details}\n\n{freigabe}\n\n"
 						. __( 'Du bekommst dann eine weitere E-Mail. Bis dahin musst du nichts tun.', 'leiterrunde-anmeldung' ) . "\n\n" . $end,
 				);
+			case 'waitlist':
+				return array(
+					'subject' => __( 'Warteliste: {veranstaltung}', 'leiterrunde-anmeldung' ),
+					'body'    => $hello
+						. __( 'wir haben die Anmeldung für {kind} erhalten. Alle Plätze sind vergeben, deshalb steht die Anmeldung auf der Warteliste.', 'leiterrunde-anmeldung' ) . "\n\n"
+						. "{details}\n\n{mitglied}"
+						. __( 'Wird ein Platz frei, bekommst du eine weitere E-Mail. Bis dahin ist nichts zu bezahlen und du musst nichts tun.', 'leiterrunde-anmeldung' ) . "\n\n" . $end,
+				);
 			case 'confirmed':
 				return array(
 					'subject' => __( 'Anmeldung bestätigt: {veranstaltung}', 'leiterrunde-anmeldung' ),
 					'body'    => $hello
-						. __( 'die Anmeldung für {kind} ist bestätigt.', 'leiterrunde-anmeldung' ) . "\n\n"
+						. __( '{nachgerueckt}die Anmeldung für {kind} ist bestätigt.', 'leiterrunde-anmeldung' ) . "\n\n"
 						. "{details}\n\n{zahlung}" . $end,
 				);
 			case 'cancelled':

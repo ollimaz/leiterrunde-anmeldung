@@ -156,6 +156,7 @@ final class Registrar {
 			// Gruppenliste hier und in Nextcloud stimmen nicht überein.
 			Diagnostics::failure( 'contract', 'registration', 200, 'membership_group unknown in Nextcloud', $row['ref'] );
 		}
+		Db::event_set_places( $row['event_remote_id'], $d );
 		$token = $d['merge_token'] ?? null;
 		$merge = true === ( $d['email_match'] ?? null ) && Merge::plausible( $token );
 		if ( $merge ) {
@@ -170,6 +171,7 @@ final class Registrar {
 			array(
 				'nc_registration_id' => is_int( $nc_id ) && $nc_id > 0 ? $nc_id : null,
 				'status'             => $status,
+				'waitlisted'         => self::waitlisted( $status, $d ),
 				'payment_state'      => self::payment_state( $d ),
 				'payment_ref'        => 'active' === $status ? self::payment_ref( $d ) : '',
 				'payload_enc'        => null,
@@ -217,6 +219,7 @@ final class Registrar {
 		}
 		$update = array(
 			'status'        => $status,
+			'waitlisted'    => self::waitlisted( $status, $res['data'] ),
 			'payment_state' => self::payment_state( $res['data'] ),
 			'attempts'      => 0,
 			'next_run_at'   => time() + self::POLL_INTERVAL,
@@ -224,7 +227,8 @@ final class Registrar {
 		if ( 'active' === $status ) {
 			$update['payment_ref'] = self::payment_ref( $res['data'] );
 		}
-		if ( $status !== $row['status'] ) {
+		Db::event_set_places( $row['event_remote_id'], $res['data'] );
+		if ( $status !== $row['status'] || $update['waitlisted'] !== (int) $row['waitlisted'] ) {
 			$update['mail_attempts'] = 0;
 			$update['mail_next_at']  = 0;
 		}
@@ -240,6 +244,11 @@ final class Registrar {
 
 	private static function status( $v ): ?string {
 		return in_array( $v, array( 'active', 'pending', 'cancelled' ), true ) ? $v : null;
+	}
+
+	/** Nextcloud meldet die Warteliste als „pending“ mit Zusatz: kein Platz, nichts zu bezahlen. */
+	private static function waitlisted( string $status, array $d ): int {
+		return 'pending' === $status && true === ( $d['waitlisted'] ?? null ) ? 1 : 0;
 	}
 
 	private static function payment_state( array $d ): string {

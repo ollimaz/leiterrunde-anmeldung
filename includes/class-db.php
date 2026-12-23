@@ -12,7 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 final class Db {
 
-	const VERSION = '3.1.6';
+	const VERSION = '3.2.0';
 	const OPTION  = 'lranm_db_version';
 
 	/** Zusatz für isolierte Testtabellen. */
@@ -49,6 +49,8 @@ final class Db {
 			status varchar(20) NOT NULL DEFAULT 'published',
 			hidden tinyint(1) NOT NULL DEFAULT 0,
 			confirmed tinyint(1) NOT NULL DEFAULT 0,
+			free_places int(10) unsigned NULL,
+			waitlist tinyint(1) NOT NULL DEFAULT 0,
 			flyer_sha varchar(64) NOT NULL DEFAULT '',
 			post_id bigint(20) unsigned NOT NULL DEFAULT 0,
 			created_at bigint(20) unsigned NOT NULL DEFAULT 0,
@@ -74,6 +76,7 @@ final class Db {
 			ref varchar(20) NOT NULL DEFAULT '',
 			dedupe_hash varchar(64) NOT NULL DEFAULT '',
 			member_pending tinyint(1) NOT NULL DEFAULT 0,
+			waitlisted tinyint(1) NOT NULL DEFAULT 0,
 			booking_id varchar(64) NOT NULL DEFAULT '',
 			ticket varchar(32) NOT NULL DEFAULT '',
 			price decimal(12,2) NULL,
@@ -82,6 +85,7 @@ final class Db {
 			attempts int(10) unsigned NOT NULL DEFAULT 0,
 			next_run_at bigint(20) unsigned NOT NULL DEFAULT 0,
 			mail_pending tinyint(1) NOT NULL DEFAULT 0,
+			mail_waitlist tinyint(1) NOT NULL DEFAULT 0,
 			mail_confirmed tinyint(1) NOT NULL DEFAULT 0,
 			mail_merge tinyint(1) NOT NULL DEFAULT 0,
 			mail_cancelled tinyint(1) NOT NULL DEFAULT 0,
@@ -174,6 +178,21 @@ final class Db {
 		$wpdb->update( self::table( 'events' ), array( 'confirmed' => 1 ), array( 'remote_id' => $remote_id ) );
 	}
 
+	/**
+	 * Freie Plätze laut Nextcloud merken. Ältere Apps senden nichts, dann bleibt es bei „unbekannt“.
+	 *
+	 * @param array $d Antwort mit places: free (null ohne Begrenzung) und waitlist.
+	 */
+	public static function event_set_places( string $remote_id, array $d ): void {
+		global $wpdb;
+		$p    = $d['places'] ?? null;
+		$free = is_array( $p ) ? ( $p['free'] ?? null ) : false;
+		if ( ( null !== $free && ( ! is_int( $free ) || $free < 0 ) ) || ! is_bool( $p['waitlist'] ?? null ) ) {
+			return;
+		}
+		$wpdb->update( self::table( 'events' ), array( 'free_places' => $free, 'waitlist' => $p['waitlist'] ? 1 : 0 ), array( 'remote_id' => $remote_id ) );
+	}
+
 	/** Prüfsumme des angezeigten Flyers, leer ohne Flyer. */
 	public static function event_set_flyer( string $remote_id, string $sha ): void {
 		global $wpdb;
@@ -210,7 +229,7 @@ final class Db {
 	/** Atomarer Zustandswechsel: true nur für genau einen Prozess. */
 	public static function reg_claim( string $reg_id, string $column, int $from, int $to ): bool {
 		global $wpdb;
-		if ( ! in_array( $column, array( 'next_run_at', 'mail_pending', 'mail_confirmed', 'mail_merge', 'mail_cancelled' ), true ) ) {
+		if ( ! in_array( $column, array( 'next_run_at', 'mail_pending', 'mail_waitlist', 'mail_confirmed', 'mail_merge', 'mail_cancelled' ), true ) ) {
 			return false;
 		}
 		$t = self::table( 'registrations' );
@@ -243,7 +262,7 @@ final class Db {
 		return (array) $wpdb->get_results(
 			$wpdb->prepare(
 				'SELECT * FROM ' . self::table( 'registrations' ) . " WHERE mail_next_at <= %d AND (
-					(status = 'pending' AND mail_pending < 2) OR (status = 'active' AND mail_confirmed < 2)
+					(status = 'pending' AND waitlisted = 0 AND mail_pending < 2) OR (status = 'pending' AND waitlisted = 1 AND mail_waitlist < 2) OR (status = 'active' AND mail_confirmed < 2)
 					OR (status = 'cancelled' AND mail_cancelled < 2) OR (merge_enc IS NOT NULL AND mail_merge < 2)
 				) ORDER BY id LIMIT %d",
 				$now,

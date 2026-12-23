@@ -111,14 +111,16 @@ final class EventList {
 		$image = (int) $e['post_id'] ? get_the_post_thumbnail( (int) $e['post_id'], 'medium', array( 'loading' => 'lazy', 'alt' => '' ) ) : '';
 		return '<li><p class="lranm-date"><b>' . esc_html( $days ) . '</b> <span>' . esc_html( $month ) . '</span></p>'
 			. '<div class="lranm-what"><h3>' . self::title( $e ) . '</h3>' . ( '' !== $e['location'] ? '<p>' . esc_html( $e['location'] ) . '</p>' : '' )
-			. '<p class="lranm-state is-' . esc_attr( Event::state( $e ) ) . '">' . esc_html( self::state_text( $e ) ) . '</p></div>' . $image . '</li>';
+			. '<p class="lranm-state is-' . esc_attr( Event::view_state( $e ) ) . '">' . esc_html( self::state_text( $e ) ) . '</p></div>' . $image . '</li>';
 	}
 
 	private static function state_text( array $e ): string {
 		if ( $e['start_date'] <= Event::today() ) {
 			return __( 'Läuft gerade', 'leiterrunde-anmeldung' );
 		}
-		switch ( Event::state( $e ) ) {
+		switch ( Event::view_state( $e ) ) {
+			case 'waitlist':
+				return __( 'Ausgebucht, Warteliste offen', 'leiterrunde-anmeldung' );
 			case 'open':
 				return __( 'Anmeldung offen', 'leiterrunde-anmeldung' );
 			case 'soon':

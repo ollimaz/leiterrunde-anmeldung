@@ -42,7 +42,7 @@ final class Rest {
 					Live::visit();
 					$id    = $r->get_param( 'event' );
 					$event = is_string( $id ) ? Db::event( $id ) : null;
-					return self::response( array( 'state' => Event::state( $event ), 'html' => Form::entry( (string) ( $event['remote_id'] ?? '-' ), (bool) $r->get_param( 'compact' ) ) ), 200 );
+					return self::response( array( 'state' => Event::view_state( $event ), 'html' => Form::entry( (string) ( $event['remote_id'] ?? '-' ), (bool) $r->get_param( 'compact' ) ) ), 200 );
 				},
 				'permission_callback' => '__return_true',
 			)

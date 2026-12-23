@@ -114,7 +114,7 @@ final class Form {
 	private static function wrap( string $html, ?array $live = null, bool $short = false ): string {
 		return '<div class="lranm' . ( $short ? ' lranm--compact' : '' ) . '" data-lranm-api="' . esc_url( rest_url( Rest::NS . '/public/' ) ) . '" data-lranm-error="'
 			. esc_attr__( 'Keine Verbindung. Bitte prüfe deine Internetverbindung und sende noch einmal ab.', 'leiterrunde-anmeldung' ) . '"'
-			. ( $live ? ' data-lranm-event="' . esc_attr( $live['remote_id'] ) . '" data-lranm-state="' . esc_attr( Event::state( $live ) ) . '"' . ( $short ? ' data-lranm-compact' : '' ) : '' ) . '>' . $html . '</div>';
+			. ( $live ? ' data-lranm-event="' . esc_attr( $live['remote_id'] ) . '" data-lranm-state="' . esc_attr( Event::view_state( $live ) ) . '"' . ( $short ? ' data-lranm-compact' : '' ) : '' ) . '>' . $html . '</div>';
 	}
 
 	private static function message( string $text ): string {
@@ -213,7 +213,9 @@ final class Form {
 		$html = $short ? '' : '<h2 class="lranm-title">' . esc_html( $e['title'] ) . '</h2><p class="lranm-meta">' . esc_html( implode( ' · ', $meta ) ) . '</p>';
 		$html .= '<div class="lranm-cta">';
 		if ( 'open' === $state ) {
-			$html .= self::open_form( 'begin' ) . '<input type="hidden" name="event" value="' . esc_attr( $e['remote_id'] ) . '">' . self::submit( __( 'Jetzt anmelden', 'leiterrunde-anmeldung' ) ) . '</form>';
+			$full  = Event::has_waitlist( $e );
+			$html .= ( $full ? '<p class="lranm-soon"><strong>' . esc_html__( 'Alle Plätze sind vergeben', 'leiterrunde-anmeldung' ) . '</strong><span>' . esc_html__( 'Du kannst dich auf die Warteliste setzen lassen. Wird ein Platz frei, bekommst du eine E-Mail.', 'leiterrunde-anmeldung' ) . '</span></p>' : '' )
+				. self::open_form( 'begin' ) . '<input type="hidden" name="event" value="' . esc_attr( $e['remote_id'] ) . '">' . self::submit( $full ? __( 'Auf die Warteliste', 'leiterrunde-anmeldung' ) : __( 'Jetzt anmelden', 'leiterrunde-anmeldung' ) ) . '</form>';
 			if ( ! $short && '' !== $e['reg_deadline'] ) {
 				/* translators: %s: Datum */
 				$html .= '<p class="lranm-hint">' . esc_html( sprintf( __( 'Anmeldeschluss: %s', 'leiterrunde-anmeldung' ), Event::date_label( $e['reg_deadline'] ) ) ) . '</p>';
@@ -450,9 +452,16 @@ final class Form {
 
 		$until = Event::presale_until( $e );
 		$wait  = array_filter( $flow->data['persons'], static fn( $p ) => 'no' === $p['member'] );
-		if ( $until && $wait && empty( $flow->data['presale_access'] ) ) {
+		$full  = Event::has_waitlist( $e );
+		if ( ! $full && $until && $wait && empty( $flow->data['presale_access'] ) ) {
 			/* translators: %s: Datum */
 			$html .= '<p class="lranm-note">' . esc_html( sprintf( __( 'Bis %s läuft der Vorverkauf für Mitglieder. So lange merken wir euch vor.', 'leiterrunde-anmeldung' ), Event::date_label( $until ) ) ) . '</p>';
+		}
+		if ( $full ) {
+			$html .= '<p class="lranm-note">' . esc_html__( 'Alle Plätze sind vergeben. Mit dem Abschicken kommt ihr auf die Warteliste. Zu bezahlen ist erst etwas, wenn ihr einen Platz bekommt.', 'leiterrunde-anmeldung' ) . '</p>';
+		} elseif ( null !== $e['free_places'] && (int) $e['free_places'] < count( $flow->data['persons'] ) ) {
+			/* translators: %d: Anzahl freier Plätze */
+			$html .= '<p class="lranm-note">' . esc_html( sprintf( _n( 'Es ist nur noch %d Platz frei. Wer keinen Platz mehr bekommt, kommt auf die Warteliste.', 'Es sind nur noch %d Plätze frei. Wer keinen Platz mehr bekommt, kommt auf die Warteliste.', (int) $e['free_places'], 'leiterrunde-anmeldung' ), (int) $e['free_places'] ) ) . '</p>';
 		}
 		$privacy = get_privacy_policy_url();
 		$checked = ! empty( self::$values['consent'] ) ? ' checked' : '';
@@ -460,7 +469,7 @@ final class Form {
 			. '<label class="lranm-check"><input type="checkbox" name="consent" value="1"' . $checked . '> <span>' . esc_html__( 'Merkt euch unsere Daten für die nächste Anmeldung', 'leiterrunde-anmeldung' )
 			. '<small>' . esc_html__( 'Freiwillig und jederzeit widerrufbar. Sonst löschen wir sie nach der Veranstaltung.', 'leiterrunde-anmeldung' )
 			. ( $privacy ? ' <a href="' . esc_url( $privacy ) . '" target="_blank" rel="noopener">' . esc_html__( 'Datenschutzerklärung', 'leiterrunde-anmeldung' ) . '</a>' : '' ) . '</small></span></label>'
-			. self::submit( __( 'Anmeldung abschicken', 'leiterrunde-anmeldung' ) ) . '</form>';
+			. self::submit( $full ? __( 'Auf die Warteliste setzen', 'leiterrunde-anmeldung' ) : __( 'Anmeldung abschicken', 'leiterrunde-anmeldung' ) ) . '</form>';
 	}
 
 	private static function done( array $e, Flow $flow ): string {
@@ -483,13 +492,15 @@ final class Form {
 		}
 		if ( array( 'active' ) === array_values( $status ) ) {
 			$html .= '<div class="lranm-tick" aria-hidden="true"></div>' . self::question( __( 'Geschafft, ihr seid dabei!', 'leiterrunde-anmeldung' ), __( 'Alles Weitere kommt per E-Mail.', 'leiterrunde-anmeldung' ) );
+		} elseif ( count( $rows ) === count( array_filter( array_column( $rows, 'waitlisted' ) ) ) ) {
+			$html .= self::question( __( 'Ihr steht auf der Warteliste', 'leiterrunde-anmeldung' ), __( 'Alle Plätze sind vergeben. Wird einer frei, bekommst du eine E-Mail. Bis dahin ist nichts zu bezahlen.', 'leiterrunde-anmeldung' ) );
 		} else {
 			$html .= self::question( __( 'Anmeldung ist eingegangen', 'leiterrunde-anmeldung' ), __( 'Du bekommst eine E-Mail, sobald sich etwas ändert.', 'leiterrunde-anmeldung' ) );
 		}
 		$html .= '<ul class="lranm-list">';
 		foreach ( $rows as $r ) {
 			$ok    = 'active' === $r['status'];
-			$text  = $ok ? __( 'Bestätigt', 'leiterrunde-anmeldung' ) : ( 'cancelled' === $r['status'] ? __( 'Storniert', 'leiterrunde-anmeldung' ) : ( (int) $r['member_pending'] ? __( 'Mitgliedschaft wird geprüft, noch nicht bestätigt', 'leiterrunde-anmeldung' ) : __( 'Vorgemerkt, noch nicht bestätigt', 'leiterrunde-anmeldung' ) ) );
+			$text  = $ok ? __( 'Bestätigt', 'leiterrunde-anmeldung' ) : ( 'cancelled' === $r['status'] ? __( 'Storniert', 'leiterrunde-anmeldung' ) : ( (int) $r['waitlisted'] ? __( 'Auf der Warteliste, noch kein Platz', 'leiterrunde-anmeldung' ) : ( (int) $r['member_pending'] ? __( 'Mitgliedschaft wird geprüft, noch nicht bestätigt', 'leiterrunde-anmeldung' ) : __( 'Vorgemerkt, noch nicht bestätigt', 'leiterrunde-anmeldung' ) ) ) );
 			$html .= '<li class="' . ( $ok ? 'is-ok' : 'is-wait' ) . '"><div><strong>' . esc_html( $r['child_name'] ) . '</strong><span>' . esc_html( $text ) . '</span>';
 			if ( Registrar::payment_due( $r, $e ) ) {
 				/* translators: %s: Zahlungsreferenz */

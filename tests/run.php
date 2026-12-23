@@ -856,6 +856,67 @@ final class Lranm_Tests {
 		self::ok( false === strpos( $m[0]['message'], '{' ), 'Alle Platzhalter ersetzt' );
 	}
 
+	public static function test_07c_waitlist(): void {
+		$e    = self::make_event( array( 'presale' => null ) );
+		$full = array( 'free' => 0, 'waitlist' => true );
+		self::ok( false === strpos( Form::entry( $e ), 'Warteliste' ), 'Vorher kein Hinweis' );
+
+		// Der letzte Platz ging gerade weg: Nextcloud entscheidet, nicht das Formular.
+		$h = self::register_unknown( $e, self::created( array( 'waitlisted' => true, 'places' => $full, 'payment_ref' => 'EVT3-REGgeheim' ) ) )->get_data()['html'];
+		self::ok( false !== strpos( $h, 'Ihr steht auf der Warteliste' ) && false !== strpos( $h, 'noch kein Platz' ), 'Ergebnis nennt die Warteliste' );
+		self::ok( false === strpos( $h, 'EVT3' ) && false === strpos( $h, 'IBAN' ), 'Keine Zahlungsdaten' );
+		self::same( 1, count( self::$mails ), 'Eine Mail' );
+		$m = self::sent( 'Warteliste' )[0]['message'];
+		self::ok( false !== strpos( $m, 'nichts zu bezahlen' ) && false === strpos( $m, 'IBAN' ) && false === strpos( $m, '25,00' ) && false === strpos( $m, '{' ), 'Mail zur Warteliste ohne Zahlung' );
+
+		self::same( array( 'open', 'waitlist' ), array( Event::state( Db::event( $e ) ), Event::view_state( Db::event( $e ) ) ), 'Anmeldung bleibt offen' );
+		self::ok( false !== strpos( Form::entry( $e ), 'Alle Plätze sind vergeben' ) && false !== strpos( Form::entry( $e ), 'Auf die Warteliste' ), 'Hinweis vor der Anmeldung' );
+		self::ok( false !== strpos( EventList::shortcode(), 'Warteliste offen' ), 'Hinweis in der Liste' );
+
+		self::nc( array( 'registration_status' => self::status( 'pending', array( 'waitlisted' => true, 'places' => $full ) ) ) );
+		self::make_due();
+		Poller::run();
+		self::same( 1, count( self::$mails ), 'Keine zweite Mail beim Warten' );
+		self::nc( array( 'registration_status' => self::status( 'active', array( 'waitlisted' => false, 'places' => $full ) ) ) );
+		self::make_due();
+		Poller::run();
+		$m = self::sent( 'bestätigt' );
+		self::ok( 1 === count( $m ) && false !== strpos( $m[0]['message'], 'Platz frei geworden' ) && false !== strpos( $m[0]['message'], 'EVT3-REGwp-1' ) && false === strpos( $m[0]['message'], '{' ), 'Nachgerückt: Bestätigung mit Zahlung' );
+		self::same( 0, (int) self::only_reg()['waitlisted'], 'Nicht mehr auf der Warteliste' );
+	}
+
+	public static function test_07d_waitlist_steps(): void {
+		$e = self::make_event( array( 'presale' => null ) );
+		Db::event_set_places( $e, array( 'places' => array( 'free' => 1, 'waitlist' => false ) ) );
+		self::nc( array( 'family_lookup' => array( 200, array( 'ok' => true, 'found' => false ) ) ) );
+		self::browser( 'lookup', self::start_input( $e ) );
+		self::ok( false === strpos( self::fill()->get_data()['html'], 'Warteliste' ), 'Ein Kind, ein Platz: kein Hinweis' );
+		self::ok( false !== strpos( self::add_child( 'Tom' )->get_data()['html'], 'nur noch 1 Platz frei' ), 'Zwei Kinder, ein Platz' );
+		$n = 0;
+		self::nc( array( 'registration' => static function () use ( &$n ) {
+			return ++$n > 1
+				? self::created( array( 'waitlisted' => true, 'places' => array( 'free' => 0, 'waitlist' => true ) ) )
+				: self::created( array( 'status' => 'active', 'payment_ref' => 'EVT3-REGwp-1', 'waitlisted' => false, 'places' => array( 'free' => 0, 'waitlist' => true ) ) );
+		} ) );
+		self::age_flow();
+		$h = self::browser( 'register', self::details_input() )->get_data()['html'];
+		self::ok( false !== strpos( $h, 'Bestätigt' ) && false !== strpos( $h, 'noch kein Platz' ) && false === strpos( $h, 'Ihr steht auf' ), 'Jedes Kind mit eigenem Stand' );
+		self::same( array( 1, 1, 2 ), array( count( self::sent( 'bestätigt' ) ), count( self::sent( 'Warteliste' ) ), count( self::$mails ) ), 'Je Stand eine Mail' );
+		self::ok( false === strpos( self::sent( 'bestätigt' )[0]['message'], 'frei geworden' ), 'Bestätigung ohne Hinweis aufs Nachrücken' );
+
+		self::browser( 'lookup', self::start_input( $e, array( 'child_first_name' => 'Lea' ) ) );
+		self::nc( array( 'family_lookup' => array( 200, array( 'ok' => true, 'found' => false ) ) ) );
+		self::browser( 'lookup', self::start_input( $e, array( 'child_first_name' => 'Lea' ) ) );
+		self::ok( false !== strpos( self::fill()->get_data()['html'], 'Auf die Warteliste setzen' ), 'Voll: Knopf nennt die Warteliste' );
+
+		foreach ( array( array(), array( 'places' => 'x' ), array( 'places' => array( 'free' => -1, 'waitlist' => false ) ), array( 'places' => array( 'free' => 3 ) ) ) as $bad ) {
+			Db::event_set_places( $e, $bad );
+			self::ok( Event::has_waitlist( Db::event( $e ) ), 'Ungültige oder fehlende Angaben ändern nichts' );
+		}
+		Db::event_set_places( $e, array( 'places' => array( 'free' => null, 'waitlist' => false ) ) );
+		self::ok( null === Db::event( $e )['free_places'] && ! Event::has_waitlist( Db::event( $e ) ), 'Ohne Begrenzung' );
+	}
+
 	/* ================================================== 8: Statusabfrage */
 
 	public static function test_08_poll_exactly_once(): void {

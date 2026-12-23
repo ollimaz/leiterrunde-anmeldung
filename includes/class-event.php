@@ -217,6 +217,17 @@ final class Event {
 		return $o['paused'] ? 'paused' : 'open';
 	}
 
+	/** Käme die nächste Anmeldung auf die Warteliste? Die Entscheidung trifft Nextcloud. */
+	public static function has_waitlist( ?array $event ): bool {
+		return null !== $event && (int) $event['waitlist'] > 0;
+	}
+
+	/** Wie state(), unterscheidet aber die volle Veranstaltung: open | waitlist. */
+	public static function view_state( ?array $event ): string {
+		$state = self::state( $event );
+		return 'open' === $state && self::has_waitlist( $event ) ? 'waitlist' : $state;
+	}
+
 	public static function is_open( ?array $event, ?int $now = null ): bool {
 		return 'open' === self::state( $event, $now );
 	}

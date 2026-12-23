@@ -1,5 +1,10 @@
 # Änderungen
 
+## 3.2.0
+
+- Warteliste: Sind alle Plätze vergeben, zeigt das Formular das vor der Anmeldung an, und die Anmeldung kommt auf die Warteliste. Bis ein Platz frei wird, ist nichts zu bezahlen. Die Plätze zählt Nextcloud, dafür braucht es eine Version der App „Leiterrunde Veranstaltungen“ mit Warteliste.
+- Eigene E-Mail für die Warteliste. Beim Nachrücken kommt die normale Bestätigung mit den Zahlungsdaten.
+
 ## 3.1.6
 
 - In Nextcloud gelöschte Veranstaltungen verschwinden viel schneller. Nextcloud kann die Löschung sofort melden (braucht die nächste Version der App „Leiterrunde Veranstaltungen“). Ohne diese Meldung gleicht die Website bei Besuchen höchstens einmal je Minute im Hintergrund ab, auch vergangene Veranstaltungen.

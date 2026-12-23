@@ -95,6 +95,7 @@ Das Formular funktioniert auch ohne JavaScript.
 ### Mitgliedschaft
 
 - **Eigene Mitglieder** geben ihre Mitgliedsnummer an. Nextcloud vergleicht sie sofort mit der Mitgliederliste (Nummer und Name, Geburtsdatum falls hinterlegt).
+- **Warteliste:** Nextcloud zählt die Plätze (Kapazität der Veranstaltung). Sind alle vergeben, weist das Formular vorher darauf hin, und die Anmeldung kommt auf die Warteliste, ohne Zahlungsdaten. Das Team lässt in Nextcloud nachrücken, dann kommt die normale Bestätigung. Den Stand der Plätze holt WordPress nach jeder Anmeldung und beim Abgleich; es entscheidet immer Nextcloud. Ältere Apps ohne Warteliste begrenzen die Plätze nicht.
 - **Mitglieder eines Partnervereins** wählen den Verein und geben die Nummer an. Die Anmeldung bleibt vorgemerkt, bis das Team sie in Nextcloud unter „Mitgliedschaften“ bestätigt. Wird sie abgelehnt, gilt der normale Preis.
 
 Die Liste und die Partnervereine werden nur in Nextcloud gepflegt.
@@ -123,7 +124,7 @@ WP-Cron startet nur bei Seitenaufrufen. Auf der echten Website besser einen Serv
 
 und in `wp-config.php` `define( 'DISABLE_WP_CRON', true );` setzen.
 
-Abgefragt werden nur vorgemerkte Anmeldungen. Eine Stornierung nach der Bestätigung sieht WordPress nicht.
+Abgefragt werden nur vorgemerkte Anmeldungen und die auf der Warteliste. Eine Stornierung nach der Bestätigung sieht WordPress nicht.
 
 ## E-Mails
 

@@ -241,6 +241,12 @@ final class Admin {
 				$titles[ $e['remote_id'] ] = $e['title'];
 				$gone  = 'deleted' === $e['status'];
 				$state = $gone ? __( 'in Nextcloud gelöscht', 'leiterrunde-anmeldung' ) : $states[ Event::state( $e ) ];
+				if ( ! $gone && Event::has_waitlist( $e ) ) {
+					$state .= ', ' . __( 'Warteliste', 'leiterrunde-anmeldung' );
+				} elseif ( ! $gone && null !== $e['free_places'] ) {
+					/* translators: %d: Anzahl freier Plätze */
+					$state .= ', ' . sprintf( _n( '%d Platz frei', '%d Plätze frei', (int) $e['free_places'], 'leiterrunde-anmeldung' ), (int) $e['free_places'] );
+				}
 				$url   = Page::url( $e );
 				echo '<tr><td><strong>' . esc_html( $e['title'] ) . '</strong>' . ( '' !== $url ? '<br><a href="' . esc_url( $url ) . '">' . esc_html__( 'Seite ansehen', 'leiterrunde-anmeldung' ) . '</a>' : '' ) . '</td><td>' . esc_html( Event::range_label( $e ) ) . '</td><td>' . esc_html( $state ) . '</td><td><code>[leiterrunde_anmeldung event="' . esc_html( $e['remote_id'] ) . '"]</code></td><td>' . esc_html( self::flyer_label( $e ) ) . '</td><td>' . esc_html( self::time( $e['updated_at'] ) ) . '</td><td>';
 				if ( $gone ) {
@@ -271,7 +277,7 @@ final class Admin {
 		} else {
 			self::head( array( __( 'Name', 'leiterrunde-anmeldung' ), __( 'E-Mail', 'leiterrunde-anmeldung' ), __( 'Veranstaltung', 'leiterrunde-anmeldung' ), __( 'Status', 'leiterrunde-anmeldung' ), __( 'Bestätigungsmail', 'leiterrunde-anmeldung' ), __( 'Eingang', 'leiterrunde-anmeldung' ), __( 'Referenz', 'leiterrunde-anmeldung' ) ) );
 			foreach ( $regs as $r ) {
-				echo '<tr><td>' . esc_html( $r['child_name'] ) . '</td><td>' . esc_html( $r['email'] ) . '</td><td>' . esc_html( $titles[ $r['event_remote_id'] ] ?? '–' ) . '</td><td>' . esc_html( $labels[ $r['status'] ] ?? $r['status'] ) . '</td><td>' . esc_html( 'active' !== $r['status'] ? '–' : ( 2 === (int) $r['mail_confirmed'] ? __( 'versendet', 'leiterrunde-anmeldung' ) : __( 'ausstehend', 'leiterrunde-anmeldung' ) ) ) . '</td><td>' . esc_html( self::time( $r['created_at'] ) ) . '</td><td><code>' . esc_html( $r['ref'] ) . '</code></td></tr>';
+				echo '<tr><td>' . esc_html( $r['child_name'] ) . '</td><td>' . esc_html( $r['email'] ) . '</td><td>' . esc_html( $titles[ $r['event_remote_id'] ] ?? '–' ) . '</td><td>' . esc_html( 'pending' === $r['status'] && (int) $r['waitlisted'] ? __( 'Warteliste', 'leiterrunde-anmeldung' ) : ( $labels[ $r['status'] ] ?? $r['status'] ) ) . '</td><td>' . esc_html( 'active' !== $r['status'] ? '–' : ( 2 === (int) $r['mail_confirmed'] ? __( 'versendet', 'leiterrunde-anmeldung' ) : __( 'ausstehend', 'leiterrunde-anmeldung' ) ) ) . '</td><td>' . esc_html( self::time( $r['created_at'] ) ) . '</td><td><code>' . esc_html( $r['ref'] ) . '</code></td></tr>';
 			}
 			echo '</tbody></table>';
 		}
