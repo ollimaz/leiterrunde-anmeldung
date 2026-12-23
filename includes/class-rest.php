@@ -39,6 +39,7 @@ final class Rest {
 			array(
 				'methods'             => 'GET',
 				'callback'            => static function ( \WP_REST_Request $r ) {
+					Live::visit();
 					$id    = $r->get_param( 'event' );
 					$event = is_string( $id ) ? Db::event( $id ) : null;
 					return self::response( array( 'state' => Event::state( $event ), 'html' => Form::entry( (string) ( $event['remote_id'] ?? '-' ), (bool) $r->get_param( 'compact' ) ) ), 200 );
@@ -103,6 +104,9 @@ final class Rest {
 		if ( ! is_array( $p ) ) {
 			return self::response( array( 'error' => 'invalid JSON' ), 400 );
 		}
+		if ( true === ( $p['deleted'] ?? null ) ) {
+			return self::deleted( $p['id'] ?? null );
+		}
 		try {
 			$event = Event::from_push( $p );
 		} catch ( \InvalidArgumentException $e ) {
@@ -115,7 +119,20 @@ final class Rest {
 		}
 		Page::sync( $remote_id );
 		Flyer::schedule( $remote_id );
+		Live::purge();
 		return self::response( array( 'ok' => true, 'remote_id' => $remote_id ), 200 );
+	}
+
+	/** Nextcloud meldet eine Löschung. Unbekannte Veranstaltungen sind kein Fehler: Sie sind schon weg. */
+	private static function deleted( $nc_id ): \WP_REST_Response {
+		if ( ! is_int( $nc_id ) || $nc_id < 1 ) {
+			return self::response( array( 'error' => 'invalid field: id' ), 422 );
+		}
+		$event = Db::event_by_nc_id( $nc_id );
+		if ( $event ) {
+			Live::remove( $event );
+		}
+		return self::response( array( 'ok' => true ), 200 );
 	}
 
 	/* -------------------------------------------------- Öffentliche Schritte */

@@ -166,6 +166,7 @@ final class Admin {
 		self::guard( 'lranm_toggle_' . $id );
 		Db::event_set_hidden( $id, ! empty( $_POST['hidden'] ) ); // phpcs:ignore WordPress.Security.NonceVerification
 		Page::sync( $id );
+		Live::purge();
 		wp_safe_redirect( admin_url( 'admin.php?page=lranm' ) );
 		exit;
 	}

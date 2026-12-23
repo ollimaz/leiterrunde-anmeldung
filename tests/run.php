@@ -11,7 +11,7 @@
  * @package LeiterrundeAnmeldung
  */
 
-use LeiterrundeAnmeldung\{Admin, ClientIp, EventList, Page, Client, Controller, Crypto, Db, Diagnostics, Event, Flow, Flyer, Form, Input, Merge, Poller, Redactor, RateLimiter, Registrar, Settings, Ticket};
+use LeiterrundeAnmeldung\{Admin, ClientIp, EventList, Page, Client, Controller, Crypto, Db, Diagnostics, Event, Flow, Flyer, Form, Input, Live, Merge, Poller, Redactor, RateLimiter, Registrar, Settings, Ticket};
 
 if ( ! defined( 'WP_CLI' ) || ! WP_CLI ) {
 	exit;
@@ -1272,8 +1272,6 @@ final class Lranm_Tests {
 		$gone = array( 'event_flyer' => array( 404, array( 'error' => 'unknown event' ) ) );
 		$a    = self::event_on( 1, 'Sommerfest', gmdate( 'Y-m-d', time() + 20 * DAY_IN_SECONDS ) );
 		$e    = $a['remote_id'];
-		self::nc( array( 'event_flyer' => self::flyer_reply( "%PDF-1.4\nEins" ) ) );
-		self::same( 'updated', Flyer::refresh( $a ), 'Flyer da' );
 		self::nc( $gone );
 		self::same( 'none', Flyer::refresh( Db::event( $e ) ), 'Kurz nach dem Push noch nicht als gelöscht werten' );
 		self::same( 'publish', get_post_status( (int) $a['post_id'] ), 'Seite bleibt vorerst' );
@@ -1286,8 +1284,9 @@ final class Lranm_Tests {
 			Flyer::refresh( Db::event( $e ) );
 			self::same( 'publish', get_post_status( (int) $a['post_id'] ), "Störung $n nimmt nichts offline" );
 		}
+		self::push( self::event_payload( array( 'id' => 1, 'title' => 'Sommerfest', 'start_date' => $a['start_date'], 'end_date' => null, 'reg_deadline' => null ) ) );
 		self::nc( $gone );
-		Poller::run();
+		Poller::run(); // Schon bestätigt: auch kurz nach einem Push sofort.
 		$x = Db::event( $e );
 		self::same( 'deleted', $x['status'], 'Löschung erkannt' );
 		self::same( 'draft', get_post_status( (int) $a['post_id'] ), 'Seite nicht mehr öffentlich' );
@@ -1321,6 +1320,59 @@ final class Lranm_Tests {
 			self::same( 'deleted', Flyer::refresh( $event, true ), 'Vergangene gelöscht' );
 		}
 		self::ok( false === strpos( EventList::shortcode( array( 'vergangene' => 'ja' ) ), 'Alt ' ), 'Übersicht leer' );
+	}
+
+	public static function test_19b_deletion_push(): void {
+		self::clear_flyers();
+		$purged = 0;
+		add_action( 'lranm_purge', $count = static function () use ( &$purged ) {
+			++$purged;
+		} );
+		$a = self::event_on( 7, 'Herbstfest', gmdate( 'Y-m-d', time() + 20 * DAY_IN_SECONDS ) );
+		$b = self::event_on( 8, 'Winterfest', $a['start_date'] );
+		self::nc( array( 'event_flyer' => self::flyer_reply( "%PDF-1.4\nEins" ) ) );
+		Flyer::refresh( $a );
+		$gone = array( 'id' => 7, 'deleted' => true );
+		self::same( 401, self::push( $gone, array( 'X-LR-Signature' => str_repeat( '0', 64 ) ) )->get_status(), 'Löschung ohne gültige Signatur' );
+		self::same( 'published', Db::event( $a['remote_id'] )['status'], 'Nichts passiert' );
+		foreach ( array( array( 'deleted' => true ), array( 'id' => '7', 'deleted' => true ), array( 'id' => 7, 'deleted' => 'true' ) ) as $bad ) {
+			self::same( 422, self::push( $bad )->get_status(), 'Ungültige Löschung' );
+		}
+		$purged = 0;
+		$n      = count( self::$http );
+		$res    = self::push( $gone );
+		self::same( array( 200, array( 'ok' => true ) ), array( $res->get_status(), $res->get_data() ), 'Löschung angenommen' );
+		self::same( 'deleted', Db::event( $a['remote_id'] )['status'], 'Sofort gelöscht' );
+		self::same( 'draft', get_post_status( (int) $a['post_id'] ), 'Seite offline' );
+		self::same( array(), self::flyer_files(), 'Flyer weg' );
+		self::same( $n, count( self::$http ), 'Ohne Rückfrage' );
+		self::same( 1, $purged, 'Caches geleert' );
+		$html = EventList::shortcode();
+		self::ok( false === strpos( $html, 'Herbstfest' ) && false !== strpos( $html, 'Winterfest' ), 'Nur die gelöschte fehlt' );
+		self::same( 200, self::push( $gone )->get_status(), 'Wiederholung schadet nicht' );
+		self::same( 200, self::push( array( 'id' => 999, 'deleted' => true ) )->get_status(), 'Unbekannte ist kein Fehler' );
+		self::same( 2, count( Db::events() ), 'Nichts angelegt' );
+		remove_action( 'lranm_purge', $count );
+	}
+
+	public static function test_19c_check_on_visit(): void {
+		self::clear_flyers();
+		delete_transient( 'lranm_live' . Db::$suffix );
+		self::same( array( true, false ), array( Live::due(), Live::due() ), 'Höchstens einmal je Minute' );
+		delete_transient( 'lranm_live' . Db::$suffix );
+		$a = self::event_on( 1, 'Bald', gmdate( 'Y-m-d', time() + 20 * DAY_IN_SECONDS ) );
+		$b = self::event_on( 2, 'Vorbei', '2020-01-01' );
+		self::nc( array( 'event_flyer' => array( 200, array( 'ok' => true, 'flyer' => null ) ) ) );
+		Live::run();
+		self::same( array( '1', '1' ), array_column( Db::events(), 'confirmed' ), 'Beide bestätigt' );
+		self::nc( array( 'event_flyer' => array( 500, array() ) ) );
+		$n = count( self::$http );
+		Live::run();
+		self::same( $n + 1, count( self::$http ), 'Bei Störung nicht weiterfragen' );
+		self::same( 'publish', get_post_status( (int) $a['post_id'] ), 'Störung nimmt nichts offline' );
+		self::nc( array( 'event_flyer' => array( 404, array( 'error' => 'unknown event' ) ) ) );
+		Live::run();
+		self::same( array( 'deleted', 'deleted' ), array_column( Db::events(), 'status' ), 'Kommende und vergangene sofort weg' );
 	}
 
 	public static function test_20_flyer_pages(): void {

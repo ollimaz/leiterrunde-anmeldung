@@ -12,7 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 final class Db {
 
-	const VERSION = '3.1.0';
+	const VERSION = '3.1.6';
 	const OPTION  = 'lranm_db_version';
 
 	/** Zusatz für isolierte Testtabellen. */
@@ -48,6 +48,7 @@ final class Db {
 			options longtext NULL,
 			status varchar(20) NOT NULL DEFAULT 'published',
 			hidden tinyint(1) NOT NULL DEFAULT 0,
+			confirmed tinyint(1) NOT NULL DEFAULT 0,
 			flyer_sha varchar(64) NOT NULL DEFAULT '',
 			post_id bigint(20) unsigned NOT NULL DEFAULT 0,
 			created_at bigint(20) unsigned NOT NULL DEFAULT 0,
@@ -131,7 +132,7 @@ final class Db {
 		return false === $ok ? null : (string) $existing['remote_id'];
 	}
 
-	private static function event_by_nc_id( int $nc_id ): ?array {
+	public static function event_by_nc_id( int $nc_id ): ?array {
 		global $wpdb;
 		return $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . self::table( 'events' ) . ' WHERE nc_id = %d', $nc_id ), ARRAY_A );
 	}
@@ -165,6 +166,12 @@ final class Db {
 	public static function event_set_deleted( string $remote_id ): void {
 		global $wpdb;
 		$wpdb->update( self::table( 'events' ), array( 'status' => 'deleted' ), array( 'remote_id' => $remote_id ) );
+	}
+
+	/** Nextcloud kennt die remote_id. Ab dann heißt „unknown event“ sicher: gelöscht. */
+	public static function event_set_confirmed( string $remote_id ): void {
+		global $wpdb;
+		$wpdb->update( self::table( 'events' ), array( 'confirmed' => 1 ), array( 'remote_id' => $remote_id ) );
 	}
 
 	/** Prüfsumme des angezeigten Flyers, leer ohne Flyer. */

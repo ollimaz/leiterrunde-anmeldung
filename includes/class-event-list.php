@@ -57,6 +57,7 @@ final class EventList {
 	/** Attribute: anzahl="3" begrenzt die Liste, vergangene="ja" zeigt auch das Archiv. */
 	public static function shortcode( $atts = array() ): string {
 		$atts = shortcode_atts( array( 'anzahl' => 0, 'vergangene' => 'nein' ), is_array( $atts ) ? $atts : array(), self::SHORTCODE );
+		Live::visit();
 		wp_enqueue_style( 'lranm-events' );
 		wp_enqueue_script( 'lranm-theme' );
 		list( $next, $past ) = self::split();

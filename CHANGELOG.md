@@ -1,5 +1,10 @@
 # Änderungen
 
+## 3.1.6
+
+- In Nextcloud gelöschte Veranstaltungen verschwinden viel schneller. Nextcloud kann die Löschung sofort melden (braucht die nächste Version der App „Leiterrunde Veranstaltungen“). Ohne diese Meldung gleicht die Website bei Besuchen höchstens einmal je Minute im Hintergrund ab, auch vergangene Veranstaltungen.
+- Seiten und Listen der Veranstaltungen werden nicht mehr zwischengespeichert. Nach Änderungen leert das Plugin verbreitete Seiten-Caches.
+
 ## 3.1.5
 
 - Mehr Abstand über den Seiten der Veranstaltungen und der Übersicht.

@@ -11,6 +11,8 @@ final class Plugin {
 		add_filter( 'cron_schedules', array( Poller::class, 'schedules' ) ); // phpcs:ignore WordPress.WP.CronInterval
 		add_action( Poller::HOOK, array( Poller::class, 'run' ) );
 		add_action( Flyer::HOOK, array( Flyer::class, 'run' ) );
+		add_action( Live::HOOK, array( Live::class, 'run' ) );
+		add_action( 'template_redirect', array( Live::class, 'page' ), 6 );
 		add_action( 'init', array( __CLASS__, 'init' ) );
 		add_action( 'rest_api_init', array( Rest::class, 'register' ) );
 		add_filter( 'rest_authentication_errors', array( Rest::class, 'without_login' ), PHP_INT_MAX );
@@ -53,6 +55,7 @@ final class Plugin {
 	public static function deactivate(): void {
 		wp_clear_scheduled_hook( Poller::HOOK );
 		wp_unschedule_hook( Flyer::HOOK );
+		wp_unschedule_hook( Live::HOOK );
 		unregister_post_type( Page::TYPE );
 		delete_option( 'rewrite_rules' ); // WordPress baut die Regeln ohne unsere neu auf.
 	}

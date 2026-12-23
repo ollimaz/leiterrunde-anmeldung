@@ -71,16 +71,19 @@ final class Flyer {
 				return 'unsupported';
 			}
 			if ( 'unknown event' === $res['error'] ) {
-				self::remove( $event );
-				// Kurz nach einem Push kennt Nextcloud die remote_id manchmal noch nicht.
-				if ( (int) $event['updated_at'] > time() - self::GRACE ) {
+				// Nach dem ersten Push kennt Nextcloud die remote_id manchmal noch nicht. Hat sie die
+				// Veranstaltung schon einmal bestätigt, ist sie jetzt gelöscht.
+				if ( ! (int) $event['confirmed'] && (int) $event['updated_at'] > time() - self::GRACE ) {
+					self::remove( $event );
 					return 'none';
 				}
-				Db::event_set_deleted( $event['remote_id'] );
-				Page::sync( $event['remote_id'] );
+				Live::remove( $event );
 				return 'deleted';
 			}
 			return 'error';
+		}
+		if ( ! (int) $event['confirmed'] ) {
+			Db::event_set_confirmed( $event['remote_id'] );
 		}
 		$flyer = $res['data']['flyer'] ?? null;
 		if ( ! is_array( $flyer ) ) {
@@ -201,7 +204,7 @@ final class Flyer {
 		return self::path( $event, 'pdf' ) && ! self::path( $event, 'pages' ) && self::can_render();
 	}
 
-	private static function remove( array $event ): void {
+	public static function remove( array $event ): void {
 		if ( '' !== (string) ( $event['flyer_sha'] ?? '' ) ) {
 			Db::event_set_flyer( $event['remote_id'], '' );
 			self::delete_files( $event['remote_id'] );
