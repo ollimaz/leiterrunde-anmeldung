@@ -79,3 +79,9 @@ Statt WordPress-Nonces schützen eine Herkunftsprüfung und SameSite-Cookies vor
 - `GET public/past` liefert nur Titel, Datum, Ort und Adresse vergangener, sichtbarer Veranstaltungen. Keine Anmeldedaten, keine Nextcloud-ID.
 - Alle Werte aus Nextcloud werden bei der Ausgabe maskiert; Entwürfe und ausgeblendete Veranstaltungen erscheinen weder in Listen noch als Seite.
 - Seiten entstehen nur durch signierte Aufrufe aus Nextcloud, nicht im Browser. Sie lassen sich in WordPress nicht anlegen oder löschen.
+
+## REST-Sperren der Website (seit 3.1.1)
+
+- Sperrt die Website die REST-API für nicht angemeldete Personen (401), nimmt das Plugin nur `leiterrunde-anmeldung/v1/` davon aus. Alle anderen Adressen bleiben gesperrt.
+- Die Signaturprüfung von `/event` und die Prüfung der Formularaufrufe laufen danach unverändert.
+- Antworten mit 403 (Firewall, IP-Sperre, ungültiger Nonce) hebt das Plugin nie auf.

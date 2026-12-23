@@ -13,6 +13,7 @@ final class Plugin {
 		add_action( Flyer::HOOK, array( Flyer::class, 'run' ) );
 		add_action( 'init', array( __CLASS__, 'init' ) );
 		add_action( 'rest_api_init', array( Rest::class, 'register' ) );
+		add_filter( 'rest_authentication_errors', array( Rest::class, 'without_login' ), PHP_INT_MAX );
 		add_action( 'template_redirect', array( Merge::class, 'maybe_render' ), 1 );
 		add_action( 'template_redirect', array( Form::class, 'handle_post' ), 5 );
 		add_filter( 'wp_privacy_personal_data_exporters', array( Privacy::class, 'exporters' ) );

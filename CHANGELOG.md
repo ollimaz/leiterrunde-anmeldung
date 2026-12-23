@@ -1,5 +1,9 @@
 # Änderungen
 
+## 3.1.1
+
+- Der Abgleich mit Nextcloud und das Formular funktionieren auch auf Websites, die die REST-API nur für angemeldete Personen freigeben (Fehler „401 rest_not_logged_in“). Die Sperre gilt weiter für alle anderen Adressen, und Nextcloud weist sich weiter mit der Signatur aus.
+
 ## 3.1.0
 
 - Jede Veranstaltung aus Nextcloud bekommt von selbst eine Seite: `/veranstaltung/{Jahr}/{Name}/`.

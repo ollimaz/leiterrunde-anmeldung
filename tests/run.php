@@ -1226,6 +1226,30 @@ final class Lranm_Tests {
 		$old = Page::html( self::event_on( 50, 'Vorbei', '2020-01-01' ) );
 		self::ok( false !== strpos( $old, 'ist vorbei' ) && false === strpos( $old, 'Jetzt anmelden' ) && false === strpos( $old, 'data-lranm-api' ), 'Vergangene ohne Formular' );
 	}
+
+	public static function test_17_rest_lock(): void {
+		$wp    = $GLOBALS['wp'];
+		$vars  = $wp->query_vars;
+		$user  = get_current_user_id();
+		$check = static function ( $route, $error ) use ( $wp ) {
+			$wp->query_vars['rest_route'] = $route;
+			return \LeiterrundeAnmeldung\Rest::without_login( $error );
+		};
+		$lock  = new WP_Error( 'rest_not_logged_in', 'x', array( 'status' => 401 ) );
+		wp_set_current_user( 0 );
+		self::same( null, $check( '/leiterrunde-anmeldung/v1/event', $lock ), 'Sperre gilt nicht für den Abgleich' );
+		self::same( null, $check( '/leiterrunde-anmeldung/v1/public/past', $lock ), 'Sperre gilt nicht für das Formular' );
+		foreach ( array( '/wp/v2/users', '/', '', '/batch/v1', '/leiterrunde-anmeldung/v10/x', '/wp/v2/leiterrunde-anmeldung/v1/event', null, array( '/leiterrunde-anmeldung/v1/' ) ) as $route ) {
+			self::same( $lock, $check( $route, $lock ), 'Bleibt gesperrt: ' . wp_json_encode( $route ) );
+		}
+		$ban = new WP_Error( 'banned', 'x', array( 'status' => 403 ) );
+		self::same( $ban, $check( '/leiterrunde-anmeldung/v1/event', $ban ), '403 bleibt' );
+		$plain = new WP_Error( 'x' );
+		self::same( $plain, $check( '/leiterrunde-anmeldung/v1/event', $plain ), 'Fehler ohne Status bleibt' );
+		self::same( true, $check( '/leiterrunde-anmeldung/v1/event', true ), 'Ohne Fehler unverändert' );
+		wp_set_current_user( $user );
+		$wp->query_vars = $vars;
+	}
 }
 
 Lranm_Tests::run();

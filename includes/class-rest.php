@@ -120,6 +120,27 @@ final class Rest {
 
 	/* -------------------------------------------------- Öffentliche Schritte */
 
+	/**
+	 * Manche Websites sperren die REST-API für alle, die nicht angemeldet sind. Nextcloud und
+	 * Familien melden sich aber nie bei WordPress an. Deshalb gilt so eine Sperre nicht für die
+	 * Adressen dieses Plugins; sie prüfen selbst: Nextcloud per Signatur, Formulare per browser().
+	 * Andere Adressen und andere Fehler (etwa 403 einer Firewall) bleiben unberührt.
+	 *
+	 * @param mixed $result Ergebnis der übrigen Prüfungen.
+	 * @return mixed
+	 */
+	public static function without_login( $result ) {
+		if ( ! is_wp_error( $result ) || is_user_logged_in() ) {
+			return $result;
+		}
+		$data  = $result->get_error_data();
+		$route = $GLOBALS['wp']->query_vars['rest_route'] ?? '';
+		if ( 401 !== (int) ( is_array( $data ) ? $data['status'] ?? 0 : 0 ) || ! is_string( $route ) || ! str_starts_with( $route, '/' . self::NS . '/' ) ) {
+			return $result;
+		}
+		return null;
+	}
+
 	public static function browser( \WP_REST_Request $request ) {
 		if ( Controller::same_origin() && strlen( $request->get_body() ) <= Input::MAX_BODY && $request->is_json_content_type() ) {
 			return true;
