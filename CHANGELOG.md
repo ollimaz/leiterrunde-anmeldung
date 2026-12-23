@@ -1,0 +1,11 @@
+# Änderungen
+
+## 3.1.0
+
+- Jede Veranstaltung aus Nextcloud bekommt von selbst eine Seite: `/veranstaltung/{Jahr}/{Name}/`.
+- Neue Übersicht unter `/veranstaltungen/` mit kommenden und vergangenen Veranstaltungen. Ältere laden beim Scrollen nach.
+- Neuer Shortcode `[leiterrunde_veranstaltungen]` für kommende Veranstaltungen, auch als Block.
+- Eigener Text und Beitragsbild je Veranstaltung.
+- Der Neustart-Knopf im Formular bleibt sicher auf der eigenen Seite.
+
+Benötigt WordPress 6.7, PHP 8.1 und in Nextcloud `leiterrunde_veranstaltungen` ab 0.0.13.

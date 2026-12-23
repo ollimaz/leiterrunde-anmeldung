@@ -7,6 +7,12 @@ Jeder Push startet die GitHub Action **Prüfen und bauen**:
 
 Das ZIP lässt sich in WordPress unter **Plugins → Plugin hochladen** direkt installieren.
 
-Neue Version: Die Nummer steht in `leiterrunde-anmeldung.php` zweimal, im Kopf und in `LRANM_VERSION`. Die Action bricht ab, wenn beide nicht übereinstimmen.
+## Neue Version veröffentlichen
+
+1. Nummer in `leiterrunde-anmeldung.php` an beiden Stellen erhöhen: im Kopf und in `LRANM_VERSION`.
+2. In `CHANGELOG.md` oben einen Abschnitt `## 1.2.3` mit den Änderungen ergänzen. Er wird zum Text des Releases.
+3. Auf `main` pushen.
+
+Bestehen die Tests, legt die Action den Tag und das Release mit dem ZIP selbst an. Gibt es die Version schon, passiert nichts. Pushes ohne neue Nummer veröffentlichen also nie etwas.
 
 Secrets, Adressen einer echten Nextcloud und Anmeldedaten gehören nie in dieses Repository.

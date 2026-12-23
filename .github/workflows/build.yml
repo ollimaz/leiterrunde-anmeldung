@@ -1,7 +1,9 @@
-# Testet das Plugin und baut das ZIP für WordPress.
+# Testet das Plugin und baut das ZIP für WordPress. Steht auf main eine neue
+# Versionsnummer, entsteht daraus ein GitHub-Release.
 #
 # Bitte beim Ändern beibehalten:
-# - Der Lauf braucht keine Secrets und darf nur lesen.
+# - Der Lauf braucht keine Secrets. Schreiben darf nur der Job „release“, und der
+#   führt keinen Code aus dem Repository aus.
 # - Actions sind auf einen Commit festgelegt, weil sich ihre Tags verschieben lassen.
 name: Prüfen und bauen
 
@@ -15,7 +17,7 @@ permissions:
 
 concurrency:
   group: build-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 defaults:
   run:
@@ -72,6 +74,8 @@ jobs:
     needs: test
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    outputs:
+      version: ${{ steps.pack.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -94,3 +98,34 @@ jobs:
           path: build
           if-no-files-found: error
           retention-days: 30
+
+  release:
+    name: Release
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Eine veröffentlichte Version wird nie überschrieben.
+      - name: Release anlegen, wenn die Version neu ist
+        run: |
+          tags=$(gh api "repos/$GH_REPO/git/matching-refs/tags/v$VERSION" --jq '.[].ref')
+          if grep -qxF "refs/tags/v$VERSION" <<< "$tags"; then
+            echo "::notice::Version $VERSION ist schon veröffentlicht."
+            exit 0
+          fi
+          awk -v head="## $VERSION" '$0 == head { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md" || { echo "::error::In CHANGELOG.md fehlt der Abschnitt „## $VERSION“"; exit 1; }
+          zip="$RUNNER_TEMP/leiterrunde-anmeldung-$VERSION.zip"
+          git archive --format=zip --prefix=leiterrunde-anmeldung/ -o "$zip" HEAD
+          gh release create "v$VERSION" "$zip" --target "$GITHUB_SHA" --title "$VERSION" --notes-file "$RUNNER_TEMP/notes.md"
