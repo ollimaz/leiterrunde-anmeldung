@@ -57,7 +57,7 @@ Titel, Termin und Ort kommen immer aus Nextcloud. Im Menü des Plugins unter **S
 
 Wird eine Veranstaltung in Nextcloud gelöscht, verschwindet sie samt Seite und Flyer auch von der Website. WordPress merkt das bei der Abfrage alle 15 Minuten, bei vergangenen Veranstaltungen nach und nach. „Jetzt mit Nextcloud abgleichen“ in der Übersicht prüft alle sofort. Anmeldungen bleiben bis zum Ende der Löschfrist gespeichert. Ist Nextcloud nur nicht erreichbar, bleibt alles stehen.
 
-Die Adressen brauchen „sprechende“ Permalinks (Einstellungen → Permalinks, nicht „Einfach“). Block-Themes können die beiden Vorlagen im Website-Editor anpassen, klassische Themes mit `single-lranm_event.php` und `archive-lranm_event.php`. Die Akzentfarbe lässt sich über `--lranm-accent` setzen.
+Die Adressen brauchen „sprechende“ Permalinks (Einstellungen → Permalinks, nicht „Einfach“). Block-Themes können die beiden Vorlagen im Website-Editor anpassen, klassische Themes mit `single-lranm_event.php` und `archive-lranm_event.php`. Die Akzentfarbe lässt sich über `--lranm-accent` setzen, der Abstand über den Seiten mit `.lranm-page { --lranm-top: 8rem; }`.
 
 ### Umstieg von Version 1.x
 

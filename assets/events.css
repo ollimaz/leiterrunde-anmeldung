@@ -9,7 +9,7 @@
 }
 [data-lranm-dark]:is(.lranm-list-events, .lranm-event) { --lranm-accent: #ff9a5a; --lranm-button: #c4540f; }
 /* Breite und Ränder selbst festlegen: Manche Themes lassen breite Inhalte bis an den Fensterrand laufen. */
-.lranm-page { box-sizing: border-box; padding: clamp(2rem, 6vw, 4.5rem) clamp(1.25rem, 5vw, 4rem) !important; }
+.lranm-page { box-sizing: border-box; padding: var(--lranm-top, clamp(4.5rem, 11vw, 9rem)) clamp(1.25rem, 5vw, 4rem) clamp(2rem, 6vw, 4.5rem) !important; }
 .lranm-page > *, .lranm-event { box-sizing: border-box; width: 100%; max-width: 66rem !important; margin-inline: auto !important; }
 .lranm-page > .wp-block-post-content { padding-inline: 0 !important; }
 .lranm-page--classic h1 { margin: 0 0 1.5rem; padding: 0; font-size: clamp(2rem, 1.2rem + 3.6vw, 3.5rem); line-height: 1.1; overflow-wrap: anywhere; }

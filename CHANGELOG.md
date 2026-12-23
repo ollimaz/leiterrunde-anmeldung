@@ -1,5 +1,9 @@
 # Änderungen
 
+## 3.1.5
+
+- Mehr Abstand über den Seiten der Veranstaltungen und der Übersicht.
+
 ## 3.1.4
 
 - Der Server erzeugt jetzt Bilder aller Flyerseiten, wenn er PDFs umwandeln kann. Vorher zeichnete der Browser die weiteren Seiten, was nicht auf jeder Website klappte. Vorhandene Flyer werden von selbst ergänzt.
