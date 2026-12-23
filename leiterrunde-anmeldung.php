@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Leiterrunde Anmeldung
  * Description:       Öffentliche Anmeldung zu Veranstaltungen aus den Nextcloud-Apps „leiterrunde“ und „leiterrunde_veranstaltungen“. Nextcloud ist führend; WordPress zeigt Formulare, versendet E-Mails und leitet signierte Anfragen weiter.
- * Version:           3.1.3
+ * Version:           3.1.4
  * Requires at least: 6.7
  * Requires PHP:      8.1
  * Author:            Kolpingjugend Christ-König
@@ -28,7 +28,7 @@ if ( defined( 'LRA_VERSION' ) ) {
 	return;
 }
 
-define( 'LRANM_VERSION', '3.1.3' );
+define( 'LRANM_VERSION', '3.1.4' );
 define( 'LRANM_FILE', __FILE__ );
 define( 'LRANM_DIR', plugin_dir_path( __FILE__ ) );
 define( 'LRANM_URL', plugin_dir_url( __FILE__ ) );

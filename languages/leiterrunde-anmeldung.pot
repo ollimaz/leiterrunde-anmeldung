@@ -2,14 +2,14 @@
 # This file is distributed under the GPL-2.0-or-later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Leiterrunde Anmeldung 3.1.3\n"
+"Project-Id-Version: Leiterrunde Anmeldung 3.1.4\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/leiterrunde-anmeldung\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-23T18:01:45+00:00\n"
+"POT-Creation-Date: 2026-12-23T18:10:52+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: leiterrunde-anmeldung\n"
@@ -33,7 +33,7 @@ msgid "Kolpingjugend Christ-König"
 msgstr ""
 
 #: includes/class-admin.php:22
-#: includes/class-admin.php:205
+#: includes/class-admin.php:214
 #: includes/class-privacy.php:33
 msgid "Anmeldungen"
 msgstr ""
@@ -219,221 +219,230 @@ msgstr ""
 msgid "Flyer und gelöschte Veranstaltungen sind auf dem Stand von Nextcloud."
 msgstr ""
 
-#: includes/class-admin.php:207
+#. translators: %d: Seitenzahl
+#: includes/class-admin.php:203
+#, php-format
+msgid "%d Seite"
+msgid_plural "%d Seiten"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: Seitenzahl
+#: includes/class-admin.php:203
+msgid "vorhanden, Seiten zeichnet der Browser"
+msgstr ""
+
+#: includes/class-admin.php:216
 msgid "Die Verbindung zu Nextcloud ist noch nicht eingerichtet."
 msgstr ""
 
-#: includes/class-admin.php:207
+#: includes/class-admin.php:216
 msgid "Zu den Einstellungen"
 msgstr ""
 
-#: includes/class-admin.php:214
+#: includes/class-admin.php:223
 msgid "Kommende Veranstaltungen auf einer Seite zeigen:"
 msgstr ""
 
-#: includes/class-admin.php:214
+#: includes/class-admin.php:223
 msgid "Mit vergangenen:"
 msgstr ""
 
-#: includes/class-admin.php:215
+#: includes/class-admin.php:224
 msgid "Übersicht ansehen"
 msgstr ""
 
-#: includes/class-admin.php:217
+#: includes/class-admin.php:226
 #: includes/class-page.php:33
 #: includes/class-page.php:57
 #: includes/template-event.php:23
 msgid "Veranstaltungen"
 msgstr ""
 
-#: includes/class-admin.php:220
+#: includes/class-admin.php:229
 msgid "Noch nichts empfangen. Veröffentliche eine Veranstaltung in Nextcloud, dann erscheint sie hier."
 msgstr ""
 
-#: includes/class-admin.php:222
-#: includes/class-admin.php:262
+#: includes/class-admin.php:231
+#: includes/class-admin.php:271
 #: includes/class-page.php:34
 #: includes/class-page.php:56
 #: includes/class-privacy.php:36
 msgid "Veranstaltung"
 msgstr ""
 
-#: includes/class-admin.php:222
+#: includes/class-admin.php:231
 msgid "Zeitraum"
 msgstr ""
 
-#: includes/class-admin.php:222
+#: includes/class-admin.php:231
 msgid "Formular"
 msgstr ""
 
-#: includes/class-admin.php:222
+#: includes/class-admin.php:231
 msgid "Shortcode"
 msgstr ""
 
-#: includes/class-admin.php:222
+#: includes/class-admin.php:231
 msgid "Flyer"
 msgstr ""
 
-#: includes/class-admin.php:222
+#: includes/class-admin.php:231
 msgid "Empfangen"
 msgstr ""
 
-#: includes/class-admin.php:224
+#: includes/class-admin.php:233
 msgid "offen"
 msgstr ""
 
-#: includes/class-admin.php:225
+#: includes/class-admin.php:234
 msgid "startet noch"
 msgstr ""
 
-#: includes/class-admin.php:226
+#: includes/class-admin.php:235
 msgid "pausiert"
 msgstr ""
 
-#: includes/class-admin.php:227
+#: includes/class-admin.php:236
 msgid "geschlossen"
 msgstr ""
 
-#: includes/class-admin.php:228
+#: includes/class-admin.php:237
 msgid "nicht sichtbar"
 msgstr ""
 
-#: includes/class-admin.php:233
+#: includes/class-admin.php:242
 msgid "in Nextcloud gelöscht"
 msgstr ""
 
-#: includes/class-admin.php:235
+#: includes/class-admin.php:244
 #: includes/class-page.php:38
 msgid "Seite ansehen"
 msgstr ""
 
-#: includes/class-admin.php:235
-msgid "vorhanden"
-msgstr ""
-
-#: includes/class-admin.php:242
+#: includes/class-admin.php:251
 msgid "Einblenden"
 msgstr ""
 
-#: includes/class-admin.php:242
+#: includes/class-admin.php:251
 msgid "Ausblenden"
 msgstr ""
 
-#: includes/class-admin.php:246
+#: includes/class-admin.php:255
 msgid "Jetzt mit Nextcloud abgleichen"
 msgstr ""
 
-#: includes/class-admin.php:249
+#: includes/class-admin.php:258
 msgid "Lokaler Anmeldestatus"
 msgstr ""
 
-#: includes/class-admin.php:249
+#: includes/class-admin.php:258
 msgid "Die vollständigen Anmeldungen liegen in Nextcloud. Hier steht nur, was für E-Mails und Statusabfrage nötig ist."
 msgstr ""
 
-#: includes/class-admin.php:251
+#: includes/class-admin.php:260
 msgid "wird übertragen"
 msgstr ""
 
-#: includes/class-admin.php:252
+#: includes/class-admin.php:261
 msgid "wartet auf Übertragung"
 msgstr ""
 
-#: includes/class-admin.php:253
+#: includes/class-admin.php:262
 msgid "vorgemerkt"
 msgstr ""
 
-#: includes/class-admin.php:254
+#: includes/class-admin.php:263
 msgid "bestätigt"
 msgstr ""
 
-#: includes/class-admin.php:255
+#: includes/class-admin.php:264
 msgid "storniert"
 msgstr ""
 
-#: includes/class-admin.php:256
+#: includes/class-admin.php:265
 msgid "fehlgeschlagen, bitte Familie kontaktieren"
 msgstr ""
 
-#: includes/class-admin.php:260
+#: includes/class-admin.php:269
 msgid "Keine lokalen Einträge."
 msgstr ""
 
-#: includes/class-admin.php:262
+#: includes/class-admin.php:271
 #: includes/class-form.php:403
 #: includes/class-privacy.php:37
 msgid "Name"
 msgstr ""
 
-#: includes/class-admin.php:262
+#: includes/class-admin.php:271
 #: includes/class-form.php:397
 #: includes/class-privacy.php:38
 msgid "E-Mail"
 msgstr ""
 
-#: includes/class-admin.php:262
+#: includes/class-admin.php:271
 #: includes/class-privacy.php:39
 msgid "Status"
 msgstr ""
 
-#: includes/class-admin.php:262
+#: includes/class-admin.php:271
 msgid "Bestätigungsmail"
 msgstr ""
 
-#: includes/class-admin.php:262
+#: includes/class-admin.php:271
 msgid "Eingang"
 msgstr ""
 
-#: includes/class-admin.php:262
-#: includes/class-admin.php:276
+#: includes/class-admin.php:271
+#: includes/class-admin.php:285
 msgid "Referenz"
 msgstr ""
 
-#: includes/class-admin.php:264
+#: includes/class-admin.php:273
 msgid "versendet"
 msgstr ""
 
-#: includes/class-admin.php:264
+#: includes/class-admin.php:273
 msgid "ausstehend"
 msgstr ""
 
 #. translators: %s: Zeitpunkt
-#: includes/class-admin.php:271
+#: includes/class-admin.php:280
 msgid "Diagnose"
 msgstr ""
 
 #. translators: %s: Zeitpunkt
-#: includes/class-admin.php:271
+#: includes/class-admin.php:280
 #, php-format
 msgid "Nächste Statusabfrage: %s"
 msgstr ""
 
 #. translators: %s: Zeitpunkt
-#: includes/class-admin.php:271
+#: includes/class-admin.php:280
 msgid "nicht geplant"
 msgstr ""
 
-#: includes/class-admin.php:274
+#: includes/class-admin.php:283
 msgid "Keine Fehler aufgezeichnet."
 msgstr ""
 
-#: includes/class-admin.php:276
+#: includes/class-admin.php:285
 msgid "Zeit"
 msgstr ""
 
-#: includes/class-admin.php:276
+#: includes/class-admin.php:285
 msgid "Bereich"
 msgstr ""
 
-#: includes/class-admin.php:276
+#: includes/class-admin.php:285
 msgid "Aktion"
 msgstr ""
 
-#: includes/class-admin.php:276
+#: includes/class-admin.php:285
 msgid "HTTP"
 msgstr ""
 
-#: includes/class-admin.php:276
+#: includes/class-admin.php:285
 msgid "Fehler"
 msgstr ""
 
@@ -579,12 +588,12 @@ msgid "%1$s bis %2$s"
 msgstr ""
 
 #. translators: %s: Titel der Veranstaltung
-#: includes/class-flyer.php:184
+#: includes/class-flyer.php:227
 #, php-format
 msgid "Flyer: %s"
 msgstr ""
 
-#: includes/class-flyer.php:186
+#: includes/class-flyer.php:229
 msgid "Flyer als PDF öffnen"
 msgstr ""
 

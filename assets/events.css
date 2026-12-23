@@ -8,9 +8,11 @@
 	font-variant-numeric: tabular-nums;
 }
 [data-lranm-dark]:is(.lranm-list-events, .lranm-event) { --lranm-accent: #ff9a5a; --lranm-button: #c4540f; }
-.lranm-page { padding-block: clamp(2rem, 6vw, 4.5rem); }
-.lranm-page--classic { box-sizing: border-box; max-width: 72rem; margin-inline: auto; padding-inline: 1.25rem; }
-.lranm-page--classic h1 { max-width: none; margin: 0 0 1.5rem; padding: 0; font-size: clamp(2rem, 1.2rem + 3.6vw, 3.5rem); line-height: 1.1; overflow-wrap: anywhere; }
+/* Breite und Ränder selbst festlegen: Manche Themes lassen breite Inhalte bis an den Fensterrand laufen. */
+.lranm-page { box-sizing: border-box; padding: clamp(2rem, 6vw, 4.5rem) clamp(1.25rem, 5vw, 4rem) !important; }
+.lranm-page > *, .lranm-event { box-sizing: border-box; width: 100%; max-width: 66rem !important; margin-inline: auto !important; }
+.lranm-page > .wp-block-post-content { padding-inline: 0 !important; }
+.lranm-page--classic h1 { margin: 0 0 1.5rem; padding: 0; font-size: clamp(2rem, 1.2rem + 3.6vw, 3.5rem); line-height: 1.1; overflow-wrap: anywhere; }
 .lranm-list-events :is(ol, li, p, h2, h3), .lranm-event :is(dl, dd, dt) { margin: 0; padding: 0; }
 .lranm-list-events ol { list-style: none; }
 .lranm-list-events a, .lranm-all a { color: inherit; text-decoration: none; }

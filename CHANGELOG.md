@@ -1,5 +1,11 @@
 # Änderungen
 
+## 3.1.4
+
+- Der Server erzeugt jetzt Bilder aller Flyerseiten, wenn er PDFs umwandeln kann. Vorher zeichnete der Browser die weiteren Seiten, was nicht auf jeder Website klappte. Vorhandene Flyer werden von selbst ergänzt.
+- Seiten der Veranstaltungen und die Übersicht sind zentriert und haben auf breiten Bildschirmen Rand an beiden Seiten.
+- Die Übersicht im Plugin zeigt, wie viele Flyerseiten es gibt.
+
 ## 3.1.3
 
 - In Nextcloud gelöschte Veranstaltungen verschwinden mit Seite und Flyer von selbst auch von der Website, spätestens nach etwa 15 Minuten. Vergangene Veranstaltungen folgen nach und nach.

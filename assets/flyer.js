@@ -78,6 +78,7 @@
 			}
 		} catch ( e ) {
 			// Der Link zur PDF bleibt stehen.
+			window.console.warn( 'Flyer:', e );
 			if ( task ) {
 				task.destroy();
 			}

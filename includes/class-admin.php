@@ -194,6 +194,15 @@ final class Admin {
 
 	/* ------------------------------------------------------------- Übersicht */
 
+	private static function flyer_label( array $event ): string {
+		if ( '' === $event['flyer_sha'] ) {
+			return '–';
+		}
+		$pages = Flyer::pages( $event );
+		/* translators: %d: Seitenzahl */
+		return $pages ? sprintf( _n( '%d Seite', '%d Seiten', $pages, 'leiterrunde-anmeldung' ), $pages ) : __( 'vorhanden, Seiten zeichnet der Browser', 'leiterrunde-anmeldung' );
+	}
+
 	private static function time( $ts ): string {
 		return (int) $ts > 0 ? wp_date( 'd.m.Y H:i', (int) $ts ) : '–';
 	}
@@ -232,7 +241,7 @@ final class Admin {
 				$gone  = 'deleted' === $e['status'];
 				$state = $gone ? __( 'in Nextcloud gelöscht', 'leiterrunde-anmeldung' ) : $states[ Event::state( $e ) ];
 				$url   = Page::url( $e );
-				echo '<tr><td><strong>' . esc_html( $e['title'] ) . '</strong>' . ( '' !== $url ? '<br><a href="' . esc_url( $url ) . '">' . esc_html__( 'Seite ansehen', 'leiterrunde-anmeldung' ) . '</a>' : '' ) . '</td><td>' . esc_html( Event::range_label( $e ) ) . '</td><td>' . esc_html( $state ) . '</td><td><code>[leiterrunde_anmeldung event="' . esc_html( $e['remote_id'] ) . '"]</code></td><td>' . esc_html( '' !== $e['flyer_sha'] ? __( 'vorhanden', 'leiterrunde-anmeldung' ) : '–' ) . '</td><td>' . esc_html( self::time( $e['updated_at'] ) ) . '</td><td>';
+				echo '<tr><td><strong>' . esc_html( $e['title'] ) . '</strong>' . ( '' !== $url ? '<br><a href="' . esc_url( $url ) . '">' . esc_html__( 'Seite ansehen', 'leiterrunde-anmeldung' ) . '</a>' : '' ) . '</td><td>' . esc_html( Event::range_label( $e ) ) . '</td><td>' . esc_html( $state ) . '</td><td><code>[leiterrunde_anmeldung event="' . esc_html( $e['remote_id'] ) . '"]</code></td><td>' . esc_html( self::flyer_label( $e ) ) . '</td><td>' . esc_html( self::time( $e['updated_at'] ) ) . '</td><td>';
 				if ( $gone ) {
 					echo '</td></tr>';
 					continue;

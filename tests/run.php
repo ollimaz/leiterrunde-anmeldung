@@ -1105,7 +1105,12 @@ final class Lranm_Tests {
 		imagejpeg( imagecreatetruecolor( 20, 30 ), $jpg );
 		$html = Flyer::html( Db::event( $e ) );
 		self::ok( false !== strpos( $html, '<img ' ) && false !== strpos( $html, 'data-lranm-pdf=' ), 'Erste Seite vom Server, weitere im Browser' );
-		wp_delete_file( $jpg );
+		$base = substr( $jpg, 0, -4 );
+		copy( $jpg, $base . '-2.jpg' );
+		file_put_contents( $base . '.pages', '2' );
+		$html = Flyer::html( Db::event( $e ) );
+		self::ok( 2 === substr_count( $html, '<img ' ) && false !== strpos( $html, '#page=2' ) && false === strpos( $html, 'data-lranm-pdf' ), 'Alle Seiten vom Server, ohne Skript' );
+		array_map( 'wp_delete_file', array( $jpg, $base . '-2.jpg', $base . '.pages' ) );
 		self::same( 'unchanged', Flyer::refresh( Db::event( $e ) ), 'Unveränderter Flyer wird nicht neu geladen' );
 		self::push( self::event_payload( array( 'title' => 'Neuer Titel' ) ) );
 		self::same( hash( 'sha256', $one ), Db::event( $e )['flyer_sha'], 'Push lässt den Flyer stehen' );
@@ -1316,6 +1321,46 @@ final class Lranm_Tests {
 			self::same( 'deleted', Flyer::refresh( $event, true ), 'Vergangene gelöscht' );
 		}
 		self::ok( false === strpos( EventList::shortcode( array( 'vergangene' => 'ja' ) ), 'Alt ' ), 'Übersicht leer' );
+	}
+
+	public static function test_20_flyer_pages(): void {
+		if ( ! class_exists( 'Imagick' ) || ! Imagick::queryFormats( 'PDF' ) ) {
+			return; // Ohne Imagick zeichnet der Browser.
+		}
+		self::clear_flyers();
+		$pdf = new Imagick();
+		foreach ( array( 'red', 'green', 'blue' ) as $color ) {
+			$pdf->newImage( 200, 300, $color );
+			$pdf->setImageFormat( 'pdf' );
+		}
+		$raw = $pdf->getImagesBlob();
+		$e   = self::make_event();
+		self::nc( array( 'event_flyer' => self::flyer_reply( $raw ) ) );
+		Flyer::refresh( Db::event( $e ) );
+		self::same( 3, Flyer::pages( Db::event( $e ) ), 'Drei Seiten' );
+		self::same( 3, substr_count( Flyer::html( Db::event( $e ) ), '<img ' ), 'Drei Bilder' );
+
+		// Stand einer älteren Version: nur die erste Seite.
+		foreach ( array_merge( glob( Flyer::dir() . '/*.pages' ), glob( Flyer::dir() . '/*-[23].jpg' ) ) as $f ) {
+			wp_delete_file( $f );
+		}
+		self::$scheduled = array();
+		$html = Flyer::html( Db::event( $e ) );
+		self::ok( 1 === substr_count( $html, '<img ' ) && false !== strpos( $html, 'data-lranm-pdf' ), 'Bis dahin zeichnet der Browser' );
+		self::same( array( $e ), self::$scheduled, 'Nachholen geplant' );
+		self::nc( array( 'event_flyer' => new WP_Error( 'http', 'x' ) ) );
+		Flyer::run( $e );
+		self::same( 3, Flyer::pages( Db::event( $e ) ), 'Nachgeholt, auch ohne Verbindung zu Nextcloud' );
+
+		$pdf->newImage( 200, 300, 'white' );
+		$pdf->setImageFormat( 'pdf' );
+		self::nc( array( 'event_flyer' => self::flyer_reply( $pdf->getImagesBlob() ) ) );
+		Flyer::refresh( Db::event( $e ) );
+		self::same( 4, Flyer::pages( Db::event( $e ) ), 'Neuer Flyer' );
+		self::same( 4, count( glob( Flyer::dir() . '/*.jpg' ) ), 'Alte Seiten gelöscht' );
+		Db::event_set_hidden( $e, true );
+		Flyer::refresh( Db::event( $e ) );
+		self::same( array(), array_diff( array_map( 'basename', glob( Flyer::dir() . '/*' ) ), array( 'index.php' ) ), 'Ausgeblendet: alle Dateien weg' );
 	}
 }
 
