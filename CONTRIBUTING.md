@@ -13,6 +13,8 @@ Das ZIP lässt sich in WordPress unter **Plugins → Plugin hochladen** direkt i
 2. In `CHANGELOG.md` oben einen Abschnitt `## 1.2.3` mit den Änderungen ergänzen. Er wird zum Text des Releases.
 3. Auf `main` pushen.
 
-Bestehen die Tests, legt die Action den Tag und das Release mit dem ZIP selbst an. Gibt es die Version schon, passiert nichts. Pushes ohne neue Nummer veröffentlichen also nie etwas.
+Danach laufen die Tests und ein Scan mit [Rafter](https://rafter.so). Jeder Fehler und jede Warnung verhindert das Release. Einzelheiten stehen im Rafter-Dashboard, weil das Protokoll hier öffentlich ist. Geprüfte Fehlalarme gehören mit Begründung in `.rafter.yml`. Der Schlüssel `RAFTER_API_KEY` liegt in der Umgebung `rafter`, die nur `main` nutzen darf. Jeder Scan zählt zum monatlichen Kontingent.
+
+Ist beides in Ordnung, legt die Action den Tag und das Release mit dem ZIP selbst an. Gibt es die Version schon, passiert nichts. Pushes ohne neue Nummer veröffentlichen also nie etwas.
 
 Secrets, Adressen einer echten Nextcloud und Anmeldedaten gehören nie in dieses Repository.

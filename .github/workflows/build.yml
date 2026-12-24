@@ -1,9 +1,11 @@
 # Testet das Plugin und baut das ZIP für WordPress. Steht auf main eine neue
-# Versionsnummer, entsteht daraus ein GitHub-Release.
+# Versionsnummer, folgt ein Rafter-Scan und danach ein GitHub-Release.
 #
 # Bitte beim Ändern beibehalten:
-# - Der Lauf braucht keine Secrets. Schreiben darf nur der Job „release“, und der
-#   führt keinen Code aus dem Repository aus.
+# - Tests und Bau kommen ohne Secrets aus. Das einzige Secret ist der Schlüssel für
+#   Rafter, und den sieht nur der Job „rafter“.
+# - Schreiben darf nur der Job „release“, und der führt keinen Code aus dem
+#   Repository aus.
 # - Actions sind auf einen Commit festgelegt, weil sich ihre Tags verschieben lassen.
 name: Prüfen und bauen
 
@@ -80,6 +82,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       version: ${{ steps.pack.outputs.version }}
+      new: ${{ steps.new.outputs.new }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -95,6 +98,16 @@ jobs:
           git archive --prefix=leiterrunde-anmeldung/ HEAD | tar -x -C build
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
+      # Nur eine neue Version wird gescannt und veröffentlicht, das spart Rafter-Scans.
+      - name: Ist die Version neu?
+        id: new
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tags=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v${{ steps.pack.outputs.version }}" --jq '.[].ref')
+          if grep -qxF "refs/tags/v${{ steps.pack.outputs.version }}" <<< "$tags"; then new=false; else new=true; fi
+          echo "new=$new" >> "$GITHUB_OUTPUT"
+
       # GitHub packt den Ordner selbst: Der Download ist direkt das installierbare ZIP.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -103,9 +116,84 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  # Prüft main auf den Servern von rafter.so. Der Job lädt nichts aus dem Repository
+  # und führt keinen fremden Code aus, denn er kennt den API-Schlüssel. Der liegt in
+  # der Umgebung „rafter“, die nur main nutzen darf: Pull Requests bekommen ihn nie.
+  # Jeder Fehler und jede Warnung verhindert das Release, ein abgebrochener Scan auch.
+  # Geprüfte Fehlalarme kommen mit Begründung in .rafter.yml. Das Protokoll ist
+  # öffentlich und nennt nur die Anzahl der Funde, Einzelheiten stehen auf rafter.so.
+  rafter:
+    name: Rafter-Scan
+    needs: build
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && needs.build.outputs.new == 'true'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: rafter
+    permissions: {}
+    steps:
+      - name: Rafter scan
+        env:
+          RAFTER_API_KEY: ${{ secrets.RAFTER_API_KEY }}
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          [[ -n $RAFTER_API_KEY ]] || fail 'In der Umgebung „rafter“ fehlt das Secret RAFTER_API_KEY'
+          repo="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          report="$RUNNER_TEMP/rafter.json"
+
+          # Rafter prüft einen Branch, keinen Commit. main muss also genau dieser Commit sein.
+          same_commit() {
+            [[ $(git ls-remote "$repo" refs/heads/main | cut -f1) == "$GITHUB_SHA" ]] \
+              || fail 'main ist schon weiter, der Scan würde diese Version nicht abdecken'
+          }
+          # Der Schlüssel kommt über stdin und steht so in keiner Prozessliste.
+          api() {
+            printf 'x-api-key: %s\n' "$RAFTER_API_KEY" | curl -sS --proto '=https' --max-time 60 \
+              -H @- -H 'Content-Type: application/json' -o "$report" -w '%{http_code}' "$@" || true
+          }
+
+          same_commit
+          body=$(jq -nc --arg repo "$GITHUB_REPOSITORY" '{repository_name: $repo, branch_name: "main", scan_mode: "fast"}')
+          status=$(api --data "$body" https://rafter.so/api/static/scan)
+          case $status in
+            2??) ;;
+            401|403) fail "Rafter lehnt den API-Schlüssel ab (HTTP $status)" ;;
+            429) fail 'Das Kontingent an Rafter-Scans ist aufgebraucht' ;;
+            *) fail "Rafter hat den Scan nicht angenommen (HTTP $status)" ;;
+          esac
+          scan=$(jq -r '.scan_id // empty' "$report")
+          [[ $scan =~ ^[A-Za-z0-9_-]+$ ]] || fail 'Rafter hat keine Scan-Nummer geliefert'
+
+          state=waiting errors=0 deadline=$((SECONDS + 1500))
+          while (( SECONDS < deadline )); do
+            sleep 10
+            status=$(api "https://rafter.so/api/static/scan?scan_id=$scan")
+            # Ein fertiger Bericht ist manchmal erst kurz danach lesbar.
+            if [[ $status != 200 ]]; then
+              (( ++errors < 10 )) || fail "Der Rafter-Bericht ist nicht lesbar (HTTP $status)"
+              continue
+            fi
+            errors=0
+            state=$(jq -r '.status // "unknown"' "$report" 2>/dev/null || echo unreadable)
+            [[ $state != completed && $state != failed ]] || break
+          done
+          if [[ $state != completed ]]; then
+            code=$(jq -r '.error_code // empty | tostring | gsub("[^A-Za-z0-9_]"; "")' "$report" 2>/dev/null || true)
+            fail "Der Rafter-Scan wurde nicht fertig (Status: $state${code:+, $code})"
+          fi
+          same_commit
+          scanned=$(jq -r '.scanned_commit // empty' "$report")
+          [[ -z $scanned || $GITHUB_SHA == "$scanned"* ]] || fail "Rafter hat einen anderen Commit geprüft"
+
+          jq -e '(.vulnerabilities | type == "array") and .partial != true and .warning_code != "SCAN_PARTIAL"' "$report" > /dev/null \
+            || fail 'Der Rafter-Scan ist unvollständig, bitte diesen Job neu starten'
+          total=$(jq '.vulnerabilities | length' "$report")
+          blocking=$(jq '[.vulnerabilities[] | select(.severity != "note" and .severity != "low")] | length' "$report")
+          echo "Rafter: $blocking Fehler oder Warnungen, $((total - blocking)) Hinweise" | tee -a "$GITHUB_STEP_SUMMARY"
+          (( blocking == 0 )) || fail "Rafter meldet $blocking Fehler oder Warnungen. Einzelheiten: https://rafter.so/dashboard"
+
   release:
     name: Release
-    needs: build
+    needs: [build, rafter]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 5

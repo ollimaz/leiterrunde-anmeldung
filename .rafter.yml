@@ -1,0 +1,8 @@
+# Geprüfte Fehlalarme. Alles andere ab „warning“ verhindert das Release.
+ignore:
+  - paths: ["includes/class-rest.php"]
+    rules: ["rules.rafter.php.wordpress.rafter.php.wordpress.rest-permission-callback-return-true"]
+    reason: "Nur /public/view und /public/past sind absichtlich ohne Anmeldung lesbar: Sie liefern per GET dasselbe wie die öffentliche Veranstaltungsseite und ändern nichts. Alle Routen mit POST prüfen Signatur oder Herkunft."
+  - paths: ["assets/events.js"]
+    rules: ["rules.rafter.javascript.general.rafter.javascript.general.xss-dom-api-sinks"]
+    reason: "insertAdjacentHTML bekommt nur HTML vom eigenen Server (/public/past), und das wird in PHP escaped."

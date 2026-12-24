@@ -4,6 +4,7 @@
 # Gehört nicht in das ZIP für WordPress.
 /.gitattributes export-ignore
 /.gitignore export-ignore
+/.rafter.yml export-ignore
 /.github export-ignore
 /tests export-ignore
 /CONTRIBUTING.md export-ignore
