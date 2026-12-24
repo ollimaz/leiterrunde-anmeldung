@@ -85,7 +85,7 @@ Eine Frage pro Bildschirm, mit „Zurück“ und Fortschrittsbalken:
 2. **Code:** nur bei einem Treffer. Wer keinen Zugriff auf das Postfach hat, kann ohne Verifizierung weitermachen. Dann entscheidet Nextcloud wie bei einer unbekannten Familie.
 3. **Mitgliedschaft und Ticket:** nur wenn es Vorverkauf, einen Mitgliederpreis oder frei wählbare Tickets gibt.
 4. **Fragen der Veranstaltung:** höchstens vier pro Bildschirm.
-5. **Kontakt, Adresse, Notfallkontakt:** Verifizierte Familien sehen nur Name und E-Mail; Nextcloud behält die übrigen gespeicherten Werte.
+5. **Kontakt, Adresse, Notfallkontakt:** Verifizierte Familien sehen nur Name und E-Mail; Nextcloud behält die übrigen gespeicherten Werte. Ihre gespeicherten Notfallkontakte erscheinen mit Name und den letzten beiden Ziffern der Nummer und lassen sich entfernen oder ergänzen (App ab 0.0.19). Die ganze Nummer verlässt Nextcloud nicht.
 6. **Übersicht:** Preise, Ändern, Geschwisterkind hinzufügen (bis zu 8 Personen), abschicken.
 
 Start, Pause, Preise und Fragen werden in Nextcloud im Reiter „Anmeldungen“ der Veranstaltung eingestellt. Eine offene Seite zeigt Start und Pause ohne Neuladen.
@@ -125,7 +125,7 @@ WP-Cron startet nur bei Seitenaufrufen. Auf der echten Website besser einen Serv
 
 und in `wp-config.php` `define( 'DISABLE_WP_CRON', true );` setzen.
 
-Abgefragt werden nur vorgemerkte Anmeldungen und die auf der Warteliste. Eine Stornierung nach der Bestätigung sieht WordPress nicht.
+Dazu holt WordPress alle Änderungen an Anmeldungen ab (`registration_changes`, ab App 0.0.18), auch nach der Bestätigung. Nextcloud gibt nach jeder Änderung einen signierten Hinweis, dann passiert das sofort. Mit älteren Apps sieht WordPress nur vorgemerkte Anmeldungen und die auf der Warteliste. Eine in Nextcloud gelöschte Anmeldung löst keine Mail aus; dafür „Anmeldung stornieren“ verwenden.
 
 ## E-Mails
 
@@ -135,10 +135,12 @@ Abgefragt werden nur vorgemerkte Anmeldungen und die auf der Warteliste. Eine St
 | Anmeldung eingegangen | WordPress | Status `pending`, ohne Zahlungshinweise |
 | Anmeldung bestätigt | WordPress | Status `active`, sofort oder nach Statusabfrage |
 | Familiendaten zusammenführen | WordPress | `email_match` mit `merge_token` |
-| Anmeldung storniert | WordPress | nur wenn eingeschaltet, nur für vorgemerkte Anmeldungen |
+| Anmeldung storniert | WordPress | Status `cancelled`, abschaltbar |
+| Zahlung erhalten | WordPress | in Nextcloud als bezahlt markiert, abschaltbar |
+| Änderung | WordPress | Ticket, Beitrag oder Zahlung (nach 10 Minuten), Zeitraum oder Ort (nach 30 Minuten), abschaltbar. Wird die Änderung vorher zurückgenommen, geht keine Mail raus |
 | Störung | WordPress | ab dem dritten Fehler in Folge, höchstens alle 6 Stunden. Sofort, wenn etwas endgültig nicht zugestellt wurde |
 
-Geschwister aus einer gemeinsamen Anmeldung bekommen bei gleichem Stand eine gemeinsame Mail. Jede Mail wird genau einmal verschickt. Schlägt der Versand fehl, folgen bis zu 7 weitere Versuche. Bricht PHP mitten im Versand ab, wird nach einer Stunde neu gesendet; nur in diesem seltenen Fall ist eine doppelte Mail möglich.
+Geschwister aus einer gemeinsamen Anmeldung bekommen bei gleichem Stand eine gemeinsame Mail. Jede Mail wird genau einmal verschickt. Wird eine Anmeldung storniert und wieder aktiviert, gibt es eine neue Bestätigung. Schlägt der Versand fehl, folgen bis zu 7 weitere Versuche. Bricht PHP mitten im Versand ab, wird nach einer Stunde neu gesendet; nur in diesem seltenen Fall ist eine doppelte Mail möglich.
 
 Texte anpassen:
 
@@ -151,7 +153,7 @@ add_filter( 'lranm_mail_template', function ( $tpl, $type ) {
 }, 10, 2 );
 ```
 
-Arten: `pending`, `confirmed`, `cancelled`, `merge`. Platzhalter: `{kind}`, `{veranstaltung}`, `{details}`, `{freigabe}`, `{zahlung}`, `{link}`, `{kontakt}`, `{hinweis}`, `{absender}`.
+Arten: `pending`, `waitlist`, `confirmed`, `cancelled`, `paid`, `changed`, `merge`. Platzhalter: `{kind}`, `{veranstaltung}`, `{details}`, `{freigabe}`, `{zahlung}`, `{aenderungen}`, `{link}`, `{kontakt}`, `{hinweis}`, `{absender}`.
 
 Für zuverlässige Zustellung ein SMTP-Plugin verwenden.
 

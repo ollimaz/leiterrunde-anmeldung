@@ -274,6 +274,9 @@ final class Form {
 			$html .= '</ul>';
 		}
 		$until = Event::presale_until( $e );
+		if ( Event::is_manual( $e ) && 'closed' !== $state ) {
+			$html .= '<p class="lranm-note">' . esc_html__( 'Das Team bestätigt jede Anmeldung. Du bekommst dann eine E-Mail.', 'leiterrunde-anmeldung' ) . '</p>';
+		}
 		if ( $until && 'closed' !== $state ) {
 			/* translators: %s: Datum */
 			$html .= '<p class="lranm-note">' . esc_html( sprintf( __( 'Bis %s sind Mitglieder zuerst dran. Alle anderen merken wir vor.', 'leiterrunde-anmeldung' ), Event::date_label( $until ) ) ) . '</p>';
@@ -426,9 +429,15 @@ final class Form {
 		foreach ( $flow->data['guardian'] as $k => $v ) {
 			$values[ 'guardian_' . $k ] = $v;
 		}
+		foreach ( Controller::contact_rows( $flow->data ) as $i => $c ) {
+			$values += isset( $c['ref'] ) ? array() : array( "emergency_name_{$i}" => $c['name'], "emergency_phone_{$i}" => $c['phone'] );
+		}
 		self::prefill( $values );
 		$known = isset( $flow->data['lookup_token'] );
 		$opt   = array( 'required' => ! $known );
+		$rows  = Controller::contact_rows( $flow->data );
+		$more  = Controller::can_add_contact( $flow->data )
+			? '<p class="lranm-secondary"><button type="submit" name="more" value="1" class="lranm-link">' . esc_html__( 'Weitere Person hinzufügen', 'leiterrunde-anmeldung' ) . '</button></p>' : '';
 		$parts = array(
 			'contact'   => self::field( 'guardian_name', __( 'Dein Vor- und Nachname', 'leiterrunde-anmeldung' ), array( 'max' => 255, 'autocomplete' => 'name', 'class' => 'lranm-wide' ) )
 				. self::field( 'guardian_email', __( 'E-Mail', 'leiterrunde-anmeldung' ), array( 'type' => 'email', 'max' => 191, 'autocomplete' => 'email' ) )
@@ -437,22 +446,61 @@ final class Form {
 				. self::field( 'guardian_house_number', __( 'Hausnummer', 'leiterrunde-anmeldung' ), $opt + array( 'max' => 30, 'nofill' => true ) )
 				. self::field( 'guardian_zip', __( 'Postleitzahl', 'leiterrunde-anmeldung' ), $opt + array( 'max' => 20, 'autocomplete' => 'postal-code' ) )
 				. self::field( 'guardian_city', __( 'Ort', 'leiterrunde-anmeldung' ), $opt + array( 'max' => 255, 'autocomplete' => 'address-level2' ) ),
-			'emergency' => self::field( 'guardian_emergency_name', $known ? __( 'Notfallkontakt: Name', 'leiterrunde-anmeldung' ) : __( 'Name', 'leiterrunde-anmeldung' ), $opt + array( 'max' => 255, 'nofill' => true ) )
-				. self::field( 'guardian_emergency_phone', $known ? __( 'Notfallkontakt: Telefon', 'leiterrunde-anmeldung' ) : __( 'Telefon', 'leiterrunde-anmeldung' ), $opt + array( 'type' => 'tel', 'max' => 100, 'nofill' => true ) ),
+			'emergency' => self::contact_fields( $rows, 'emergency' === $step ),
 		);
 		$titles = array(
 			'contact'   => __( 'Wie erreichen wir dich?', 'leiterrunde-anmeldung' ),
 			'address'   => __( 'Wo wohnt ihr?', 'leiterrunde-anmeldung' ),
 			'emergency' => __( 'Wen rufen wir im Notfall an?', 'leiterrunde-anmeldung' ),
 		);
-		$html = self::question( $titles[ $step ] ) . self::open_form( 'guardian' ) . '<div class="lranm-grid">' . $parts[ $step ] . '</div>';
-		if ( $known ) {
-			$changed = array_filter( array_diff_key( $flow->data['guardian'], array( 'name' => 1, 'email' => 1 ) ) ) || array_diff_key( self::$errors, array( 'guardian_name' => 1, 'guardian_email' => 1 ) );
-			$html   .= '<details class="lranm-more"' . ( $changed ? ' open' : '' ) . '><summary>' . esc_html__( 'Telefon, Adresse oder Notfallkontakt geändert?', 'leiterrunde-anmeldung' ) . '</summary><div class="lranm-grid">'
+		$lead = 'emergency' !== $step ? '' : ( array_column( $rows, 'ref' )
+			? __( 'Diese Personen kennen wir schon. Bitte prüfe, ob sie noch stimmen. Hat sich eine Nummer geändert, trage die Person neu ein und entferne den alten Eintrag.', 'leiterrunde-anmeldung' )
+			: ( ! empty( $flow->data['known_contacts'] ) || ( $known && empty( $flow->data['guardian']['mobile'] ) ) ? __( 'Bitte trage mindestens eine Person ein, die wir im Notfall erreichen.', 'leiterrunde-anmeldung' ) : ( '' !== $more || count( $rows ) > 1
+			? __( 'Dich haben wir schon eingetragen. Du kannst das ändern und weitere Personen hinzufügen.', 'leiterrunde-anmeldung' )
+			: __( 'Dich haben wir schon eingetragen. Du kannst auch jemand anderen angeben.', 'leiterrunde-anmeldung' ) ) ) );
+		$html = self::question( $titles[ $step ], $lead ) . self::open_form( 'guardian' ) . self::default_submit() . '<div class="lranm-grid">' . $parts[ $step ] . '</div>';
+		if ( $known && 'contact' === $step ) {
+			$own     = ! isset( $flow->data['known_contacts'] ); // Ältere App: Notfallkontakt steckt hier mit drin.
+			$changed = ( $own && ! empty( $flow->data['contact_rows'] ) ) || array_filter( array_diff_key( $flow->data['guardian'], array( 'name' => 1, 'email' => 1 ) ) ) || array_diff_key( self::$errors, array( 'guardian_name' => 1, 'guardian_email' => 1 ) );
+			$html   .= '<details class="lranm-more"' . ( $changed ? ' open' : '' ) . '><summary>' . esc_html( $own ? __( 'Telefon, Adresse oder Notfallkontakt geändert?', 'leiterrunde-anmeldung' ) : __( 'Telefon oder Adresse geändert?', 'leiterrunde-anmeldung' ) ) . '</summary><div class="lranm-grid">'
 				. self::field( 'guardian_mobile', __( 'Telefon', 'leiterrunde-anmeldung' ), array( 'type' => 'tel', 'max' => 100, 'required' => false, 'autocomplete' => 'tel', 'class' => 'lranm-wide' ) )
-				. $parts['address'] . $parts['emergency'] . '</div></details>';
+				. $parts['address'] . ( $own ? $parts['emergency'] . '</div>' . $more : '</div>' ) . '</details>';
+		} elseif ( 'emergency' === $step ) {
+			$html .= $more;
 		}
 		return $html . self::submit( __( 'Weiter', 'leiterrunde-anmeldung' ) ) . '</form>' . self::back();
+	}
+
+	/**
+	 * Je Notfallkontakt Name und Telefon, gespeicherte nur als Text mit verdeckter
+	 * Nummer. Zusätzliche Zeilen dürfen leer bleiben.
+	 */
+	private static function contact_fields( array $rows, bool $required ): string {
+		$html = '';
+		$many = count( $rows ) > 1;
+		foreach ( $rows as $i => $row ) {
+			$name = '' !== $row['name'] ? $row['name'] : __( 'Ohne Namen', 'leiterrunde-anmeldung' );
+			$drop = ! $many ? '' : '<button type="submit" name="drop" value="' . (int) $i . '" class="lranm-link" formnovalidate>' . esc_html__( 'Entfernen', 'leiterrunde-anmeldung' )
+				/* translators: %d: laufende Nummer */
+				. '<span class="lranm-sr"> ' . esc_html( isset( $row['ref'] ) ? $name : sprintf( __( 'Notfallkontakt %d', 'leiterrunde-anmeldung' ), $i + 1 ) ) . '</span></button>';
+			if ( isset( $row['ref'] ) ) {
+				/* translators: %s: verdeckte Nummer, zum Beispiel **67 */
+				$html .= '<div class="lranm-contact lranm-wide"><div><strong>' . esc_html( $name ) . '</strong><span>' . esc_html( sprintf( __( 'Telefon %s', 'leiterrunde-anmeldung' ), $row['phone'] ) ) . '</span></div>' . $drop . '</div>';
+				continue;
+			}
+			/* translators: %d: laufende Nummer */
+			$nr    = $required && 1 === count( $rows ) ? '' : ( 1 === count( $rows ) ? __( 'Notfallkontakt', 'leiterrunde-anmeldung' ) : sprintf( __( 'Notfallkontakt %d', 'leiterrunde-anmeldung' ), $i + 1 ) ) . ': ';
+			$opt   = array( 'required' => $required && 0 === $i, 'quiet' => $i > 0, 'nofill' => true );
+			$html .= self::field( "emergency_name_{$i}", $nr . __( 'Name', 'leiterrunde-anmeldung' ), $opt + array( 'max' => 255 ) )
+				. self::field( "emergency_phone_{$i}", $nr . __( 'Telefon', 'leiterrunde-anmeldung' ), $opt + array( 'type' => 'tel', 'max' => 100 ) )
+				. ( $drop ? '<div class="lranm-wide lranm-drop">' . $drop . '</div>' : '' );
+		}
+		return $html;
+	}
+
+	/** Die Eingabetaste löst den ersten Knopf eines Formulars aus. Das soll „Weiter“ sein. */
+	private static function default_submit(): string {
+		return '<button type="submit" class="lranm-sr" tabindex="-1" aria-hidden="true"></button>';
 	}
 
 	private static function summary( array $e, Flow $flow ): string {
@@ -483,7 +531,14 @@ final class Form {
 				. ( $sibling ? ' <span>' . esc_html( Ticket::money( $sibling['price'] ) ) . '</span>' : '' ) . '</button></form>';
 		}
 		$g     = $flow->data['guardian'];
-		$html .= '<ul class="lranm-list"><li><div><strong>' . esc_html( $g['name'] ) . '</strong><span>' . esc_html( $g['email'] ) . '</span></div><div class="lranm-row-actions">' . self::move( 'contact', __( 'Ändern', 'leiterrunde-anmeldung' ), 0, __( 'Kontakt', 'leiterrunde-anmeldung' ) ) . '</div></li></ul>';
+		$html .= '<ul class="lranm-list">' . self::summary_row( $g['name'], $g['email'], 'contact', __( 'Kontakt', 'leiterrunde-anmeldung' ) );
+		if ( ! isset( $flow->data['lookup_token'] ) ) {
+			$html .= self::summary_row( $g['street'] . ' ' . $g['house_number'], $g['zip'] . ' ' . $g['city'], 'address', __( 'Adresse', 'leiterrunde-anmeldung' ) );
+		}
+		if ( ! isset( $flow->data['lookup_token'] ) || isset( $flow->data['known_contacts'] ) ) {
+			$html .= self::summary_row( __( 'Im Notfall', 'leiterrunde-anmeldung' ), implode( ', ', array_column( $flow->data['contacts'] ?? array(), 'name' ) ), 'emergency', __( 'Notfallkontakt', 'leiterrunde-anmeldung' ) );
+		}
+		$html .= '</ul>';
 
 		$until = Event::presale_until( $e );
 		$wait  = array_filter( $flow->data['persons'], static fn( $p ) => 'no' === $p['member'] );
@@ -491,6 +546,9 @@ final class Form {
 		if ( ! $full && $until && $wait && empty( $flow->data['presale_access'] ) ) {
 			/* translators: %s: Datum */
 			$html .= '<p class="lranm-note">' . esc_html( sprintf( __( 'Bis %s läuft der Vorverkauf für Mitglieder. So lange merken wir euch vor.', 'leiterrunde-anmeldung' ), Event::date_label( $until ) ) ) . '</p>';
+		}
+		if ( ! $full && Event::is_manual( $e ) ) {
+			$html .= '<p class="lranm-note">' . esc_html__( 'Das Team prüft deine Anmeldung und bestätigt sie per E-Mail. Zu bezahlen ist erst danach etwas.', 'leiterrunde-anmeldung' ) . '</p>';
 		}
 		if ( $full ) {
 			$html .= '<p class="lranm-note">' . esc_html__( 'Alle Plätze sind vergeben. Mit dem Abschicken kommt ihr auf die Warteliste. Zu bezahlen ist erst etwas, wenn ihr einen Platz bekommt.', 'leiterrunde-anmeldung' ) . '</p>';
@@ -505,6 +563,10 @@ final class Form {
 			. '<small>' . esc_html__( 'Freiwillig und jederzeit widerrufbar. Sonst löschen wir sie nach der Veranstaltung.', 'leiterrunde-anmeldung' )
 			. ( $privacy ? ' <a href="' . esc_url( $privacy ) . '" target="_blank" rel="noopener">' . esc_html__( 'Datenschutzerklärung', 'leiterrunde-anmeldung' ) . '</a>' : '' ) . '</small></span></label>'
 			. self::submit( $full ? __( 'Auf die Warteliste setzen', 'leiterrunde-anmeldung' ) : __( 'Anmeldung abschicken', 'leiterrunde-anmeldung' ) ) . '</form>';
+	}
+
+	private static function summary_row( string $title, string $text, string $to, string $about ): string {
+		return '<li><div><strong>' . esc_html( $title ) . '</strong><span>' . esc_html( $text ) . '</span></div><div class="lranm-row-actions">' . self::move( $to, __( 'Ändern', 'leiterrunde-anmeldung' ), 0, $about ) . '</div></li>';
 	}
 
 	private static function done( array $e, Flow $flow ): string {
@@ -530,12 +592,12 @@ final class Form {
 		} elseif ( count( $rows ) === count( array_filter( array_column( $rows, 'waitlisted' ) ) ) ) {
 			$html .= self::question( __( 'Ihr steht auf der Warteliste', 'leiterrunde-anmeldung' ), __( 'Alle Plätze sind vergeben. Wird einer frei, bekommst du eine E-Mail. Bis dahin ist nichts zu bezahlen.', 'leiterrunde-anmeldung' ) );
 		} else {
-			$html .= self::question( __( 'Anmeldung ist eingegangen', 'leiterrunde-anmeldung' ), __( 'Du bekommst eine E-Mail, sobald sich etwas ändert.', 'leiterrunde-anmeldung' ) );
+			$html .= self::question( __( 'Anmeldung ist eingegangen', 'leiterrunde-anmeldung' ), Event::is_manual( $e ) ? __( 'Das Team prüft sie und bestätigt sie per E-Mail. Bis dahin ist nichts zu bezahlen.', 'leiterrunde-anmeldung' ) : __( 'Du bekommst eine E-Mail, sobald sich etwas ändert.', 'leiterrunde-anmeldung' ) );
 		}
 		$html .= '<ul class="lranm-list">';
 		foreach ( $rows as $r ) {
 			$ok    = 'active' === $r['status'];
-			$text  = $ok ? __( 'Bestätigt', 'leiterrunde-anmeldung' ) : ( 'cancelled' === $r['status'] ? __( 'Storniert', 'leiterrunde-anmeldung' ) : ( (int) $r['waitlisted'] ? __( 'Auf der Warteliste, noch kein Platz', 'leiterrunde-anmeldung' ) : ( (int) $r['member_pending'] ? __( 'Mitgliedschaft wird geprüft, noch nicht bestätigt', 'leiterrunde-anmeldung' ) : __( 'Vorgemerkt, noch nicht bestätigt', 'leiterrunde-anmeldung' ) ) ) );
+			$text  = $ok ? __( 'Bestätigt', 'leiterrunde-anmeldung' ) : ( 'cancelled' === $r['status'] ? __( 'Storniert', 'leiterrunde-anmeldung' ) : ( (int) $r['waitlisted'] ? __( 'Auf der Warteliste, noch kein Platz', 'leiterrunde-anmeldung' ) : ( (int) $r['member_pending'] ? __( 'Mitgliedschaft wird geprüft, noch nicht bestätigt', 'leiterrunde-anmeldung' ) : ( Event::is_manual( $e ) ? __( 'Eingegangen, noch nicht bestätigt', 'leiterrunde-anmeldung' ) : __( 'Vorgemerkt, noch nicht bestätigt', 'leiterrunde-anmeldung' ) ) ) ) );
 			$html .= '<li class="' . ( $ok ? 'is-ok' : 'is-wait' ) . '"><div><strong>' . esc_html( $r['child_name'] ) . '</strong><span>' . esc_html( $text ) . '</span>';
 			if ( Registrar::payment_due( $r, $e ) ) {
 				/* translators: %s: Zahlungsreferenz */

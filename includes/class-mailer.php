@@ -17,11 +17,21 @@ final class Mailer {
 
 	/** Alle fälligen Mails einer Anmeldung senden. */
 	public static function dispatch( string $reg_id ): void {
-		foreach ( array( 'pending', 'waitlist', 'confirmed', 'cancelled', 'merge' ) as $type ) {
+		foreach ( array( 'pending', 'waitlist', 'confirmed', 'cancelled', 'paid', 'changed', 'merge' ) as $type ) {
 			$row = Db::reg( $reg_id );
 			if ( $row && self::wanted( $type, $row ) && (int) $row['mail_next_at'] <= time() ) {
 				self::send_once( $type, $row );
 			}
+		}
+	}
+
+	/** Fällige Mails senden, neue Anmeldungen und Änderungen gleichermaßen. */
+	public static function dispatch_due( int $until ): void {
+		foreach ( Db::regs_mail_due( time(), 50 ) as $row ) {
+			if ( time() > $until ) {
+				break;
+			}
+			self::dispatch( $row['reg_id'] );
 		}
 	}
 
@@ -38,6 +48,10 @@ final class Mailer {
 				return 'active' === $row['status'];
 			case 'cancelled':
 				return 'cancelled' === $row['status'];
+			case 'paid':
+				return 'active' === $row['status'] && 'paid' === $row['payment_state'];
+			case 'changed':
+				return in_array( $row['status'], array( 'active', 'pending' ), true ) && null !== $row['change_from'] && (int) $row['change_due_at'] <= time();
 			default:
 				return null !== $row['merge_enc'];
 		}
@@ -46,8 +60,14 @@ final class Mailer {
 	private static function send_once( string $type, array $row ): void {
 		$column = 'mail_' . $type;
 		$id     = $row['reg_id'];
-		if ( 'cancelled' === $type && ! Settings::get( 'cancel_mail' ) ) {
+		if ( in_array( $type, array( 'cancelled', 'paid' ), true ) && ! Settings::get( $column ) ) {
 			Db::reg_claim( $id, $column, (int) $row[ $column ], 2 );
+			return;
+		}
+		$event = Db::event( $row['event_remote_id'] );
+		if ( 'changed' === $type && ( ! Settings::get( $column ) || ! $event || Event::is_over( $event ) || ! ( Changes::event_lines( $row, $event ) || Changes::reg_lines( $row, $event ) ) ) ) {
+			// Abgeschaltet, vorbei oder inzwischen wieder wie vorher.
+			Db::reg_update( $id, array( $column => 0, 'change_from' => null ) );
 			return;
 		}
 		// Abgelaufene Reservierung eines abgebrochenen Prozesses freigeben.
@@ -69,15 +89,17 @@ final class Mailer {
 		}
 		usort( $rows, static fn( $a, $b ) => (int) $a['id'] <=> (int) $b['id'] );
 
-		$event = Db::event( $row['event_remote_id'] );
-		$sent  = $event && self::send( $type, $rows, $event );
+		$sent = $event && self::send( $type, $rows, $event );
 		if ( $sent ) {
 			$update = array( $column => 2, 'mail_attempts' => 0, 'mail_next_at' => 0 );
 			if ( 'merge' === $type ) {
 				$update['merge_enc'] = null;
+			} elseif ( 'changed' === $type ) {
+				$update = array( $column => 0, 'change_from' => null ) + $update;
 			}
 			foreach ( $rows as $r ) {
-				Db::reg_update( $r['reg_id'], $update );
+				// Dass schon bezahlt ist, steht dann in der Bestätigung.
+				Db::reg_update( $r['reg_id'], $update + ( 'confirmed' === $type && 'paid' === $r['payment_state'] ? array( 'mail_paid' => 2 ) : array() ) );
 			}
 			Diagnostics::success( 'mail' );
 			return;
@@ -90,6 +112,8 @@ final class Mailer {
 			$back = array( $column => $last ? 2 : 0, 'mail_attempts' => $last ? 0 : $n, 'mail_next_at' => $last ? 0 : time() + Registrar::backoff( $n ) );
 			if ( $last && 'merge' === $type ) {
 				$back['merge_enc'] = null;
+			} elseif ( $last && 'changed' === $type ) {
+				$back = array( $column => 0, 'change_from' => null ) + $back;
 			}
 			Db::reg_update( $r['reg_id'], $back );
 		}
@@ -111,7 +135,7 @@ final class Mailer {
 		 * Vorlage anpassen.
 		 *
 		 * @param array  $tpl  subject und body mit Platzhaltern.
-		 * @param string $type pending | waitlist | confirmed | cancelled | merge.
+		 * @param string $type pending | waitlist | confirmed | cancelled | paid | changed | merge.
 		 */
 		$tpl = (array) apply_filters( 'lranm_mail_template', $tpl, $type );
 		return self::mail( $row['email'], strtr( (string) $tpl['subject'], $vars ), strtr( (string) $tpl['body'], $vars ) );
@@ -131,15 +155,18 @@ final class Mailer {
 			'{kind}'          => $line( self::names( $rows ) ),
 			'{veranstaltung}' => $line( $event['title'] ),
 			'{details}'       => $block,
-			'{freigabe}'      => ( $until
+			'{freigabe}'      => ( Event::is_manual( $event )
+				? __( 'Das Team schaut sich jede Anmeldung an und bestätigt sie dann.', 'leiterrunde-anmeldung' )
+				: ( $until
 				/* translators: %s: Datum */
 				? sprintf( __( 'Bis einschließlich %s läuft der Vorverkauf für Mitglieder. Danach wird die Anmeldung automatisch geprüft.', 'leiterrunde-anmeldung' ), Event::date_label( $until ) )
-				: __( 'Sobald die Anmeldung freigegeben ist, melden wir uns automatisch.', 'leiterrunde-anmeldung' ) )
+				: __( 'Sobald die Anmeldung freigegeben ist, melden wir uns automatisch.', 'leiterrunde-anmeldung' ) ) )
 				. ( array_filter( array_column( $rows, 'member_pending' ) ) ? "\n\n" . Form::member_note() : '' ),
 			// Nur wer schon eine Mail zur Warteliste hat, weiß davon.
 			'{nachgerueckt}'  => $rows && ! array_filter( $rows, static fn( $r ) => 2 !== (int) $r['mail_waitlist'] ) ? __( 'gute Nachricht: Es ist ein Platz frei geworden.', 'leiterrunde-anmeldung' ) . "\n\n" : '',
 			'{mitglied}'      => array_filter( array_column( $rows, 'member_pending' ) ) ? Form::member_note() . "\n\n" : '',
 			'{zahlung}'       => self::payment_text( $rows, $event ),
+			'{aenderungen}'   => self::changes_text( $rows, $event ),
 			'{kontakt}'       => '' !== $contact
 				/* translators: %s: E-Mail-Adresse */
 				? sprintf( __( 'Fragen? Schreib uns an %s.', 'leiterrunde-anmeldung' ), $contact )
@@ -147,6 +174,19 @@ final class Mailer {
 			'{hinweis}'       => __( 'Dies ist eine automatische Nachricht zu einer Anmeldung und keine Werbung. Eine Abmeldung ist deshalb nicht vorgesehen.', 'leiterrunde-anmeldung' ),
 			'{absender}'      => self::from_name(),
 		);
+	}
+
+	private static function changes_text( array $rows, array $event ): string {
+		$general = array();
+		$single  = array();
+		foreach ( $rows as $r ) {
+			$general += array_fill_keys( Changes::event_lines( $r, $event ), true );
+			$lines    = Changes::reg_lines( $r, $event );
+			if ( $lines ) {
+				$single[] = ( count( $rows ) > 1 ? self::names( array( $r ) ) . "\n" : '' ) . implode( "\n", $lines );
+			}
+		}
+		return implode( "\n\n", array_filter( array_merge( array( implode( "\n", array_keys( $general ) ) ), $single ) ) );
 	}
 
 	/** „Mia und Tom“, „Mia, Tom und Lea“. */
@@ -159,7 +199,8 @@ final class Mailer {
 	private static function payment_text( array $rows, array $event ): string {
 		$open = array_values( array_filter( $rows, static fn( $r ) => 'active' === $r['status'] && Event::price( $r, $event ) > 0 && ! in_array( $r['payment_state'], array( 'paid', 'waived' ), true ) ) );
 		if ( ! $open ) {
-			return '';
+			$all_paid = $rows && ! array_filter( $rows, static fn( $r ) => 'active' !== $r['status'] || 'paid' !== $r['payment_state'] );
+			return $all_paid ? __( 'Der Teilnahmebeitrag ist schon bezahlt.', 'leiterrunde-anmeldung' ) . "\n\n" : '';
 		}
 		$many  = count( $open ) > 1;
 		$bank  = array();
@@ -238,6 +279,19 @@ final class Mailer {
 					'body'    => $hello
 						. __( '{nachgerueckt}die Anmeldung für {kind} ist bestätigt.', 'leiterrunde-anmeldung' ) . "\n\n"
 						. "{details}\n\n{zahlung}" . $end,
+				);
+			case 'paid':
+				return array(
+					'subject' => __( 'Zahlung erhalten: {veranstaltung}', 'leiterrunde-anmeldung' ),
+					'body'    => $hello
+						. __( 'der Teilnahmebeitrag für {kind} ist bei uns angekommen. Vielen Dank!', 'leiterrunde-anmeldung' ) . "\n\n{details}\n\n" . $end,
+				);
+			case 'changed':
+				return array(
+					'subject' => __( 'Änderung: {veranstaltung}', 'leiterrunde-anmeldung' ),
+					'body'    => $hello
+						. __( 'bei der Anmeldung für {kind} hat sich etwas geändert.', 'leiterrunde-anmeldung' ) . "\n\n{aenderungen}\n\n"
+						. __( 'Das ist jetzt der aktuelle Stand:', 'leiterrunde-anmeldung' ) . "\n\n{details}\n\n{zahlung}" . $end,
 				);
 			case 'cancelled':
 				return array(

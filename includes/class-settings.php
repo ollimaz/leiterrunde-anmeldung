@@ -8,7 +8,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 /** Einstellungen. Konstanten in wp-config.php haben Vorrang. */
 final class Settings {
 
-	const OPTION = 'lranm_settings';
+	const OPTION   = 'lranm_settings';
+	const FEATURES = 'lranm_nc_features';
 
 	public static function defaults(): array {
 		return array(
@@ -21,7 +22,9 @@ final class Settings {
 			'ops_email'       => '',
 			'trusted_proxies' => '',
 			'retention_days'  => 30,
-			'cancel_mail'     => 0,
+			'mail_cancelled'  => 1,
+			'mail_paid'       => 1,
+			'mail_changed'    => 1,
 			'bank_holder'     => '',
 			'bank_iban'       => '',
 			'bank_bic'        => '',
@@ -90,6 +93,18 @@ final class Settings {
 		return max( 1, (int) self::get( 'retention_days' ) ) * DAY_IN_SECONDS;
 	}
 
+	/** Was die Nextcloud-App zusätzlich kann. Sie meldet es bei jedem Push und jedem Abgleich. */
+	public static function set_nc_features( $features ): void {
+		$features = array_values( array_filter( is_array( $features ) ? $features : array(), static fn( $f ) => is_string( $f ) && preg_match( '/^[a-z_]{1,40}$/D', $f ) ) );
+		if ( get_option( self::FEATURES, array() ) !== $features ) {
+			update_option( self::FEATURES, $features );
+		}
+	}
+
+	public static function nc_can( string $feature ): bool {
+		return in_array( $feature, (array) get_option( self::FEATURES, array() ), true );
+	}
+
 	/** Sanitize-Callback der Settings API. */
 	public static function sanitize( $input ): array {
 		$old   = self::all();
@@ -98,7 +113,9 @@ final class Settings {
 		$mail  = static fn( string $k ): string => (string) sanitize_email( $text( $k ) );
 		$new   = array(
 			'allow_http'     => empty( $input['allow_http'] ) ? 0 : 1,
-			'cancel_mail'    => empty( $input['cancel_mail'] ) ? 0 : 1,
+			'mail_cancelled' => empty( $input['mail_cancelled'] ) ? 0 : 1,
+			'mail_paid'      => empty( $input['mail_paid'] ) ? 0 : 1,
+			'mail_changed'   => empty( $input['mail_changed'] ) ? 0 : 1,
 			'sender_name'    => $text( 'sender_name' ),
 			'sender_email'   => $mail( 'sender_email' ),
 			'contact_email'  => $mail( 'contact_email' ),

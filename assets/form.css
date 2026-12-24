@@ -118,6 +118,10 @@ form:has(input[name="member"][value="own"]:checked) .lranm-partner { display: no
 .lranm-list li { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1rem; margin: 0; padding: .85rem 0; border-bottom: 1px solid var(--lranm-line); }
 .lranm-list li > div:first-child { display: grid; flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
 .lranm-list span { color: var(--lranm-soft); font-size: .92rem; }
+.lranm-contact { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem 1rem; padding: .7rem .9rem; border: 1px solid var(--lranm-line); border-radius: 12px; }
+.lranm-contact > div { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.lranm-contact > div span { color: var(--lranm-soft); font-size: .92rem; }
+.lranm-drop { margin: -.6rem 0 .4rem; }
 .lranm-row-actions { display: flex; gap: 1rem; }
 .lranm-list .is-ok div > span:first-of-type { color: var(--lranm-good); }
 .lranm-list .lranm-total { border-bottom: 0; font-size: 1.1rem; }

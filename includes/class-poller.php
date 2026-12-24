@@ -48,12 +48,8 @@ final class Poller {
 				Diagnostics::failure( 'lost', 'registration', $res['code'], $res['error'], $row['ref'] );
 			}
 		}
-		foreach ( Db::regs_mail_due( time(), 50 ) as $row ) {
-			if ( time() - $start > self::BUDGET ) {
-				break;
-			}
-			Mailer::dispatch( $row['reg_id'] );
-		}
+		Changes::fetch();
+		Mailer::dispatch_due( $start + self::BUDGET );
 		// Zuletzt, damit Flyer und Löschungen nie Anmeldungen oder Mails aufhalten.
 		$events = Db::events();
 		$past   = array_values( array_filter( $events, static fn( $e ) => Event::is_visible( $e ) && Event::is_over( $e ) ) );

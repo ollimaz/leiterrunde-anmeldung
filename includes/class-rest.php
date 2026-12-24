@@ -107,16 +107,25 @@ final class Rest {
 		if ( true === ( $p['deleted'] ?? null ) ) {
 			return self::deleted( $p['id'] ?? null );
 		}
+		if ( true === ( $p['registrations_changed'] ?? null ) ) {
+			Changes::schedule();
+			return self::response( array( 'ok' => true ), 200 );
+		}
 		try {
 			$event = Event::from_push( $p );
 		} catch ( \InvalidArgumentException $e ) {
 			// Der Aufrufer ist per Signatur geprüft; der Feldname hilft bei der Suche.
 			return self::response( array( 'error' => 'invalid field: ' . $e->getMessage() ), 422 );
 		}
+		$before    = Db::event_by_nc_id( $event['nc_id'] );
 		$remote_id = Db::event_upsert( $event );
 		if ( null === $remote_id ) {
 			return self::response( array( 'error' => 'storage error' ), 500 );
 		}
+		if ( $before ) {
+			Changes::event( $before, $event );
+		}
+		Settings::set_nc_features( $p['features'] ?? null );
 		Page::sync( $remote_id );
 		Flyer::schedule( $remote_id );
 		Live::purge();

@@ -12,7 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 final class Db {
 
-	const VERSION = '3.2.0';
+	const VERSION = '3.5.0';
 	const OPTION  = 'lranm_db_version';
 
 	/** Zusatz für isolierte Testtabellen. */
@@ -89,6 +89,10 @@ final class Db {
 			mail_confirmed tinyint(1) NOT NULL DEFAULT 0,
 			mail_merge tinyint(1) NOT NULL DEFAULT 0,
 			mail_cancelled tinyint(1) NOT NULL DEFAULT 0,
+			mail_paid tinyint(1) NOT NULL DEFAULT 0,
+			mail_changed tinyint(1) NOT NULL DEFAULT 0,
+			change_from text NULL,
+			change_due_at bigint(20) unsigned NOT NULL DEFAULT 0,
 			mail_attempts int(10) unsigned NOT NULL DEFAULT 0,
 			mail_next_at bigint(20) unsigned NOT NULL DEFAULT 0,
 			created_at bigint(20) unsigned NOT NULL DEFAULT 0,
@@ -112,6 +116,14 @@ final class Db {
 			KEY bucket (bucket,hit_at)
 			) {$c};"
 		);
+	}
+
+	/** Beim Update: Was vor den neuen Mails schon bezahlt oder storniert war, löst keine mehr aus. */
+	public static function settle_mails(): void {
+		global $wpdb;
+		$r = self::table( 'registrations' );
+		$wpdb->query( "UPDATE {$r} SET mail_paid = 2 WHERE payment_state = 'paid'" );
+		$wpdb->query( "UPDATE {$r} SET mail_cancelled = 2 WHERE status = 'cancelled'" );
 	}
 
 	/* ---------------------------------------------------------------- Events */
@@ -229,7 +241,7 @@ final class Db {
 	/** Atomarer Zustandswechsel: true nur für genau einen Prozess. */
 	public static function reg_claim( string $reg_id, string $column, int $from, int $to ): bool {
 		global $wpdb;
-		if ( ! in_array( $column, array( 'next_run_at', 'mail_pending', 'mail_waitlist', 'mail_confirmed', 'mail_merge', 'mail_cancelled' ), true ) ) {
+		if ( ! in_array( $column, array( 'next_run_at', 'mail_pending', 'mail_waitlist', 'mail_confirmed', 'mail_merge', 'mail_cancelled', 'mail_paid', 'mail_changed' ), true ) ) {
 			return false;
 		}
 		$t = self::table( 'registrations' );
@@ -264,7 +276,10 @@ final class Db {
 				'SELECT * FROM ' . self::table( 'registrations' ) . " WHERE mail_next_at <= %d AND (
 					(status = 'pending' AND waitlisted = 0 AND mail_pending < 2) OR (status = 'pending' AND waitlisted = 1 AND mail_waitlist < 2) OR (status = 'active' AND mail_confirmed < 2)
 					OR (status = 'cancelled' AND mail_cancelled < 2) OR (merge_enc IS NOT NULL AND mail_merge < 2)
+					OR (status = 'active' AND payment_state = 'paid' AND mail_paid < 2)
+					OR (status IN ('active','pending') AND change_from IS NOT NULL AND change_due_at <= %d)
 				) ORDER BY id LIMIT %d",
+				$now,
 				$now,
 				$limit
 			),
@@ -275,6 +290,11 @@ final class Db {
 	public static function regs_all( int $limit = 200 ): array {
 		global $wpdb;
 		return (array) $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::table( 'registrations' ) . ' ORDER BY id DESC LIMIT %d', $limit ), ARRAY_A );
+	}
+
+	public static function regs_by_event( string $remote_id ): array {
+		global $wpdb;
+		return (array) $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::table( 'registrations' ) . ' WHERE event_remote_id = %s ORDER BY id', $remote_id ), ARRAY_A );
 	}
 
 	public static function regs_by_email( string $email ): array {

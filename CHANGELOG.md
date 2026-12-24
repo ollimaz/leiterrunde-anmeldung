@@ -1,5 +1,23 @@
 # Änderungen
 
+## 3.6.0
+
+- Notfallkontakte: Personen lassen sich per Knopf hinzufügen und entfernen. Bekannte Familien sehen nach dem Code ihre gespeicherten Kontakte mit Name und den letzten beiden Ziffern der Nummer. Dafür braucht es die App „Leiterrunde Veranstaltungen“ ab 0.0.19.
+- Zu viele Versuche: Antwortet Nextcloud nicht, zählt das nicht mehr als Versuch. Je Anschluss sind mehr Versuche erlaubt, weil sich im Mobilfunk viele Familien eine Adresse teilen. Dafür gibt es eine eigene Grenze je Kind, damit niemand mit Code-Mails überhäuft wird.
+- Die Übersicht im Plugin warnt, wenn die Website hinter einem Proxy läuft, der nicht eingetragen ist.
+
+## 3.5.0
+
+- Bestätigung: Ob Anmeldungen automatisch oder vom Team bestätigt werden, stellt ihr pro Veranstaltung in Nextcloud ein. Formular und E-Mails erklären es den Familien.
+- Neue E-Mails: Storno auch nach der Bestätigung, Zahlung erhalten, Änderung von Zeitraum, Ort, Ticket oder Beitrag. Jede Art lässt sich in den Einstellungen abschalten.
+- Änderungen in Nextcloud kommen sofort an statt erst mit der nächsten Statusabfrage.
+- Für alles davon braucht es die App „Leiterrunde Veranstaltungen“ ab 0.0.18. Mit älteren Versionen läuft das Plugin wie bisher.
+
+## 3.4.0
+
+- Notfallkontakt: Die sorgeberechtigte Person ist schon eingetragen und muss ihre Daten nicht noch einmal eingeben. Weitere Personen lassen sich hinzufügen. Dafür braucht es die passende Version der App „Leiterrunde Veranstaltungen“, sonst bleibt es bei einem Kontakt.
+- Übersicht: Kontakt, Adresse und Notfallkontakt lassen sich einzeln ändern, danach geht es direkt zurück zur Übersicht.
+
 ## 3.3.0
 
 - Alter: Hat eine Veranstaltung in Nextcloud ein Mindest- oder Höchstalter, steht es auf der Seite der Veranstaltung. Passt das Alter am ersten Tag nicht, zeigt das Formular einen Hinweis. Anmelden bleibt möglich. Braucht die passende Version der App „Leiterrunde Veranstaltungen“.

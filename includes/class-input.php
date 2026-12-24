@@ -163,10 +163,59 @@ final class Input {
 				$err[ 'guardian_' . $k ] = __( 'Bitte ausfüllen.', 'leiterrunde-anmeldung' );
 			} elseif ( '' !== $v && 'email' === $k && ! is_email( $v ) ) {
 				$err['guardian_email'] = __( 'Bitte eine gültige E-Mail-Adresse angeben.', 'leiterrunde-anmeldung' );
-			} elseif ( '' !== $v && in_array( $k, array( 'mobile', 'emergency_phone' ), true ) && ! self::is_phone( $v ) ) {
+			} elseif ( '' !== $v && 'mobile' === $k && ! self::is_phone( $v ) ) {
 				$err[ 'guardian_' . $k ] = __( 'Bitte eine gültige Telefonnummer angeben.', 'leiterrunde-anmeldung' );
 			}
 			$out[ $k ] = (string) $v;
+		}
+		return array( $out, $err );
+	}
+
+	/**
+	 * Notfallkontakte. Leere Zeilen entfallen, halb ausgefüllte sind ein Fehler.
+	 *
+	 * Zeilen mit ref sind in Nextcloud gespeichert und im Formular nicht änderbar.
+	 *
+	 * @param array<int,array{name:string,phone:string,ref?:string}> $rows Zeilen des Bildschirms.
+	 * @param bool $required Mindestens ein Kontakt.
+	 * @param int  $drop     Diese Zeile fällt weg.
+	 * @return array{0:array<int,array{name:string,phone:string,ref?:string}>,1:array} [Kontakte, Fehler]
+	 */
+	public static function contacts( array $in, array $rows, bool $required, int $drop = -1 ): array {
+		$required = $required && ! array_column( $rows, 'ref' );
+		$err = array();
+		$out = array();
+		foreach ( $rows as $i => $stored ) {
+			if ( $i === $drop ) {
+				continue;
+			}
+			if ( isset( $stored['ref'] ) ) {
+				$out[] = $stored;
+				continue;
+			}
+			$row = array();
+			$bad = array();
+			foreach ( array( 'name', 'phone' ) as $k ) {
+				$v = self::text( $in[ "emergency_{$k}_{$i}" ] ?? null, self::LIMITS[ 'emergency_' . $k ] );
+				if ( null === $v ) {
+					$bad[ $k ] = __( 'Diese Angabe ist zu lang oder ungültig.', 'leiterrunde-anmeldung' );
+				} elseif ( '' !== $v && 'phone' === $k && ! self::is_phone( $v ) ) {
+					$bad[ $k ] = __( 'Bitte eine gültige Telefonnummer angeben.', 'leiterrunde-anmeldung' );
+				}
+				$row[ $k ] = (string) $v;
+			}
+			if ( ! $bad && '' === $row['name'] . $row['phone'] && ( ! $required || $i > 0 ) ) {
+				continue;
+			}
+			foreach ( $row as $k => $v ) {
+				if ( '' === $v ) {
+					$bad += array( $k => __( 'Bitte ausfüllen.', 'leiterrunde-anmeldung' ) );
+				}
+			}
+			foreach ( $bad as $k => $text ) {
+				$err[ "emergency_{$k}_{$i}" ] = $text;
+			}
+			$out[] = $row;
 		}
 		return array( $out, $err );
 	}

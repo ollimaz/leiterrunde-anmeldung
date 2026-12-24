@@ -92,14 +92,16 @@ final class Event {
 
 	/** Anmeldestart, Pause, Ticketarten, Mitgliederprüfung und Alter. Fehlen bei älteren Nextcloud-Apps. */
 	private static function parse_options( array $p ): array {
-		$out = array( 'starts_at' => null, 'paused' => false, 'tickets' => array(), 'own_list' => false, 'groups' => array(), 'age_min' => null, 'age_max' => null );
+		$out = array( 'starts_at' => null, 'paused' => false, 'tickets' => array(), 'own_list' => false, 'groups' => array(), 'age_min' => null, 'age_max' => null, 'manual' => false );
 		$reg = $p['registration'] ?? array();
 		$at  = is_array( $reg ) ? ( $reg['starts_at'] ?? null ) : false;
-		if ( ( null !== $at && ( ! is_int( $at ) || $at < 0 ) ) || ! is_bool( $reg['paused'] ?? false ) ) {
+		if ( ( null !== $at && ( ! is_int( $at ) || $at < 0 ) ) || ! is_bool( $reg['paused'] ?? false )
+			|| ! in_array( $reg['confirmation'] ?? 'auto', array( 'auto', 'manual' ), true ) ) {
 			throw new \InvalidArgumentException( 'registration' );
 		}
 		$out['starts_at'] = $at;
 		$out['paused']    = $reg['paused'] ?? false;
+		$out['manual']    = 'manual' === ( $reg['confirmation'] ?? 'auto' );
 
 		$tickets = $p['tickets'] ?? array();
 		if ( ! is_array( $tickets ) || count( $tickets ) > 12 ) {
@@ -201,10 +203,10 @@ final class Event {
 			&& is_array( json_decode( (string) $event['reg_fields'], true ) );
 	}
 
-	/** @return array{starts_at:?int,paused:bool,tickets:array,own_list:bool,groups:string[],age_min:?int,age_max:?int} */
+	/** @return array{starts_at:?int,paused:bool,tickets:array,own_list:bool,groups:string[],age_min:?int,age_max:?int,manual:bool} */
 	public static function options( array $event ): array {
 		$o = json_decode( (string) ( $event['options'] ?? '' ), true );
-		return ( is_array( $o ) ? $o : array() ) + array( 'starts_at' => null, 'paused' => false, 'tickets' => array(), 'own_list' => false, 'groups' => array(), 'age_min' => null, 'age_max' => null );
+		return ( is_array( $o ) ? $o : array() ) + array( 'starts_at' => null, 'paused' => false, 'tickets' => array(), 'own_list' => false, 'groups' => array(), 'age_min' => null, 'age_max' => null, 'manual' => false );
 	}
 
 	/**
@@ -270,6 +272,11 @@ final class Event {
 
 	public static function is_open( ?array $event, ?int $now = null ): bool {
 		return 'open' === self::state( $event, $now );
+	}
+
+	/** Bestätigt das Team jede Anmeldung von Hand? */
+	public static function is_manual( array $event ): bool {
+		return (bool) self::options( $event )['manual'];
 	}
 
 	/** Datum des laufenden Vorverkaufs (einschließlich) oder null. Nur für Texte. */

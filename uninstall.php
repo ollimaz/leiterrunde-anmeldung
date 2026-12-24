@@ -18,11 +18,13 @@ foreach ( $wpdb->get_col( "SELECT ID FROM {$wpdb->posts} WHERE post_type = 'lran
 foreach ( array( 'events', 'registrations', 'limits' ) as $lranm_table ) {
 	$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}lranm_{$lranm_table}" ); // phpcs:ignore WordPress.DB
 }
-foreach ( array( 'lranm_settings', 'lranm_db_version', 'lranm_diag', 'lranm_fail_counts' ) as $lranm_option ) {
+foreach ( array( 'lranm_settings', 'lranm_db_version', 'lranm_diag', 'lranm_fail_counts', 'lranm_nc_features', 'lranm_changes_cursor' ) as $lranm_option ) {
 	delete_option( $lranm_option );
 }
 wp_clear_scheduled_hook( 'lranm_cron' );
 wp_unschedule_hook( 'lranm_flyer' );
+wp_unschedule_hook( 'lranm_live' );
+wp_unschedule_hook( 'lranm_changes' );
 
 $lranm_dir = wp_upload_dir( null, false )['basedir'] . '/lranm-flyer';
 foreach ( (array) glob( $lranm_dir . '/*' ) as $lranm_file ) {

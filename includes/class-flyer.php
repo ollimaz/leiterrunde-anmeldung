@@ -86,6 +86,7 @@ final class Flyer {
 			Db::event_set_confirmed( $event['remote_id'] );
 		}
 		Db::event_set_places( $event['remote_id'], $res['data'] );
+		Settings::set_nc_features( $res['data']['features'] ?? null );
 		$flyer = $res['data']['flyer'] ?? null;
 		if ( ! is_array( $flyer ) ) {
 			self::remove( $event );

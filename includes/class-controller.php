@@ -20,8 +20,10 @@ final class Controller {
 	const GUARDIAN_STEPS = array(
 		'contact'   => array( 'name', 'email', 'mobile' ),
 		'address'   => array( 'street', 'house_number', 'zip', 'city' ),
-		'emergency' => array( 'emergency_name', 'emergency_phone' ),
+		'emergency' => array(),
 	);
+
+	const MAX_CONTACTS = 5;
 
 	private static function result( bool $ok, string $step, string $message = '', array $errors = array(), int $http = 200, ?Flow $flow = null ): array {
 		return compact( 'ok', 'step', 'message', 'errors', 'http', 'flow' );
@@ -122,7 +124,7 @@ final class Controller {
 		}
 		if ( 0 === $i ) {
 			// Verifizierte Familien ändern Adresse und Notfallkontakt nur bei Bedarf.
-			$path = array_merge( $path, isset( $data['lookup_token'] ) ? array( 'contact' ) : array_keys( self::GUARDIAN_STEPS ) );
+			$path = array_merge( $path, isset( $data['lookup_token'] ) ? ( isset( $data['known_contacts'] ) ? array( 'contact', 'emergency' ) : array( 'contact' ) ) : array_keys( self::GUARDIAN_STEPS ) );
 		}
 		return $path;
 	}
@@ -138,7 +140,7 @@ final class Controller {
 		$path = self::path( $event, $flow->data );
 		$step = $flow->data['step'];
 		$next = $path[ (int) array_search( $step, $path, true ) + 1 ] ?? 'summary';
-		if ( ! empty( $flow->data['reviewed'] ) && isset( self::GUARDIAN_STEPS[ $next ] ) && ! isset( self::GUARDIAN_STEPS[ $step ] ) ) {
+		if ( ! empty( $flow->data['reviewed'] ) && ( isset( self::GUARDIAN_STEPS[ $next ] ) || isset( self::GUARDIAN_STEPS[ $step ] ) ) ) {
 			$next = 'summary';
 		}
 		return self::enter( $flow, $next );
@@ -193,14 +195,24 @@ final class Controller {
 			return self::too_fast( 'start' );
 		}
 		$ip = ClientIp::bucket();
-		if ( ! RateLimiter::hit( array( array( "lookup|$ip", 5, 10 * MINUTE_IN_SECONDS ), array( "lookup-day|$ip", 20, DAY_IN_SECONDS ) ) ) ) {
+		$kid = 'lookup-child|' . mb_strtolower( implode( '|', $child ) );
+		// Großzügig je Anschluss, denn im Mobilfunk teilen sich viele Familien eine Adresse.
+		// Dafür eng je Kind: Jeder Treffer schickt der Familie eine Code-Mail.
+		if ( ! RateLimiter::hit( array( array( "lookup|$ip", 20, 10 * MINUTE_IN_SECONDS ), array( "lookup-day|$ip", 100, DAY_IN_SECONDS ), array( $kid, 6, HOUR_IN_SECONDS ) ) ) ) {
 			return self::limited( 'start' );
 		}
 
 		// Nicht idempotent: Jeder Treffer löst in Nextcloud eine Code-Mail aus.
 		$res = Client::call( array( 'action' => 'family_lookup', 'lookup' => $child ), false );
 		if ( ! $res['ok'] ) {
-			if ( 503 === $res['code'] && 'verification email could not be sent' === $res['error'] ) {
+			$no_mail = 503 === $res['code'] && 'verification email could not be sent' === $res['error'];
+			if ( $res['transient'] && ! $no_mail ) {
+				RateLimiter::undo( "lookup|$ip", "lookup-day|$ip" );
+				if ( 'network' !== $res['error'] ) {
+					RateLimiter::undo( $kid ); // Nach einem Timeout kann die Code-Mail trotzdem unterwegs sein.
+				}
+			}
+			if ( $no_mail ) {
 				return self::result( false, 'start', __( 'Der Bestätigungscode konnte gerade nicht verschickt werden. Bitte versuche es später noch einmal oder wende dich an das Team.', 'leiterrunde-anmeldung' ), array(), 503 );
 			}
 			return self::result( false, 'start', self::generic( $res['ref'] ), array(), 502 );
@@ -263,7 +275,8 @@ final class Controller {
 		}
 		$token = $flow->data['challenge_token'];
 		$ip    = ClientIp::bucket();
-		if ( ! RateLimiter::hit( array( array( "verify|$ip", 10, 10 * MINUTE_IN_SECONDS ), array( 'challenge|' . hash( 'sha256', $token ), 5, DAY_IN_SECONDS ) ) ) ) {
+		$tries = 'challenge|' . hash( 'sha256', $token );
+		if ( ! RateLimiter::hit( array( array( "verify|$ip", 30, 10 * MINUTE_IN_SECONDS ), array( $tries, 5, DAY_IN_SECONDS ) ) ) ) {
 			return self::limited( 'code', $flow );
 		}
 		$res = Client::call(
@@ -278,6 +291,7 @@ final class Controller {
 			false
 		);
 		if ( ! $res['ok'] && $res['transient'] ) {
+			RateLimiter::undo( "verify|$ip", $tries );
 			return self::result( false, 'code', self::generic( $res['ref'] ), array(), 502, $flow );
 		}
 		$lookup = $res['data']['lookup_token'] ?? null;
@@ -289,10 +303,43 @@ final class Controller {
 		$flow->data['lookup_expires'] = is_int( $res['data']['expires_at'] ?? null ) ? $res['data']['expires_at'] : time() + Flow::TTL;
 		$flow->data['presale_access'] = true === ( $res['data']['presale_access'] ?? null );
 		$flow->data['sibling']        = true === ( $res['data']['sibling_registered'] ?? null );
+		$known = self::known_contacts( $res['data']['emergency_contacts'] ?? null );
+		if ( null !== $known ) {
+			$flow->data['known_contacts'] = array_column( $known, 'ref' );
+			if ( $known ) {
+				$flow->data['contacts'] = $known;
+			}
+		}
 		if ( true === ( $res['data']['member'] ?? null ) ) {
 			$flow->data['persons'][0]['member'] = 'verified';
 		}
 		return self::first_step( $flow, $event );
+	}
+
+	/**
+	 * Gespeicherte Notfallkontakte aus family_verify. Nextcloud schickt nur die
+	 * letzten Ziffern; alles, was nach einer ganzen Nummer aussieht, fällt weg.
+	 *
+	 * @return array<int,array{ref:string,name:string,phone:string}>|null null = die App kann das noch nicht.
+	 */
+	private static function known_contacts( $list ): ?array {
+		if ( ! is_array( $list ) ) {
+			return null;
+		}
+		$out = array();
+		foreach ( $list as $c ) {
+			$ref = is_array( $c ) ? ( $c['ref'] ?? null ) : null;
+			if ( ! is_string( $ref ) || ! preg_match( '/^[0-9a-f]{16,64}$/D', $ref ) ) {
+				continue;
+			}
+			$hint  = $c['masked_phone'] ?? null;
+			$out[] = array(
+				'ref'   => $ref,
+				'name'  => is_string( $c['name'] ?? null ) ? mb_substr( sanitize_text_field( $c['name'] ), 0, 255 ) : '',
+				'phone' => is_string( $hint ) && preg_match( '/^\*+\d{0,2}$/D', $hint ) ? $hint : '**',
+			);
+		}
+		return $out;
 	}
 
 	/* ------------------------------------------------------- Schritt C: Angaben */
@@ -311,12 +358,16 @@ final class Controller {
 		}
 		if ( 'own' === $clean['member'] ) {
 			$ip = ClientIp::bucket();
+			$no = 'member-no|' . mb_strtolower( $clean['number'] );
 			// Zweites Limit je Nummer: Wer Namen zu einer Nummer durchprobiert, wird auch mit wechselnder IP gebremst.
-			if ( ! RateLimiter::hit( array( array( "member|$ip", 10, 10 * MINUTE_IN_SECONDS ), array( "member-day|$ip", 40, DAY_IN_SECONDS ), array( 'member-no|' . mb_strtolower( $clean['number'] ), 10, DAY_IN_SECONDS ) ) ) ) {
+			if ( ! RateLimiter::hit( array( array( "member|$ip", 20, 10 * MINUTE_IN_SECONDS ), array( "member-day|$ip", 60, DAY_IN_SECONDS ), array( $no, 10, DAY_IN_SECONDS ) ) ) ) {
 				return self::limited( 'person', $flow );
 			}
 			$res = Client::call( array( 'action' => 'member_check', 'member' => array( 'number' => $clean['number'] ) + $flow->data['persons'][ $i ]['child'] ), true );
 			if ( ! $res['ok'] ) {
+				if ( $res['transient'] ) {
+					RateLimiter::undo( "member|$ip", "member-day|$ip", $no );
+				}
 				return self::result( false, 'person', self::generic( $res['ref'] ), array(), 502, $flow );
 			}
 			if ( true !== ( $res['data']['valid'] ?? null ) ) {
@@ -359,18 +410,69 @@ final class Controller {
 		if ( ! $event ) {
 			return self::expired();
 		}
-		$keys     = self::GUARDIAN_STEPS[ $flow->data['step'] ];
+		$step     = $flow->data['step'];
+		$known    = isset( $flow->data['lookup_token'] );
+		$keys     = self::GUARDIAN_STEPS[ $step ];
 		$required = $keys;
-		if ( isset( $flow->data['lookup_token'] ) ) {
+		if ( $known && 'contact' === $step ) {
 			$keys     = array_merge( ...array_values( self::GUARDIAN_STEPS ) );
 			$required = array( 'name', 'email' );
 		}
 		list( $clean, $errors ) = Input::guardian( $in, $keys, $required );
-		if ( $errors ) {
-			return self::check_fields( $flow->data['step'], $errors, $flow );
+		$ask  = 'emergency' === $step || ( $known && ! isset( $flow->data['known_contacts'] ) );
+		$more = $ask && ! empty( $in['more'] ) && self::can_add_contact( $flow->data );
+		$drop = $ask && is_scalar( $in['drop'] ?? null ) && ctype_digit( (string) $in['drop'] ) ? (int) $in['drop'] : -1;
+		if ( $ask ) {
+			$rows = self::contact_rows( $flow->data );
+			if ( isset( $rows[ $drop ] ) ) {
+				list( $contacts, $wrong ) = Input::contacts( $in, $rows, false, $drop );
+				if ( ! $contacts && ! $wrong ) {
+					return self::result( false, $step, __( 'Eine Person brauchen wir für den Notfall. Bitte trage zuerst jemand anderen ein.', 'leiterrunde-anmeldung' ), array(), 422, $flow );
+				}
+			} else {
+				$drop                     = -1;
+				list( $contacts, $wrong ) = Input::contacts( $in, $rows, 'emergency' === $step );
+			}
+			$errors += $wrong;
 		}
-		$flow->data['guardian'] = $clean + $flow->data['guardian'];
-		return self::advance( $flow, $event );
+		if ( $errors ) {
+			return self::check_fields( $step, $errors, $flow );
+		}
+		$old = $flow->data['guardian'];
+		if ( ! $ask && isset( $clean['mobile'] ) && isset( $flow->data['contacts'][0] ) && self::own_contact( $old ) === $flow->data['contacts'][0] ) {
+			// Selbst als Notfallkontakt übernommen: Änderungen gelten auch dort.
+			$flow->data['contacts'][0] = self::own_contact( $clean );
+		}
+		$flow->data['guardian'] = $clean + $old;
+		if ( $ask ) {
+			$flow->data['contacts']     = $contacts;
+			$flow->data['contact_rows'] = count( $contacts ) + ( $more ? 1 : 0 );
+		}
+		return $more || $drop >= 0 ? self::go( $flow, $step ) : self::advance( $flow, $event );
+	}
+
+	/** Die anmeldende Person als Notfallkontakt. */
+	private static function own_contact( array $guardian ): array {
+		return array( 'name' => (string) ( $guardian['name'] ?? '' ), 'phone' => (string) ( $guardian['mobile'] ?? '' ) );
+	}
+
+	/**
+	 * Zeilen des Notfallkontakt-Bildschirms. Bekannte Familien sehen ihre
+	 * gespeicherten Kontakte (mit ref, die Nummer verdeckt). Sonst ist die erste
+	 * Zeile mit der anmeldenden Person vorbelegt; kennt die App noch keine
+	 * verdeckten Kontakte, bleibt sie bei bekannten Familien leer.
+	 *
+	 * @return array<int,array{name:string,phone:string,ref?:string}>
+	 */
+	public static function contact_rows( array $data ): array {
+		$empty = array( 'name' => '', 'phone' => '' );
+		$rows  = $data['contacts'] ?? array( isset( $data['lookup_token'] ) && ! isset( $data['known_contacts'] ) ? $empty : self::own_contact( $data['guardian'] ) );
+		return array_pad( $rows, max( 1, (int) ( $data['contact_rows'] ?? 1 ) ), $empty );
+	}
+
+	/** Mehrere Kontakte nur, wenn die Nextcloud-App sie auch annimmt. Sonst gingen sie verloren. */
+	public static function can_add_contact( array $data ): bool {
+		return ( isset( $data['known_contacts'] ) || Settings::nc_can( 'emergency_contacts' ) ) && count( self::contact_rows( $data ) ) < self::MAX_CONTACTS;
 	}
 
 	/* ------------------------------------------------------ Schritt D: Übersicht */
@@ -412,9 +514,9 @@ final class Controller {
 		$to = is_string( $in['to'] ?? null ) ? $in['to'] : '';
 		$n  = is_scalar( $in['n'] ?? null ) ? (int) $in['n'] : -1;
 		if ( 'summary' === $flow->data['step'] ) {
-			if ( 'contact' === $to ) {
+			if ( isset( self::GUARDIAN_STEPS[ $to ] ) && in_array( $to, self::path( $event, array( 'at' => 0 ) + $flow->data ), true ) ) {
 				$flow->data['at'] = 0;
-				return self::go( $flow, 'contact' );
+				return self::go( $flow, $to );
 			}
 			if ( 'edit' === $to && isset( $flow->data['persons'][ $n ] ) ) {
 				$flow->data['at'] = $n;
@@ -433,7 +535,7 @@ final class Controller {
 		}
 		$path = self::path( $event, $flow->data );
 		$k    = (int) array_search( $flow->data['step'], $path, true );
-		if ( $k > 0 && ! ( ! empty( $flow->data['reviewed'] ) && 'contact' === $flow->data['step'] ) ) {
+		if ( $k > 0 && ! ( ! empty( $flow->data['reviewed'] ) && isset( self::GUARDIAN_STEPS[ $flow->data['step'] ] ) ) ) {
 			return self::go( $flow, $path[ $k - 1 ] );
 		}
 		if ( empty( $flow->data['reviewed'] ) ) {
@@ -488,7 +590,7 @@ final class Controller {
 		if ( time() - (int) $flow->data['step_at'] < self::MIN_FILL_REGISTER ) {
 			return self::too_fast( 'summary', $flow );
 		}
-		if ( ! RateLimiter::hit( array( array( 'register|' . ClientIp::bucket(), 10, HOUR_IN_SECONDS ) ) ) ) {
+		if ( ! RateLimiter::hit( array( array( 'register|' . ClientIp::bucket(), 30, HOUR_IN_SECONDS ) ) ) ) {
 			return self::limited( 'summary', $flow );
 		}
 
@@ -507,7 +609,7 @@ final class Controller {
 		$consent = in_array( $in['consent'] ?? null, array( true, 1, '1', 'on' ), true );
 		// Erst alle sichern, dann senden: So geht bei einem Abbruch niemand verloren.
 		foreach ( $persons as $i => $p ) {
-			$clean   = array( 'guardian' => $flow->data['guardian'], 'consent' => $consent, 'ticket' => $tickets[ $i ]['id'] ) + $p;
+			$clean   = array( 'guardian' => $flow->data['guardian'], 'contacts' => $flow->data['contacts'] ?? array(), 'known_contacts' => $flow->data['known_contacts'] ?? array(), 'consent' => $consent, 'ticket' => $tickets[ $i ]['id'] ) + $p;
 			$payload = Registrar::build_payload( $p['reg_id'], $event['remote_id'], $p['child'], $clean, 0 === $i ? $lookup : null, $flow->data['booking'] );
 			if ( Registrar::reserve( $payload, $p['child'], $flow->data['lookup_expires'] ?? null, $ref, $tickets[ $i ]['price'] ) ) {
 				continue;

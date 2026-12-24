@@ -3,7 +3,7 @@
 ( function () {
 	'use strict';
 
-	function toObject( form ) {
+	function toObject( form, button ) {
 		var out = {};
 		new FormData( form ).forEach( function ( value, name ) {
 			var match = name.match( /^fields\[([a-z0-9_]+)\]$/ );
@@ -14,6 +14,9 @@
 				out[ name ] = value;
 			}
 		} );
+		if ( button && button.name ) {
+			out[ button.name ] = button.value; // Zum Beispiel „Weitere Person hinzufügen“.
+		}
 		return out;
 	}
 
@@ -125,7 +128,7 @@
 			credentials: 'same-origin',
 			cache: 'no-store',
 			headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-			body: JSON.stringify( toObject( form ) )
+			body: JSON.stringify( toObject( form, event.submitter ) )
 		} ).then( function ( response ) {
 			return response.json();
 		} ).then( function ( result ) {

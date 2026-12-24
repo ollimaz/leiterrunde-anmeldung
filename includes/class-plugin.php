@@ -11,6 +11,7 @@ final class Plugin {
 		add_filter( 'cron_schedules', array( Poller::class, 'schedules' ) ); // phpcs:ignore WordPress.WP.CronInterval
 		add_action( Poller::HOOK, array( Poller::class, 'run' ) );
 		add_action( Flyer::HOOK, array( Flyer::class, 'run' ) );
+		add_action( Changes::HOOK, array( Changes::class, 'run' ) );
 		add_action( Live::HOOK, array( Live::class, 'run' ) );
 		add_action( 'template_redirect', array( Live::class, 'page' ), 6 );
 		add_action( 'init', array( __CLASS__, 'init' ) );
@@ -39,6 +40,10 @@ final class Plugin {
 
 	private static function install(): void {
 		Db::install();
+		if ( version_compare( (string) get_option( Db::OPTION, '0' ), '3.5.0', '<' ) ) {
+			Db::settle_mails();
+		}
+		Changes::install();
 		// Cron der abgelösten Version 1.x; ihre Tabellen bleiben unangetastet.
 		wp_clear_scheduled_hook( 'lra_sync_retry' );
 		Page::sync_all();
@@ -56,6 +61,7 @@ final class Plugin {
 		wp_clear_scheduled_hook( Poller::HOOK );
 		wp_unschedule_hook( Flyer::HOOK );
 		wp_unschedule_hook( Live::HOOK );
+		wp_unschedule_hook( Changes::HOOK );
 		unregister_post_type( Page::TYPE );
 		delete_option( 'rewrite_rules' ); // WordPress baut die Regeln ohne unsere neu auf.
 	}

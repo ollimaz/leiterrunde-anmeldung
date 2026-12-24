@@ -37,6 +37,21 @@ final class ClientIp {
 		return Crypto::hash( 'ip', $ip );
 	}
 
+	/**
+	 * Adresse eines Proxys, der nicht eingetragen ist: Dann sähen alle Familien
+	 * wie eine aus und würden gemeinsam gesperrt. '' = kein Hinweis darauf.
+	 */
+	public static function unknown_proxy( array $server, string $trusted ): string {
+		$remote = self::clean( (string) ( $server['REMOTE_ADDR'] ?? '' ) );
+		foreach ( array( 'HTTP_X_FORWARDED_FOR', 'HTTP_CF_CONNECTING_IP', 'HTTP_X_REAL_IP' ) as $h ) {
+			$for = self::clean( explode( ',', (string) ( $server[ $h ] ?? '' ) )[0] );
+			if ( '' !== $for && $for !== $remote && self::resolve( $server, $trusted ) === $remote ) {
+				return $remote;
+			}
+		}
+		return '';
+	}
+
 	private static function clean( string $ip ): string {
 		$ip = trim( $ip );
 		if ( preg_match( '/^::ffff:(\d+\.\d+\.\d+\.\d+)$/i', $ip, $m ) ) {

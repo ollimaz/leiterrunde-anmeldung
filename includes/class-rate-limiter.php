@@ -47,4 +47,14 @@ final class RateLimiter {
 		}
 		return $ok;
 	}
+
+	/** Den jüngsten Treffer je Schlüssel zurücknehmen, wenn der Versuch an uns gescheitert ist und nicht an der Person. */
+	public static function undo( string ...$keys ): void {
+		global $wpdb;
+		$t = Db::table( 'limits' );
+		foreach ( $keys as $key ) {
+			$id = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$t} WHERE bucket = %s ORDER BY id DESC LIMIT 1", Crypto::hash( 'limit', $key ) ) );
+			$wpdb->delete( $t, array( 'id' => $id ) );
+		}
+	}
 }

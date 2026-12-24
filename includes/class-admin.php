@@ -44,7 +44,9 @@ final class Admin {
 					'sender_email'  => array( __( 'Absenderadresse', 'leiterrunde-anmeldung' ), 'email', __( 'Muss zur Domain der Website passen, sonst landen Mails im Spam.', 'leiterrunde-anmeldung' ) ),
 					'contact_email' => array( __( 'Kontakt für Familien', 'leiterrunde-anmeldung' ), 'email', __( 'Wird im Formular und in E-Mails gezeigt. Leer: Absenderadresse.', 'leiterrunde-anmeldung' ) ),
 					'ops_email'     => array( __( 'Störungsmeldungen an', 'leiterrunde-anmeldung' ), 'email', __( 'Leer: Administrator-Adresse der Website.', 'leiterrunde-anmeldung' ) ),
-					'cancel_mail'   => array( __( 'Storno-Mail', 'leiterrunde-anmeldung' ), 'checkbox', __( 'Familie informieren, wenn eine vorgemerkte Anmeldung in Nextcloud storniert wird.', 'leiterrunde-anmeldung' ) ),
+					'mail_cancelled' => array( __( 'Storno', 'leiterrunde-anmeldung' ), 'checkbox', __( 'Familie informieren, wenn eine Anmeldung in Nextcloud storniert wird.', 'leiterrunde-anmeldung' ) ),
+					'mail_paid'      => array( __( 'Zahlung', 'leiterrunde-anmeldung' ), 'checkbox', __( 'Familie informieren, wenn eine Anmeldung in Nextcloud als bezahlt markiert wird.', 'leiterrunde-anmeldung' ) ),
+					'mail_changed'   => array( __( 'Änderungen', 'leiterrunde-anmeldung' ), 'checkbox', __( 'Familie informieren, wenn sich Zeitraum, Ort, Ticket oder Beitrag ändern. Die Mail geht 10 bis 45 Minuten später raus, damit ihr Tippfehler noch korrigieren könnt.', 'leiterrunde-anmeldung' ) ),
 				),
 			),
 			'bank'    => array(
@@ -223,6 +225,11 @@ final class Admin {
 		}
 		echo '<p>' . esc_html__( 'Kommende Veranstaltungen auf einer Seite zeigen:', 'leiterrunde-anmeldung' ) . ' <code>[leiterrunde_veranstaltungen]</code>. ' . esc_html__( 'Mit vergangenen:', 'leiterrunde-anmeldung' ) . ' <code>[leiterrunde_veranstaltungen vergangene="ja"]</code>. '
 			. '<a href="' . esc_url( Page::list_url() ) . '">' . esc_html__( 'Übersicht ansehen', 'leiterrunde-anmeldung' ) . '</a></p>';
+		$proxy = ClientIp::unknown_proxy( $_SERVER, (string) Settings::get( 'trusted_proxies' ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+		if ( '' !== $proxy ) {
+			/* translators: %s: IP-Adresse */
+			echo '<div class="notice notice-warning inline"><p>' . esc_html( sprintf( __( 'Die Website läuft offenbar hinter einem Proxy (%s). Dann sehen alle Familien wie ein einziger Anschluss aus und sperren sich gegenseitig aus. Trage diese Adresse in den Einstellungen unter „Vertrauenswürdige Proxys“ ein.', 'leiterrunde-anmeldung' ), $proxy ) ) . '</p></div>';
+		}
 		$titles = array();
 		echo '<h2>' . esc_html__( 'Veranstaltungen', 'leiterrunde-anmeldung' ) . '</h2>';
 		$events = Db::events();

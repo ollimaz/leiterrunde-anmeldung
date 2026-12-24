@@ -11,7 +11,7 @@
  * @package LeiterrundeAnmeldung
  */
 
-use LeiterrundeAnmeldung\{Admin, ClientIp, EventList, Page, Client, Controller, Crypto, Db, Diagnostics, Event, Flow, Flyer, Form, Input, Live, Merge, Poller, Redactor, RateLimiter, Registrar, Settings, Ticket};
+use LeiterrundeAnmeldung\{Admin, Changes, ClientIp, EventList, Page, Client, Controller, Crypto, Db, Diagnostics, Event, Flow, Flyer, Form, Input, Live, Merge, Poller, Redactor, RateLimiter, Registrar, Settings, Ticket};
 
 if ( ! defined( 'WP_CLI' ) || ! WP_CLI ) {
 	exit;
@@ -51,7 +51,7 @@ final class Lranm_Tests {
 			self::$secret = (string) constant( 'LR_SHARED_SECRET' ); // Konstante hat Vorrang.
 		}
 		// Optionen nur im Speicher halten.
-		foreach ( array( Settings::OPTION, Diagnostics::OPTION, Diagnostics::COUNTS ) as $o ) {
+		foreach ( array( Settings::OPTION, Settings::FEATURES, Changes::OPTION, Diagnostics::OPTION, Diagnostics::COUNTS ) as $o ) {
 			add_filter( "pre_option_$o", static fn() => self::$opts[ $o ] ?? array() );
 			add_filter( "pre_update_option_$o", static function ( $v, $old ) use ( $o ) {
 				self::$opts[ $o ] = $v;
@@ -59,6 +59,9 @@ final class Lranm_Tests {
 			}, 10, 2 );
 		}
 		add_filter( 'pre_http_request', static function ( $pre, $args, $url ) {
+			if ( str_contains( $url, 'wp-cron.php' ) ) {
+				return array( 'headers' => array(), 'body' => '', 'response' => array( 'code' => 200, 'message' => '' ), 'cookies' => array(), 'filename' => null );
+			}
 			$body         = json_decode( $args['body'], true );
 			self::$http[] = array( 'url' => $url, 'args' => $args, 'body' => $body );
 			$r            = self::$responder ? ( self::$responder )( $body, $args ) : array( 500, array() );
@@ -73,10 +76,10 @@ final class Lranm_Tests {
 		add_filter( 'lranm_retry_delay_us', '__return_zero' );
 		// Keine Testtermine im echten Cron hinterlassen.
 		add_filter( 'pre_schedule_event', static function ( $pre, $event ) {
-			if ( Flyer::HOOK !== $event->hook ) {
+			if ( Flyer::HOOK !== $event->hook && Changes::HOOK !== $event->hook ) {
 				return $pre;
 			}
-			self::$scheduled[] = $event->args[0];
+			self::$scheduled[] = $event->args[0] ?? $event->hook;
 			return true;
 		}, 10, 2 );
 	}
@@ -198,7 +201,7 @@ final class Lranm_Tests {
 			array(
 				'guardian_name' => 'Max Mustermann', 'guardian_email' => 'max@example.org', 'guardian_mobile' => '+49 170 1234567', 'guardian_phone' => '',
 				'guardian_street' => 'Musterstr.', 'guardian_house_number' => '12', 'guardian_zip' => '12345', 'guardian_city' => 'Musterstadt',
-				'guardian_emergency_name' => 'Marta Mustermann', 'guardian_emergency_phone' => '0170 7654321',
+				'emergency_name_0' => 'Marta Mustermann', 'emergency_phone_0' => '0170 7654321',
 				'fields' => array( 'swim' => 'Bronze' ),
 			),
 			$over
@@ -976,7 +979,7 @@ final class Lranm_Tests {
 		self::make_due();
 		Poller::run();
 		self::same( $n, count( self::calls( 'registration_status' ) ), 'Nach Storno keine Abfragen' );
-		self::same( 0, count( self::sent( 'storniert' ) ), 'Storno-Mail standardmäßig aus' );
+		self::same( 1, count( self::sent( 'storniert' ) ), 'Genau eine Storno-Mail' );
 		self::ok( Db::reg_claim( $id, 'mail_confirmed', 0, 1 ) && ! Db::reg_claim( $id, 'mail_confirmed', 0, 1 ), 'Nur ein Prozess darf senden' );
 	}
 
@@ -995,10 +998,11 @@ final class Lranm_Tests {
 		$e = self::make_event();
 		self::nc( array( 'family_lookup' => array( 200, array( 'ok' => true, 'found' => false ) ) ) );
 		$codes = array();
-		for ( $i = 0; $i < 6; $i++ ) {
-			$codes[] = self::browser( 'lookup', self::start_input( $e ) )->get_status();
+		$kid   = static fn( int $i ) => self::start_input( $e, array( 'child_first_name' => 'Kind' . chr( 65 + $i ) ) );
+		for ( $i = 0; $i < 21; $i++ ) {
+			$codes[] = self::browser( 'lookup', $kid( $i ) )->get_status();
 		}
-		self::same( array( 200, 200, 200, 200, 200, 429 ), $codes, 'Suche: 5 je 10 Minuten' );
+		self::same( array_merge( array_fill( 0, 20, 200 ), array( 429 ) ), $codes, 'Suche: 20 je 10 Minuten' );
 		$_SERVER['HTTP_X_FORWARDED_FOR'] = '198.51.100.9';
 		self::same( 429, self::browser( 'lookup', self::start_input( $e ) )->get_status(), 'Gefälschter X-Forwarded-For hilft nicht' );
 		$_SERVER['REMOTE_ADDR'] = '203.0.113.6';
@@ -1011,6 +1015,31 @@ final class Lranm_Tests {
 		}
 		self::ok( ! RateLimiter::hit( array( array( 'tag', 20, DAY_IN_SECONDS ) ), $now + 3600 ), 'Tageslimit' );
 		self::ok( RateLimiter::hit( array( array( 'tag', 20, DAY_IN_SECONDS ) ), $now + DAY_IN_SECONDS + 1 ), 'Fenster läuft ab' );
+	}
+
+	public static function test_09a_child_limit_and_outages(): void {
+		$e  = self::make_event();
+		$go = static function ( int $n, int $ip ) use ( $e ): array {
+			$_SERVER['REMOTE_ADDR'] = "198.51.100.$ip";
+			$out                    = array();
+			for ( $i = 0; $i < $n; $i++ ) {
+				$out[] = self::browser( 'lookup', self::start_input( $e ) )->get_status();
+			}
+			return $out;
+		};
+		// Nextcloud zeigt seine Update-Seite (200, aber kein JSON) oder ist aus: zählt nicht.
+		self::nc( array( 'family_lookup' => array( 200, array() ) ) );
+		self::same( array_fill( 0, 30, 502 ), $go( 30, 1 ), 'Störungen sperren niemanden aus' );
+		self::nc( array( 'family_lookup' => array( 200, array( 'ok' => true, 'found' => false ) ) ) );
+		self::same( array_fill( 0, 6, 200 ), $go( 6, 1 ), 'Danach geht es normal weiter' );
+		self::same( array( 429 ), $go( 1, 2 ), 'Sechs Suchen je Kind und Stunde, auch von anderer Adresse' );
+
+		self::to_code_step( $e = self::make_event() );
+		self::nc( array( 'family_verify' => array( 503, array() ) ) );
+		for ( $i = 0; $i < 7; $i++ ) {
+			$last = self::browser( 'family-verify', array( 'code' => 'ABCD2345' ) )->get_status();
+		}
+		self::same( 429 === $last ? 'gesperrt' : 'frei', 'frei', 'Störung bei der Code-Prüfung zählt nicht' );
 	}
 
 	public static function test_09b_challenge_limit_across_ips(): void {
@@ -1026,6 +1055,8 @@ final class Lranm_Tests {
 	}
 
 	public static function test_09c_client_ip(): void {
+		$x = array( 'REMOTE_ADDR' => '10.0.0.2', 'HTTP_X_FORWARDED_FOR' => '198.51.100.7' );
+		self::same( array( '10.0.0.2', '', '' ), array( ClientIp::unknown_proxy( $x, '' ), ClientIp::unknown_proxy( $x, '10.0.0.0/8' ), ClientIp::unknown_proxy( array( 'REMOTE_ADDR' => '198.51.100.7' ), '' ) ), 'Nicht eingetragener Proxy fällt auf' );
 		$s = array( 'REMOTE_ADDR' => '10.0.0.2', 'HTTP_X_FORWARDED_FOR' => '6.6.6.6, 198.51.100.7, 10.0.0.9' );
 		self::same( '10.0.0.2', ClientIp::resolve( $s, '' ), 'Ohne Einstellung zählt REMOTE_ADDR' );
 		self::same( '198.51.100.7', ClientIp::resolve( $s, '10.0.0.0/8' ), 'Hinter Proxy: letzter fremder Eintrag' );
@@ -1482,6 +1513,210 @@ final class Lranm_Tests {
 		Db::event_set_hidden( $e, true );
 		Flyer::refresh( Db::event( $e ) );
 		self::same( array(), array_diff( array_map( 'basename', glob( Flyer::dir() . '/*' ) ), array( 'index.php' ) ), 'Ausgeblendet: alle Dateien weg' );
+	}
+
+	public static function test_22_emergency_contacts(): void {
+		unset( self::$opts[ Settings::FEATURES ] );
+		$e     = self::make_event();
+		$steps = static function () use ( $e ) {
+			self::nc( array( 'family_lookup' => array( 200, array( 'ok' => true, 'found' => false ) ), 'registration' => self::created() ) );
+			self::browser( 'lookup', self::start_input( $e ) );
+			$in = self::details_input();
+			self::browser( 'fields', $in );
+			self::browser( 'guardian', $in );
+			return self::browser( 'guardian', $in )->get_data()['html'];
+		};
+		$html = $steps();
+		self::ok( str_contains( $html, 'value="Max Mustermann"' ) && str_contains( $html, 'value="+49 170 1234567"' ), 'Sorgeberechtigte Person ist als Notfallkontakt vorbelegt' );
+		self::ok( ! str_contains( $html, 'name="more"' ), 'Ohne passende App nur ein Kontakt, weitere gingen verloren' );
+
+		Settings::set_nc_features( array( 'emergency_contacts', 'böse !', 7 ) );
+		self::same( array( 'emergency_contacts' ), get_option( Settings::FEATURES ), 'Nur gültige Kennungen' );
+		self::ok( str_contains( $steps(), 'name="more"' ), 'Mit passender App weitere Kontakte' );
+		$own = array( 'emergency_name_0' => 'Max Mustermann', 'emergency_phone_0' => '+49 170 1234567' );
+		$res = self::browser( 'guardian', $own + array( 'more' => '1' ) )->get_data();
+		self::same( 'emergency', $res['step'], '„Weitere Person“ bleibt auf dem Bildschirm' );
+		self::ok( str_contains( $res['html'], 'emergency_name_1' ), 'Neue Zeile' );
+		$bad = self::browser( 'guardian', $own + array( 'emergency_name_1' => 'Oma', 'emergency_phone_1' => '' ) );
+		self::same( array( 422, array( 'emergency_phone_1' ) ), array( $bad->get_status(), array_keys( (array) $bad->get_data()['errors'] ) ), 'Halb ausgefüllte Zeile' );
+		$res = self::browser( 'guardian', $own + array( 'emergency_name_1' => 'Oma', 'emergency_phone_1' => '02361 999' ) )->get_data();
+		self::same( 'summary', $res['step'], 'Weiter zur Übersicht' );
+		self::ok( str_contains( $res['html'], 'Max Mustermann, Oma' ), 'Übersicht nennt die Notfallkontakte' );
+
+		// Ändern führt direkt zurück zur Übersicht und übernimmt die neue Nummer.
+		self::same( 'contact', self::browser( 'move', array( 'to' => 'contact' ) )->get_data()['step'], 'Kontakt ändern' );
+		self::same( 'summary', self::browser( 'guardian', self::details_input( array( 'guardian_mobile' => '0151 55555' ) ) )->get_data()['step'], 'Danach nicht noch einmal Adresse und Notfallkontakt' );
+		self::same( 'emergency', self::browser( 'move', array( 'to' => 'emergency' ) )->get_data()['step'], 'Notfallkontakt einzeln ändern' );
+		self::same( 'summary', self::browser( 'move', array( 'to' => 'back' ) )->get_data()['step'], 'Zurück zur Übersicht' );
+		self::age_flow();
+		self::browser( 'register', array() );
+		$g = self::calls( 'registration' )[0]['body']['registration']['guardian'];
+		self::same( array( array( 'name' => 'Max Mustermann', 'phone' => '0151 55555' ), array( 'name' => 'Oma', 'phone' => '02361 999' ) ), $g['emergency_contacts'], 'Alle Kontakte gehen an Nextcloud' );
+		self::same( array( 'Max Mustermann', '0151 55555' ), array( $g['emergency_name'], $g['emergency_phone'] ), 'Der erste auch im bisherigen Feld' );
+		unset( self::$opts[ Settings::FEATURES ] );
+	}
+
+	public static function test_22b_known_contacts(): void {
+		unset( self::$opts[ Settings::FEATURES ] );
+		$e    = self::make_event();
+		$oma  = str_repeat( 'a', 32 );
+		$opa  = str_repeat( 'b', 32 );
+		$list = array( array( 'ref' => $oma, 'name' => 'Oma Inge', 'masked_phone' => '**99' ), array( 'ref' => $opa, 'name' => 'Opa <b>', 'masked_phone' => '0170 1234567' ), array( 'ref' => 'kaputt', 'name' => 'X' ) );
+		$go   = static function ( array $list ) use ( $e ): array {
+			self::to_code_step( $e );
+			$_SERVER['REMOTE_ADDR'] = '198.51.100.' . wp_rand( 1, 250 );
+			$verify                 = array( 200, array( 'ok' => true, 'verified' => true, 'lookup_token' => 'LOOKUP-xyz', 'expires_at' => time() + 7200, 'emergency_contacts' => $list ) );
+			self::nc( array( 'family_verify' => $verify, 'registration' => self::created( array( 'status' => 'active', 'payment_ref' => 'EVT3-REGwp-1' ) ) ) );
+			self::browser( 'family-verify', array( 'code' => 'ABCD2345' ) );
+			self::browser( 'fields', self::details_input() );
+			return (array) self::browser( 'guardian', array( 'guardian_name' => 'Max Mustermann', 'guardian_email' => 'max@example.org' ) )->get_data();
+		};
+		$res = $go( $list );
+		self::same( 'emergency', $res['step'], 'Bekannte Familien prüfen ihre Notfallkontakte' );
+		self::ok( str_contains( $res['html'], 'Oma Inge' ) && str_contains( $res['html'], '**99' ), 'Name und letzte Ziffern' );
+		self::ok( ! str_contains( $res['html'], '1234567' ) && ! str_contains( $res['html'], $oma ) && ! str_contains( $res['html'], 'Opa <b>' ), 'Weder ganze Nummer noch Kennung im Browser' );
+		self::same( 2, substr_count( $res['html'], 'name="drop"' ), 'Beide lassen sich entfernen' );
+
+		$one = self::browser( 'guardian', array( 'drop' => '0' ) )->get_data();
+		self::ok( 'emergency' === $one['step'] && ! str_contains( $one['html'], 'Oma Inge' ), 'Entfernt' );
+		self::same( 422, self::browser( 'guardian', array( 'drop' => '0' ) )->get_status(), 'Der letzte bleibt' );
+		$add = self::browser( 'guardian', array( 'more' => '1' ) )->get_data();
+		self::ok( str_contains( $add['html'], 'emergency_name_1' ), 'Neue Zeile neben dem gespeicherten Kontakt' );
+		$sum = self::browser( 'guardian', array( 'emergency_name_0' => 'Böse', 'emergency_phone_0' => '0110 110110', 'emergency_name_1' => 'Tante Eva', 'emergency_phone_1' => '0170 222222' ) )->get_data();
+		self::same( 'summary', $sum['step'], 'Weiter zur Übersicht' );
+		self::ok( str_contains( $sum['html'], 'Tante Eva' ) && ! str_contains( $sum['html'], 'Böse' ), 'Gespeicherte Zeile ist nicht überschreibbar' );
+		self::age_flow();
+		self::browser( 'register', array() );
+		$g = self::calls( 'registration' )[0]['body']['registration']['guardian'];
+		self::same( array( array( 'ref' => $opa ), array( 'name' => 'Tante Eva', 'phone' => '0170 222222' ) ), $g['emergency_contacts'], 'Kennung statt Nummer an Nextcloud' );
+		self::same( array( array( $oma ), 'Tante Eva' ), array( $g['emergency_contacts_removed'], $g['emergency_name'] ), 'Entfernter Kontakt' );
+
+		// Noch nichts gespeichert: eine Person ist Pflicht.
+		$_COOKIE = array();
+		$res     = $go( array() );
+		self::ok( 'emergency' === $res['step'] && str_contains( $res['html'], 'value="Max Mustermann"' ), 'Ohne Kontakt ist die anmeldende Person vorgeschlagen' );
+		self::same( 422, self::browser( 'guardian', array() )->get_status(), 'Eine Person ist Pflicht' );
+		unset( self::$opts[ Settings::FEATURES ] );
+	}
+
+	/** Änderungen aus Nextcloud abholen und fällige Mails senden. */
+	private static function changes( array ...$rows ): void {
+		global $wpdb;
+		$rows = array_map( static fn( $r ) => $r + array( 'changed_at' => time(), 'status' => 'active', 'waitlisted' => false, 'ticket' => 'regular', 'price' => 25.0, 'awaiting_membership' => false, 'payment_state' => 'open', 'payment_ref' => 'EVT3-REG' ), $rows );
+		self::nc( array( 'registration_changes' => array( 200, array( 'ok' => true, 'registrations' => $rows, 'more' => false, 'since' => time(), 'after_id' => 0 ) ), 'registration_status' => self::status( 'pending' ) ) );
+		$wpdb->query( 'UPDATE ' . Db::table( 'registrations' ) . ' SET mail_next_at = 0' );
+		Changes::run();
+	}
+
+	private static function later(): void {
+		global $wpdb;
+		$wpdb->query( 'UPDATE ' . Db::table( 'registrations' ) . ' SET change_due_at = 0' );
+		self::changes();
+	}
+
+	public static function test_23_changes_and_mails(): void {
+		$e  = self::ticket_event();
+		self::register_unknown( $e, self::created( array( 'status' => 'active', 'payment_ref' => 'EVT3-REG', 'ticket' => 'regular', 'price' => 25.0 ) ) );
+		$id = self::only_reg()['reg_id'];
+		$r  = array( 'id' => $id, 'event_id' => $e );
+		self::same( 1, count( self::sent( 'bestätigt' ) ), 'Bestätigung gleich nach der Anmeldung' );
+
+		self::changes( array( 'status' => 'cancelled' ) + $r );
+		self::same( 0, count( self::calls( 'registration_changes' ) ), 'Ältere App: keine Abfrage' );
+		Settings::set_nc_features( array( 'registration_changes' ) );
+		self::$opts[ Changes::OPTION ] = array( 'from' => time() - 60 );
+		self::changes( array( 'status' => 'cancelled', 'changed_at' => time() - 3600 ) + $r );
+		self::same( array( 'cancelled', 0 ), array( self::only_reg()['status'], count( self::sent( 'storniert' ) ) ), 'Alte Änderung: Stand ja, Mail nein' );
+		self::same( array( 'since' => 0, 'after_id' => 0 ), self::calls( 'registration_changes' )[0]['body']['changes'], 'Erste Abfrage von vorn' );
+		self::ok( self::$opts[ Changes::OPTION ]['since'] > 0, 'Stand gemerkt' );
+
+		self::changes( $r );
+		self::same( 2, count( self::sent( 'bestätigt' ) ), 'Reaktiviert: neue Bestätigung' );
+		self::changes( $r );
+		self::same( 2, count( self::sent( 'bestätigt' ) ), 'Dieselbe Änderung meldet sich nur einmal' );
+		self::changes( array( 'status' => 'cancelled' ) + $r );
+		self::changes( array( 'status' => 'cancelled' ) + $r );
+		self::same( 1, count( self::sent( 'storniert' ) ), 'Storno nach Bestätigung: genau eine Mail' );
+		self::changes( $r );
+
+		self::changes( array( 'payment_state' => 'paid' ) + $r );
+		self::changes( array( 'payment_state' => 'paid' ) + $r );
+		self::same( 1, count( self::sent( 'Zahlung erhalten' ) ), 'Bezahlt: genau eine Mail' );
+		self::later();
+		self::same( 0, count( self::sent( 'Änderung' ) ), 'Bezahlt ist keine zusätzliche Änderung' );
+		self::changes( $r );
+		self::changes( array( 'payment_state' => 'waived' ) + $r );
+		self::same( 0, count( self::sent( 'Änderung' ) ), 'Änderungen warten etwas' );
+		self::later();
+		self::ok( str_contains( self::sent( 'Änderung' )[0]['message'], 'erlassen' ), 'Erlassen' );
+		self::changes( $r );
+		self::later();
+		self::$mails = array();
+
+		self::changes( array( 'ticket' => 'sibling', 'price' => 20.0 ) + $r );
+		self::later();
+		$text = self::sent( 'Änderung' )[0]['message'] ?? '';
+		self::ok( str_contains( $text, 'Ticket: Weiteres Geschwisterkind (bisher Regulär)' ) && str_contains( $text, 'Teilnahmebeitrag: 20,00 € (bisher 25,00 €)' ), 'Ticket und Preis mit bisherigem Wert' );
+		self::ok( ! str_contains( $text, '{' ), 'Keine Platzhalter übrig' );
+		self::changes( $r );
+		self::changes( array( 'ticket' => 'sibling', 'price' => 20.0 ) + $r );
+		self::later();
+		self::same( 1, count( self::sent( 'Änderung' ) ), 'Hin und zurück ist keine Änderung' );
+
+		// Zeitraum und Ort.
+		$over = array( 'presale' => null, 'location' => 'Neustadt', 'tickets' => array( array( 'id' => 'sibling', 'label' => '', 'price' => 20.0 ) ), 'features' => array( 'registration_changes' ) );
+		self::push( self::event_payload( $over ) );
+		self::push( self::event_payload( array( 'title' => 'Zeltlager am See' ) + $over ) );
+		$same = array( 'ticket' => 'sibling', 'price' => 20.0 ) + $r;
+		self::changes( $same );
+		self::same( 1, count( self::sent( 'Änderung' ) ), 'Auch hier erst nach der Wartezeit' );
+		self::later();
+		$mails = self::sent( 'Änderung' );
+		self::ok( 2 === count( $mails ) && str_contains( $mails[1]['message'], 'Ort: Neustadt (bisher Musterstadt)' ) && ! str_contains( $mails[1]['message'], 'Zeitraum: ' . Event::range_label( Db::event( $e ) ) . ' (' ), 'Neuer Ort, einmal gemeldet' );
+
+		self::$opts[ Settings::OPTION ] += array( 'mail_cancelled' => 0, 'mail_changed' => 0, 'mail_paid' => 0 );
+		self::$mails = array();
+		self::changes( array( 'payment_state' => 'paid', 'price' => 10.0 ) + $same );
+		self::later();
+		self::changes( array( 'status' => 'cancelled' ) + $same );
+		self::same( array(), self::$mails, 'Abschaltbar' );
+		self::changes( array( 'id' => $id, 'event_id' => 'evt-fremd' ) );
+		self::same( 'cancelled', self::only_reg()['status'], 'Falsche Veranstaltung wird ignoriert' );
+	}
+
+	public static function test_23c_update_sends_no_old_mails(): void {
+		$e = self::make_event();
+		self::register_unknown( $e, self::created( array( 'status' => 'active', 'payment_ref' => 'EVT3-REG' ) ) );
+		$id = self::only_reg()['reg_id'];
+		foreach ( array( 'active', 'cancelled' ) as $status ) {
+			Db::reg_update( $id, array( 'status' => $status, 'payment_state' => 'paid', 'mail_paid' => 0, 'mail_cancelled' => 0, 'mail_next_at' => 0 ) );
+			self::$mails = array();
+			Db::settle_mails();
+			Poller::run();
+			self::same( array(), self::$mails, 'Nach dem Update keine Mail zu altem Stand: ' . $status );
+		}
+	}
+
+	public static function test_23b_hint(): void {
+		self::$scheduled = array();
+		self::same( 200, self::push( array( 'registrations_changed' => true ) )->get_status(), 'Hinweis angenommen' );
+		self::same( array( Changes::HOOK ), self::$scheduled, 'Abholen geplant' );
+		self::same( array(), Db::events(), 'Keine Veranstaltung angelegt' );
+	}
+
+	public static function test_24_manual_confirmation(): void {
+		$e    = self::make_event( array( 'presale' => null, 'registration' => array( 'starts_at' => null, 'paused' => false, 'confirmation' => 'manual' ) ) );
+		self::ok( Event::is_manual( Db::event( $e ) ), 'Einstellung übernommen' );
+		self::ok( str_contains( Form::entry( $e ), 'Das Team bestätigt jede Anmeldung' ), 'Hinweis vor der Anmeldung' );
+		$html = self::register_unknown( $e, self::created() )->get_data()['html'];
+		self::ok( str_contains( $html, 'Das Team prüft sie' ) && ! str_contains( $html, 'Vorgemerkt' ), 'Text am Ende' );
+		self::ok( str_contains( self::sent( 'eingegangen' )[0]['message'], 'Das Team schaut sich jede Anmeldung an' ), 'Eingangsmail erklärt es' );
+		Settings::set_nc_features( array( 'registration_changes' ) );
+		self::changes( array( 'id' => self::only_reg()['reg_id'], 'event_id' => $e ) );
+		self::same( 1, count( self::sent( 'bestätigt' ) ), 'Vom Team bestätigt: Mail' );
+		self::ok( str_contains( self::sent( 'bestätigt' )[0]['message'], 'Verwendungszweck: EVT3-REG' ), 'Jetzt mit Zahlungsangaben' );
+		self::same( 422, self::push( self::event_payload( array( 'registration' => array( 'confirmation' => 'x' ) ) ) )->get_status(), 'Unbekannter Wert' );
+		self::ok( ! Event::is_manual( Db::event( self::make_event() ) ), 'Ohne Angabe automatisch' );
 	}
 
 	public static function test_21_age(): void {

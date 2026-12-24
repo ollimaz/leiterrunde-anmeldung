@@ -20,15 +20,28 @@ final class Registrar {
 	 * Zahlungsdaten, keine internen IDs aus dem Browser.
 	 *
 	 * @param array       $child  Aus dem serverseitigen Flow, nicht aus Schritt C.
-	 * @param array       $clean  guardian, data, consent, ticket, member, number, group (alles geprüft).
+	 * @param array       $clean  guardian, contacts, known_contacts, data, consent, ticket, member, number, group (alles geprüft).
 	 * @param string|null $lookup Nur aus family_verify.
 	 * @param string      $booking Verbindet gemeinsam angemeldete Geschwister; der Browser kennt sie nicht.
 	 */
 	public static function build_payload( string $reg_id, string $event_id, array $child, array $clean, ?string $lookup, string $booking ): array {
 		$g        = $clean['guardian'];
 		$guardian = array();
-		foreach ( array( 'name', 'email', 'phone', 'mobile', 'street', 'house_number', 'zip', 'city', 'emergency_name', 'emergency_phone' ) as $k ) {
+		foreach ( array( 'name', 'email', 'phone', 'mobile', 'street', 'house_number', 'zip', 'city' ) as $k ) {
 			$guardian[ $k ] = (string) ( $g[ $k ] ?? '' );
+		}
+		$contacts                    = $clean['contacts'] ?? array();
+		$known                       = $clean['known_contacts'] ?? array();
+		$first                       = array_values( array_filter( $contacts, static fn( $c ) => ! isset( $c['ref'] ) ) )[0] ?? array();
+		$guardian['emergency_name']  = $first['name'] ?? '';
+		$guardian['emergency_phone'] = $first['phone'] ?? '';
+		if ( $contacts && ( $known || Settings::nc_can( 'emergency_contacts' ) ) ) {
+			// Gespeicherte Kontakte gehen nur als Kennung zurück, ihre Nummern kennt nur Nextcloud.
+			$guardian['emergency_contacts'] = array_map( static fn( $c ) => isset( $c['ref'] ) ? array( 'ref' => $c['ref'] ) : $c, $contacts );
+			$removed                        = array_values( array_diff( $known, array_column( $contacts, 'ref' ) ) );
+			if ( $removed ) {
+				$guardian['emergency_contacts_removed'] = $removed;
+			}
 		}
 		$registration = array(
 			'id'       => $reg_id,
@@ -217,25 +230,59 @@ final class Registrar {
 			Db::reg_update( $row['reg_id'], array( 'attempts' => $n, 'next_run_at' => time() + self::backoff( $n ) ) );
 			return;
 		}
+		Db::event_set_places( $row['event_remote_id'], $res['data'] );
+		Db::reg_update( $row['reg_id'], array( 'attempts' => 0, 'next_run_at' => time() + self::POLL_INTERVAL ) + self::remote_update( $row, $res['data'] ) );
+	}
+
+	/**
+	 * Stand aus Nextcloud in eine Tabellenzeile übersetzen und vormerken, welche Mails daraus folgen.
+	 *
+	 * @return array|null null ohne gültigen Status.
+	 */
+	public static function remote_update( array $row, array $d ): ?array {
+		$status = self::status( $d['status'] ?? null );
+		if ( null === $status ) {
+			return null;
+		}
 		$update = array(
 			'status'        => $status,
-			'waitlisted'    => self::waitlisted( $status, $res['data'] ),
-			'payment_state' => self::payment_state( $res['data'] ),
-			'attempts'      => 0,
-			'next_run_at'   => time() + self::POLL_INTERVAL,
+			'waitlisted'    => self::waitlisted( $status, $d ),
+			'payment_state' => self::payment_state( $d ),
 		);
 		if ( 'active' === $status ) {
-			$update['payment_ref'] = self::payment_ref( $res['data'] );
+			$update['payment_ref'] = self::payment_ref( $d );
 		}
-		Db::event_set_places( $row['event_remote_id'], $res['data'] );
+		$event = Db::event( $row['event_remote_id'] );
+		if ( isset( $d['ticket'] ) ) {
+			$update += self::ticket_update( $d, $row, $event );
+		}
+		if ( 'paid' !== $update['payment_state'] ) {
+			$update['mail_paid'] = 0;
+		}
 		if ( $status !== $row['status'] || $update['waitlisted'] !== (int) $row['waitlisted'] ) {
-			$update['mail_attempts'] = 0;
-			$update['mail_next_at']  = 0;
+			// Neuer Stand, neue Mail. Das gilt auch, wenn es diesen Stand schon einmal gab.
+			$type = 'active' === $status ? 'confirmed' : ( 'cancelled' === $status ? 'cancelled' : ( $update['waitlisted'] ? 'waitlist' : 'pending' ) );
+			return $update + array(
+				'mail_' . $type => 0,
+				'mail_attempts' => 0,
+				'mail_next_at'  => 0,
+				'change_from'   => 'cancelled' === $status ? null : Changes::keep_event( $row ),
+			);
 		}
-		if ( isset( $res['data']['ticket'] ) ) {
-			$update += self::ticket_update( $res['data'], $row, Db::event( $row['event_remote_id'] ) );
+		$old = array();
+		if ( 'cancelled' !== $status && $event ) {
+			if ( isset( $update['price'] ) && round( (float) $update['price'], 2 ) !== round( Event::price( $row, $event ), 2 ) ) {
+				$old['price'] = Event::price( $row, $event );
+			}
+			if ( isset( $update['ticket'] ) && '' !== $row['ticket'] && $update['ticket'] !== $row['ticket'] ) {
+				$old['ticket'] = $row['ticket'];
+			}
+			$paid = '' === $row['payment_state'] ? 'open' : $row['payment_state'];
+			if ( 'active' === $status && '' !== $update['payment_state'] && $update['payment_state'] !== $paid ) {
+				$old['payment_state'] = $paid;
+			}
 		}
-		Db::reg_update( $row['reg_id'], $update );
+		return $old ? $update + Changes::remember( $row, $old, Changes::REG_DELAY ) : $update;
 	}
 
 	public static function backoff( int $attempt ): int {
