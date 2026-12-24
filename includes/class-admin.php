@@ -47,6 +47,14 @@ final class Admin {
 					'mail_cancelled' => array( __( 'Storno', 'leiterrunde-anmeldung' ), 'checkbox', __( 'Familie informieren, wenn eine Anmeldung in Nextcloud storniert wird.', 'leiterrunde-anmeldung' ) ),
 					'mail_paid'      => array( __( 'Zahlung', 'leiterrunde-anmeldung' ), 'checkbox', __( 'Familie informieren, wenn eine Anmeldung in Nextcloud als bezahlt markiert wird.', 'leiterrunde-anmeldung' ) ),
 					'mail_changed'   => array( __( 'Änderungen', 'leiterrunde-anmeldung' ), 'checkbox', __( 'Familie informieren, wenn sich Zeitraum, Ort, Ticket oder Beitrag ändern. Die Mail geht 10 bis 45 Minuten später raus, damit ihr Tippfehler noch korrigieren könnt.', 'leiterrunde-anmeldung' ) ),
+					'mail_check_days' => array( __( 'Daten prüfen (Tage vorher)', 'leiterrunde-anmeldung' ), 'number', __( 'So viele Tage vor dem Start bitten wir bestätigte Familien, ihre Daten auf der Familienseite zu prüfen. 0 schaltet die E-Mail ab.', 'leiterrunde-anmeldung' ) ),
+				),
+			),
+			'withdraw' => array(
+				__( 'Widerruf', 'leiterrunde-anmeldung' ),
+				array(
+					'withdraw_label'   => array( __( 'Beschriftung des Links', 'leiterrunde-anmeldung' ), 'text', __( 'Steht bei jeder Veranstaltung, auf der Familienseite und in E-Mails. Das Gesetz (§ 356a BGB) nennt „Vertrag widerrufen“. Leer: Link und Seite sind aus.', 'leiterrunde-anmeldung' ) ),
+					'withdraw_confirm' => array( __( 'Beschriftung des Knopfs', 'leiterrunde-anmeldung' ), 'text', __( 'Schickt den Widerruf ab. Das Gesetz nennt „Widerruf bestätigen“.', 'leiterrunde-anmeldung' ) ),
 				),
 			),
 			'bank'    => array(
@@ -225,6 +233,12 @@ final class Admin {
 		}
 		echo '<p>' . esc_html__( 'Kommende Veranstaltungen auf einer Seite zeigen:', 'leiterrunde-anmeldung' ) . ' <code>[leiterrunde_veranstaltungen]</code>. ' . esc_html__( 'Mit vergangenen:', 'leiterrunde-anmeldung' ) . ' <code>[leiterrunde_veranstaltungen vergangene="ja"]</code>. '
 			. '<a href="' . esc_url( Page::list_url() ) . '">' . esc_html__( 'Übersicht ansehen', 'leiterrunde-anmeldung' ) . '</a></p>';
+		if ( Family::enabled() ) {
+			echo '<p>' . esc_html__( 'Familien sehen und ändern ihre Daten hier:', 'leiterrunde-anmeldung' ) . ' <a href="' . esc_url( Family::url() ) . '">' . esc_html( Family::url() ) . '</a></p>';
+		}
+		if ( '' !== Withdrawal::label() ) {
+			echo '<p>' . esc_html__( 'Seite für den Widerruf, zum Beispiel für das Menü im Fuß der Website:', 'leiterrunde-anmeldung' ) . ' <a href="' . esc_url( Withdrawal::url() ) . '">' . esc_html( Withdrawal::url() ) . '</a></p>';
+		}
 		$proxy = ClientIp::unknown_proxy( $_SERVER, (string) Settings::get( 'trusted_proxies' ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
 		if ( '' !== $proxy ) {
 			/* translators: %s: IP-Adresse */

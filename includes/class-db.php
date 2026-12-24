@@ -12,7 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 final class Db {
 
-	const VERSION = '3.5.0';
+	const VERSION = '3.9.0';
 	const OPTION  = 'lranm_db_version';
 
 	/** Zusatz für isolierte Testtabellen. */
@@ -91,6 +91,7 @@ final class Db {
 			mail_cancelled tinyint(1) NOT NULL DEFAULT 0,
 			mail_paid tinyint(1) NOT NULL DEFAULT 0,
 			mail_changed tinyint(1) NOT NULL DEFAULT 0,
+			mail_check tinyint(1) NOT NULL DEFAULT 0,
 			change_from text NULL,
 			change_due_at bigint(20) unsigned NOT NULL DEFAULT 0,
 			mail_attempts int(10) unsigned NOT NULL DEFAULT 0,
@@ -106,6 +107,20 @@ final class Db {
 			KEY event_remote_id (event_remote_id)
 			) {$c};"
 		);
+		$n = self::table( 'notices' );
+		dbDelta(
+			"CREATE TABLE {$n} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			payload_enc longtext NOT NULL,
+			sent_family tinyint(1) NOT NULL DEFAULT 0,
+			sent_team tinyint(1) NOT NULL DEFAULT 0,
+			attempts int(10) unsigned NOT NULL DEFAULT 0,
+			next_at bigint(20) unsigned NOT NULL DEFAULT 0,
+			created_at bigint(20) unsigned NOT NULL DEFAULT 0,
+			PRIMARY KEY  (id),
+			KEY next_at (next_at)
+			) {$c};"
+		);
 		$l = self::table( 'limits' );
 		dbDelta(
 			"CREATE TABLE {$l} (
@@ -116,6 +131,38 @@ final class Db {
 			KEY bucket (bucket,hit_at)
 			) {$c};"
 		);
+	}
+
+	/* ------------------------------------------------- Widerrufe und Abmeldungen */
+
+	public static function notice_insert( string $payload, int $next_at ): int {
+		global $wpdb;
+		return $wpdb->insert( self::table( 'notices' ), array( 'payload_enc' => $payload, 'next_at' => $next_at, 'created_at' => time() ) ) ? (int) $wpdb->insert_id : 0;
+	}
+
+	public static function notice( int $id ): ?array {
+		global $wpdb;
+		return $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . self::table( 'notices' ) . ' WHERE id = %d', $id ), ARRAY_A );
+	}
+
+	public static function notices_due( int $now ): array {
+		global $wpdb;
+		return (array) $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::table( 'notices' ) . ' WHERE next_at <= %d ORDER BY id LIMIT 50', $now ), ARRAY_A );
+	}
+
+	public static function notice_claim( int $id, int $from, int $to ): bool {
+		global $wpdb;
+		return 1 === $wpdb->update( self::table( 'notices' ), array( 'next_at' => $to ), array( 'id' => $id, 'next_at' => $from ) );
+	}
+
+	public static function notice_update( int $id, array $row ): void {
+		global $wpdb;
+		$wpdb->update( self::table( 'notices' ), $row, array( 'id' => $id ) );
+	}
+
+	public static function notice_delete( int $id ): void {
+		global $wpdb;
+		$wpdb->delete( self::table( 'notices' ), array( 'id' => $id ) );
 	}
 
 	/** Beim Update: Was vor den neuen Mails schon bezahlt oder storniert war, löst keine mehr aus. */
@@ -241,7 +288,7 @@ final class Db {
 	/** Atomarer Zustandswechsel: true nur für genau einen Prozess. */
 	public static function reg_claim( string $reg_id, string $column, int $from, int $to ): bool {
 		global $wpdb;
-		if ( ! in_array( $column, array( 'next_run_at', 'mail_pending', 'mail_waitlist', 'mail_confirmed', 'mail_merge', 'mail_cancelled', 'mail_paid', 'mail_changed' ), true ) ) {
+		if ( ! in_array( $column, array( 'next_run_at', 'mail_pending', 'mail_waitlist', 'mail_confirmed', 'mail_merge', 'mail_cancelled', 'mail_paid', 'mail_changed', 'mail_check' ), true ) ) {
 			return false;
 		}
 		$t = self::table( 'registrations' );
@@ -283,6 +330,15 @@ final class Db {
 				$now,
 				$limit
 			),
+			ARRAY_A
+		);
+	}
+
+	/** Bestätigte Anmeldungen, die vor $before eingingen und noch nicht zum Prüfen aufgefordert wurden. */
+	public static function regs_check_due( string $remote_id, int $before, int $now, int $limit ): array {
+		global $wpdb;
+		return (array) $wpdb->get_results(
+			$wpdb->prepare( 'SELECT * FROM ' . self::table( 'registrations' ) . " WHERE event_remote_id = %s AND status = 'active' AND mail_check < 2 AND created_at <= %d AND mail_next_at <= %d ORDER BY id LIMIT %d", $remote_id, $before, $now, $limit ),
 			ARRAY_A
 		);
 	}

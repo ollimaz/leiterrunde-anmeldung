@@ -26,6 +26,13 @@ final class Client {
 		'member number not confirmed',
 		'sibling ticket not available',
 		'unknown ticket',
+		'invalid or expired profile session',
+		'family changed meanwhile',
+		'unknown family',
+		'last emergency contact',
+		'cancellation period over',
+		'too many emergency contacts',
+		'invalid email',
 		'internal error',
 	);
 
@@ -97,8 +104,8 @@ final class Client {
 	}
 
 	private static function fail( string $action, int $code, string $error, string $ref, bool $transient, bool $record ): array {
-		// Ein falscher Code oder ein abgelaufener Link ist kein Betriebsproblem.
-		if ( $record && 403 !== $code ) {
+		// Ein falscher Code, ein abgelaufener Link oder eine überholte Eingabe ist kein Betriebsproblem.
+		if ( $record && 403 !== $code && ! in_array( $error, array( 'family changed meanwhile', 'last emergency contact', 'too many emergency contacts', 'cancellation period over' ), true ) ) {
 			Diagnostics::failure( 'sync', $action, $code, $error, $ref );
 		}
 		return array( 'ok' => false, 'code' => $code, 'data' => array(), 'error' => $error, 'ref' => $ref, 'transient' => $transient );

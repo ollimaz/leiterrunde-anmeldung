@@ -16,6 +16,8 @@ final class Flow {
 	const COOKIE       = 'lranm_flow';
 	const MERGE_COOKIE = 'lranm_merge';
 	const TTL          = 2 * HOUR_IN_SECONDS;
+	const FAMILY_COOKIE = 'lranm_familie';
+	const FAMILY_IDLE   = 30 * MINUTE_IN_SECONDS;
 
 	private string $id;
 	private string $cookie;
@@ -34,7 +36,8 @@ final class Flow {
 		}
 		$flow = new self( bin2hex( random_bytes( 32 ) ), $cookie, $data );
 		$flow->save();
-		$flow->send_cookie( $flow->id, time() + self::TTL );
+		// Die Familienseite endet mit dem Browser, sonst nach einer halben Stunde ohne Aufruf.
+		$flow->send_cookie( $flow->id, self::FAMILY_COOKIE === $cookie ? 0 : time() + self::TTL );
 		$_COOKIE[ $cookie ] = $flow->id;
 		return $flow;
 	}
@@ -54,7 +57,7 @@ final class Flow {
 	}
 
 	public function save(): void {
-		set_transient( self::key( $this->id ), Crypto::encrypt( (string) wp_json_encode( $this->data ) ), self::TTL );
+		set_transient( self::key( $this->id ), Crypto::encrypt( (string) wp_json_encode( $this->data ) ), self::FAMILY_COOKIE === $this->cookie ? self::FAMILY_IDLE : self::TTL );
 	}
 
 	public function destroy(): void {
@@ -73,7 +76,7 @@ final class Flow {
 			array(
 				'expires'  => $expires,
 				'path'     => defined( 'COOKIEPATH' ) && COOKIEPATH ? COOKIEPATH : '/',
-				'secure'   => is_ssl(),
+				'secure'   => is_ssl() || ( self::FAMILY_COOKIE === $this->cookie && 'https' === wp_parse_url( home_url(), PHP_URL_SCHEME ) ),
 				'httponly' => true,
 				// Der Merge-Link kommt aus einer E-Mail; „Strict“ würde dort nicht mitgesendet.
 				'samesite' => self::MERGE_COOKIE === $this->cookie ? 'Lax' : 'Strict',

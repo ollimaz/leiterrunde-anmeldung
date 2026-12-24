@@ -1,0 +1,16 @@
+/* Familienseite: eigene Seite ohne Theme, ergänzt form.css. */
+.lranm-body { margin: 0; padding: 1.5rem 1rem 4rem; font: 1.0625rem/1.5 system-ui, sans-serif; }
+.lranm-site { max-width: 36rem; margin: 0 auto 1rem; }
+.lranm-body a { color: inherit; text-underline-offset: .2em; }
+.lranm-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem 1rem; margin: 2rem 0 .6rem; }
+.lranm .lranm-head h2 { margin: 0; font-size: 1.2rem; }
+.lranm-head span:not(.lranm-sr) { color: var(--lranm-soft); font-size: .92rem; }
+.lranm-family + .lranm-family { margin-top: 3rem; padding-top: 1rem; border-top: 3px solid var(--lranm-line); }
+.lranm-family dl, .lranm .lranm-facts-list { display: grid; gap: .4rem; margin: 0; }
+.lranm-family dl div, .lranm .lranm-facts-list div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; }
+.lranm-family .lranm-contact + .lranm-contact { margin-top: .5rem; }
+.lranm-family + .lranm-hint { margin-top: 2rem; }
+.lranm-receipt { white-space: pre-line; }
+.lranm-body .lranm-secondary { margin: 1rem 0 0; }
+.lranm .lranm-facts-list { margin: .5rem 0 1rem; }
+.lranm-list a { display: inline-block; margin-top: .3rem; }

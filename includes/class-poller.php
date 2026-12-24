@@ -49,6 +49,7 @@ final class Poller {
 			}
 		}
 		Changes::fetch();
+		Withdrawal::dispatch_due( $start + self::BUDGET );
 		Mailer::dispatch_due( $start + self::BUDGET );
 		// Zuletzt, damit Flyer und Löschungen nie Anmeldungen oder Mails aufhalten.
 		$events = Db::events();

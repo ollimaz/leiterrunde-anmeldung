@@ -301,6 +301,12 @@ final class Form {
 		return '<h3 tabindex="-1">' . esc_html( $title ) . '</h3>' . ( '' !== $text ? '<p class="lranm-lead">' . esc_html( $text ) . '</p>' : '' );
 	}
 
+	/** Werte und Fehler für field() auf der Familienseite. */
+	public static function fill_with( array $values, array $errors ): void {
+		self::$values = $values;
+		self::$errors = $errors;
+	}
+
 	/** Gespeicherte Angaben als Vorbelegung; ein fehlgeschlagener Post hat Vorrang. */
 	private static function prefill( array $values ): void {
 		if ( ! self::$errors ) {
@@ -651,12 +657,12 @@ final class Form {
 			. ( '' !== $hint ? '<b>' . esc_html( $hint ) . '</b>' : '' ) . '</label>';
 	}
 
-	private static function submit( string $label ): string {
+	public static function submit( string $label ): string {
 		return '<p class="lranm-actions"><button type="submit" class="lranm-button">' . esc_html( $label ) . '</button></p>';
 	}
 
-	private static function field( string $name, string $label, array $o ): string {
-		$o    += array( 'type' => 'text', 'required' => true, 'max' => 255, 'options' => array(), 'hint' => '', 'class' => '', 'autocomplete' => '', 'nofill' => false, 'max_date' => '', 'quiet' => false );
+	public static function field( string $name, string $label, array $o ): string {
+		$o    += array( 'type' => 'text', 'required' => true, 'max' => 255, 'options' => array(), 'labels' => array(), 'hint' => '', 'class' => '', 'autocomplete' => '', 'nofill' => false, 'max_date' => '', 'quiet' => false );
 		$key   = str_replace( array( '[', ']' ), array( '_', '' ), $name );
 		$id    = 'lranm-' . $key;
 		$error = (string) ( self::$errors[ $key ] ?? '' );
@@ -676,7 +682,7 @@ final class Form {
 		} elseif ( 'select' === $o['type'] ) {
 			$input = '<select' . $attr . '><option value="">' . esc_html( $o['empty'] ?? __( 'Bitte wählen', 'leiterrunde-anmeldung' ) ) . '</option>';
 			foreach ( $o['options'] as $opt ) {
-				$input .= '<option value="' . esc_attr( $opt ) . '"' . selected( $value, $opt, false ) . '>' . esc_html( $opt ) . '</option>';
+				$input .= '<option value="' . esc_attr( $opt ) . '"' . selected( $value, (string) $opt, false ) . '>' . esc_html( $o['labels'][ $opt ] ?? $opt ) . '</option>';
 			}
 			$input .= '</select>';
 		} else {

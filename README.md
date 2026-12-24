@@ -92,6 +92,20 @@ Start, Pause, Preise und Fragen werden in Nextcloud im Reiter „Anmeldungen“ 
 
 Das Formular funktioniert auch ohne JavaScript.
 
+### Familienseite
+
+`/meine-familie/` zeigt Eltern ihre Daten aus Nextcloud (App ab 0.0.22). Ablauf: E-Mail-Adresse eingeben, Code aus der E-Mail eingeben, ansehen und ändern. Nach 30 Minuten ohne Aufruf, spätestens nach einer Stunde, ist der Zugang zu Ende.
+
+- **Änderbar:** Telefonnummern, Adresse, Notfallkontakte.
+- **Nur sichtbar:** Name, E-Mail-Adresse, Kinder mit Geburtsdatum, Anmeldungen mit Stand und Beitrag. Von Notfallnummern sind nur die letzten beiden Ziffern zu sehen. Antworten aus dem Formular, zum Beispiel Allergien, stehen dort nicht.
+- **Stornieren:** selbst bis zum Ende des 14. Tages nach der Anmeldung, solange die Veranstaltung nicht begonnen hat. Danach geht eine Anfrage an das Team.
+
+### Widerruf
+
+`/vertrag-widerrufen/` ist ohne Code erreichbar, wie es § 356a BGB für Verträge mit Widerrufsrecht verlangt. Ob es für eure Veranstaltungen ein Widerrufsrecht gibt, klärt bitte rechtlich. Für Freizeitangebote mit festem Termin kann es eine Ausnahme geben (§ 312g Abs. 2 Nr. 9 BGB). In den Einstellungen lassen sich die Beschriftungen ändern; ein leeres Feld schaltet Link und Seite ab.
+
+Der Link steht bei jeder Veranstaltung, auf der Familienseite und in den E-Mails zur Anmeldung. Am besten nehmt ihr ihn auch in das Menü im Fuß der Website auf. Die Seite storniert nichts und verrät nicht, ob es eine Anmeldung gibt. Das Team bekommt eine E-Mail an den „Kontakt für Familien“ und storniert in Nextcloud.
+
 ### Mitgliedschaft
 
 - **Eigene Mitglieder** geben ihre Mitgliedsnummer an. Nextcloud vergleicht sie sofort mit der Mitgliederliste (Nummer und Name, Geburtsdatum falls hinterlegt).
@@ -138,6 +152,8 @@ Dazu holt WordPress alle Änderungen an Anmeldungen ab (`registration_changes`, 
 | Anmeldung storniert | WordPress | Status `cancelled`, abschaltbar |
 | Zahlung erhalten | WordPress | in Nextcloud als bezahlt markiert, abschaltbar |
 | Änderung | WordPress | Ticket, Beitrag oder Zahlung (nach 10 Minuten), Zeitraum oder Ort (nach 30 Minuten), abschaltbar. Wird die Änderung vorher zurückgenommen, geht keine Mail raus |
+| Daten prüfen | WordPress | 7 Tage vor dem Start (einstellbar), ab 9 Uhr, an bestätigte Familien. Eine Mail je Familie und Veranstaltung. Wer sich erst danach anmeldet, bekommt keine |
+| Widerruf, Storno durch die Familie, Anfrage zur Abmeldung | WordPress | sofort, eine Mail an die Familie mit Datum und Uhrzeit, eine an das Team |
 | Störung | WordPress | ab dem dritten Fehler in Folge, höchstens alle 6 Stunden. Sofort, wenn etwas endgültig nicht zugestellt wurde |
 
 Geschwister aus einer gemeinsamen Anmeldung bekommen bei gleichem Stand eine gemeinsame Mail. Jede Mail wird genau einmal verschickt. Wird eine Anmeldung storniert und wieder aktiviert, gibt es eine neue Bestätigung. Schlägt der Versand fehl, folgen bis zu 7 weitere Versuche. Bricht PHP mitten im Versand ab, wird nach einer Stunde neu gesendet; nur in diesem seltenen Fall ist eine doppelte Mail möglich.
@@ -153,7 +169,7 @@ add_filter( 'lranm_mail_template', function ( $tpl, $type ) {
 }, 10, 2 );
 ```
 
-Arten: `pending`, `waitlist`, `confirmed`, `cancelled`, `paid`, `changed`, `merge`. Platzhalter: `{kind}`, `{veranstaltung}`, `{details}`, `{freigabe}`, `{zahlung}`, `{aenderungen}`, `{link}`, `{kontakt}`, `{hinweis}`, `{absender}`.
+Arten: `pending`, `waitlist`, `confirmed`, `cancelled`, `paid`, `changed`, `check`, `merge`. Platzhalter: `{kind}`, `{veranstaltung}`, `{details}`, `{freigabe}`, `{zahlung}`, `{aenderungen}`, `{link}`, `{pruefen}`, `{familie}`, `{widerruf}`, `{kontakt}`, `{hinweis}`, `{absender}`.
 
 Für zuverlässige Zustellung ein SMTP-Plugin verwenden.
 
@@ -165,13 +181,15 @@ Eigene Tabellen statt Custom Post Type: Veranstaltungen werden nicht in WordPres
 | --- | --- |
 | `lranm_events` | Kopie der veröffentlichten Veranstaltungen, stabile `remote_id` |
 | `lranm_registrations` | Anmelde-ID, Veranstaltung, Nextcloud-ID, Name, E-Mail, Status, Ticket, Preis, Zahlungsreferenz, Mail-Status |
+| `lranm_notices` | Widerrufe und Abmeldungen, verschlüsselt, nur bis die E-Mails verschickt sind |
 | `lranm_limits` | Rate-Limits, nur Hashes |
 
 ## Datenschutz
 
 - **Dauerhaft in WordPress:** nur die Felder oben. Löschung nach Veranstaltungsende plus Aufbewahrungsfrist. Veranstaltungen ohne Datum: ein Jahr nach der Anmeldung.
 - **Vollständige Angaben:** liegen verschlüsselt in WordPress, bis Nextcloud geantwortet hat, normalerweise wenige Sekunden. Bei einem Ausfall höchstens 3 Tage. Der betriebliche Grund: Sonst ginge die Anmeldung verloren.
-- **Während des Ausfüllens:** Die Angaben und Tokens liegen bis zu 2 Stunden verschlüsselt in einem Transient. Der Browser hat nur eine zufällige Kennung im HttpOnly-Cookie. Für die Datenschutzerklärung: Die Cookies `lranm_flow` und `lranm_merge` sind technisch notwendig.
+- **Während des Ausfüllens:** Die Angaben und Tokens liegen bis zu 2 Stunden verschlüsselt in einem Transient. Der Browser hat nur eine zufällige Kennung im HttpOnly-Cookie. Für die Datenschutzerklärung: Die Cookies `lranm_flow`, `lranm_merge` und `lranm_familie` sind technisch notwendig.
+- **Familienseite:** Die Daten kommen bei jedem Aufruf aus Nextcloud und werden in WordPress nicht gespeichert. Der Link in den E-Mails enthält die Anmelde-ID und zeigt ohne Code nur eine verdeckte E-Mail-Adresse.
 - **Auskunft und Löschung:** Die WordPress-Werkzeuge „Personenbezogene Daten exportieren/löschen“ erfassen die lokalen Daten. Die eigentlichen Daten müssen in Nextcloud gelöscht werden.
 - **Zugriffsprotokoll:** Der Link zur Zusammenführung enthält einen Token und steht deshalb einmal im Zugriffsprotokoll des Webservers. Das Protokoll kurz aufbewahren oder den Parameter `lranm_merge` dort ausschließen.
 - **Deinstallation:** Beim Löschen des Plugins werden Tabellen und Einstellungen entfernt.

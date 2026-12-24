@@ -140,3 +140,5 @@
 	.lranm-about { grid-column: 1; grid-row: 1; }
 	.is-over .lranm-about { grid-column: 1; grid-row: 2; }
 }
+.lranm-own { display: flex; flex-wrap: wrap; gap: .4rem 1.25rem; margin-block: 2rem 0; }
+.lranm-own a { color: inherit; text-decoration: underline; text-underline-offset: .2em; }

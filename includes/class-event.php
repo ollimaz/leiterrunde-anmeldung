@@ -308,6 +308,16 @@ final class Event {
 		return ( new \DateTimeImmutable( $date . ' 23:59:59', wp_timezone() ) )->getTimestamp();
 	}
 
+	/** Ab wann Familien vor der Veranstaltung ihre Daten prüfen sollen (9 Uhr), oder null. */
+	public static function check_from( array $event, ?int $now = null ): ?int {
+		$days = (int) Settings::get( 'mail_check_days' );
+		if ( $days < 1 || 'published' !== $event['status'] || ! Input::is_date( $event['start_date'] ) || $event['start_date'] <= wp_date( 'Y-m-d', $now ?? time() ) ) {
+			return null;
+		}
+		$from = ( new \DateTimeImmutable( $event['start_date'] . ' 09:00', wp_timezone() ) )->modify( "-{$days} days" )->getTimestamp();
+		return $from <= ( $now ?? time() ) ? $from : null;
+	}
+
 	/** Der letzte Tag gehört noch dazu. */
 	public static function is_over( array $event ): bool {
 		return max( $event['start_date'], $event['end_date'] ) < self::today();

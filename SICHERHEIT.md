@@ -85,3 +85,21 @@ Statt WordPress-Nonces schützen eine Herkunftsprüfung und SameSite-Cookies vor
 - Sperrt die Website die REST-API für nicht angemeldete Personen (401), nimmt das Plugin nur `leiterrunde-anmeldung/v1/` davon aus. Alle anderen Adressen bleiben gesperrt.
 - Die Signaturprüfung von `/event` und die Prüfung der Formularaufrufe laufen danach unverändert.
 - Antworten mit 403 (Firewall, IP-Sperre, ungültiger Nonce) hebt das Plugin nie auf.
+
+## Familienseite und Widerruf (seit 3.9.0)
+
+| Anforderung | Umsetzung | Nachweis |
+| --- | --- | --- |
+| Daten nur mit Code aus dem gespeicherten Postfach. Nextcloud signiert den Zugang mit einem Schlüssel, den die Website nicht kennt | `Family`, App: `FamilyProfileService` | Tests der App |
+| Bekannte und unbekannte Adressen: gleiche Antwort, gleiche Dauer | `Family::send_code`, `pad` | Dauer: Code |
+| 4 Codes je Adresse und Stunde, 5 Versuche je Code | `Family` | Test 25b |
+| Namen und E-Mail-Adresse lassen sich auch mit veränderten Formularen nicht ändern | `Family::save`, App | Test 25c |
+| Änderungen nur mit CSRF-Token und von der eigenen Seite, nie gegen einen veralteten Stand | `Family::post` | Test 25, 25c |
+| Kennung wechselt nach dem Code, Cookie HttpOnly und SameSite Strict | `Flow` | Browser |
+| Keine Skripte, keine fremden Inhalte, kein Einbetten, kein Cache | `Sheet::serve` | Browser |
+| Link in E-Mails öffnet nichts und löst nichts aus | `Family::link` | Test 27 |
+| Widerruf storniert nichts selbst und verrät keine Anmeldung | `Withdrawal` | Test 26 |
+| Widerruf geht bei gestörtem Mailversand nicht verloren | `Withdrawal::record` | Test 26 |
+| Empfangsbestätigung taugt nicht für Spam: keine Links in Namen, 5 je Adresse und Tag | `Withdrawal::post` | Test 26 |
+
+Restrisiko: Wer das Postfach der Familie lesen kann, kommt auch an die Daten.

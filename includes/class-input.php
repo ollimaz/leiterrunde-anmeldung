@@ -49,6 +49,10 @@ final class Input {
 		return mb_strlen( $v ) > $max ? null : $v;
 	}
 
+	public static function has_link( string $v ): bool {
+		return 1 === preg_match( '/[:\/\\\\@<>{}]|[\p{L}\d]\.[a-z]{2,}/u', $v );
+	}
+
 	/** @return array{0:array,1:array} [Werte, Fehler] */
 	public static function child( array $in ): array {
 		$err = array();
@@ -57,7 +61,7 @@ final class Input {
 			$v = self::text( $in[ 'child_' . $k ] ?? null, self::LIMITS[ $k ] );
 			if ( null === $v || '' === $v || ! preg_match( '/\p{L}/u', $v ) ) {
 				$err[ 'child_' . $k ] = __( 'Bitte ausfüllen.', 'leiterrunde-anmeldung' );
-			} elseif ( preg_match( '/[:\/\\\\@<>{}]|[\p{L}\d]\.[a-z]{2,}/u', $v ) ) {
+			} elseif ( self::has_link( $v ) ) {
 				// Der Name steht in E-Mails. Links darin wären ein Spam-Versandweg.
 				$err[ 'child_' . $k ] = __( 'Bitte nur den Namen eingeben.', 'leiterrunde-anmeldung' );
 			}

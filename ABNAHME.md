@@ -20,3 +20,6 @@ Diese Punkte sind noch **offen**. Sie brauchen eine Nextcloud mit `family_verify
 - [ ] Mehrdeutige Suche: Hinweis auf das Team.
 - [ ] Zusammenführung: Mail an die eingegebene Adresse, Zusammenführung erst nach Bestätigung.
 - [ ] Secret und vollständige gespeicherte Adresse sind weder in HTML, JavaScript, REST-Antworten noch Logs zu finden.
+- [ ] Familienseite: Code kommt an, Änderung steht danach in Nextcloud bei der Familie.
+- [ ] Anmeldung auf der Familienseite storniert: in Nextcloud storniert, je eine E-Mail an Familie und Team.
+- [ ] „Vertrag widerrufen“: Empfangsbestätigung und E-Mail an das Team kommen an.

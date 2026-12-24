@@ -11,7 +11,7 @@
  * @package LeiterrundeAnmeldung
  */
 
-use LeiterrundeAnmeldung\{Admin, Changes, ClientIp, EventList, Page, Client, Controller, Crypto, Db, Diagnostics, Event, Flow, Flyer, Form, Input, Live, Merge, Poller, Redactor, RateLimiter, Registrar, Settings, Ticket};
+use LeiterrundeAnmeldung\{Admin, Changes, ClientIp, EventList, Family, Mailer, Page, Client, Controller, Crypto, Db, Diagnostics, Event, Flow, Flyer, Form, Input, Live, Merge, Poller, Redactor, RateLimiter, Registrar, Settings, Ticket, Withdrawal};
 
 if ( ! defined( 'WP_CLI' ) || ! WP_CLI ) {
 	exit;
@@ -97,7 +97,7 @@ final class Lranm_Tests {
 	public static function reset(): void {
 		global $wpdb;
 		self::delete_pages();
-		foreach ( array( 'events', 'registrations', 'limits' ) as $t ) {
+		foreach ( array( 'events', 'registrations', 'limits', 'notices' ) as $t ) {
 			$wpdb->query( 'DROP TABLE IF EXISTS ' . Db::table( $t ) );
 		}
 		Db::install();
@@ -125,7 +125,7 @@ final class Lranm_Tests {
 	public static function teardown(): void {
 		global $wpdb;
 		self::delete_pages();
-		foreach ( array( 'events', 'registrations', 'limits' ) as $t ) {
+		foreach ( array( 'events', 'registrations', 'limits', 'notices' ) as $t ) {
 			$wpdb->query( 'DROP TABLE IF EXISTS ' . Db::table( $t ) );
 		}
 		self::clear_flyers();
@@ -1762,6 +1762,220 @@ final class Lranm_Tests {
 		self::ok( str_contains( self::sent( 'bestätigt' )[0]['message'], 'Verwendungszweck: EVT3-REG' ), 'Jetzt mit Zahlungsangaben' );
 		self::same( 422, self::push( self::event_payload( array( 'registration' => array( 'confirmation' => 'x' ) ) ) )->get_status(), 'Unbekannter Wert' );
 		self::ok( ! Event::is_manual( Db::event( self::make_event() ) ), 'Ohne Angabe automatisch' );
+	}
+
+	/* ---------------------------------------------------------- Familienseite */
+
+	private static function family( array $reg = array(), array $over = array() ): array {
+		$reg += array( 'ref' => str_repeat( 'a', 32 ), 'id' => '', 'title' => 'Zeltlager', 'start_date' => '2099-07-24', 'end_date' => '2099-07-31', 'location' => 'Musterstadt', 'status' => 'active', 'waitlisted' => false, 'can_cancel' => true, 'cancel_until' => '2099-01-07', 'price' => 25.0, 'payment_state' => 'open', 'payment_ref' => 'EVT3-REG' );
+		return $over + array(
+			'ref' => 'fam1', 'version' => 'v1', 'name' => 'Max <b>Muster', 'email' => 'max@example.org', 'mobile' => '0170 1', 'phone' => '', 'street' => 'Weg', 'house_number' => '1', 'zip' => '12345', 'city' => 'Stadt',
+			'emergency_contacts' => array( array( 'ref' => 'c1', 'name' => 'Oma', 'masked_phone' => '**67' ), array( 'ref' => 'c2', 'name' => 'Opa', 'masked_phone' => '**68' ) ),
+			'children' => array( array( 'first_name' => 'Emma', 'last_name' => 'Muster', 'birthdate' => '2016-03-02', 'registrations' => array( $reg ) ) ),
+		);
+	}
+
+	/** Nächster Seitenaufruf: Das Cookie steht erst dann in der Anfrage. */
+	private static function family_nc( array $over = array(), array $reg = array() ): void {
+		$f = self::family( $reg );
+		self::nc( $over + array(
+			'profile_code'   => array( 200, array( 'ok' => true, 'challenge_token' => 'ch.tok', 'expires_at' => time() + 900 ) ),
+			'profile_open'   => array( 200, array( 'ok' => true, 'session_token' => 'se.tok', 'expires_at' => time() + 3600 ) ),
+			'profile_show'   => array( 200, array( 'ok' => true, 'families' => array( $f ) ) ),
+			'profile_update' => array( 200, array( 'ok' => true, 'families' => array( $f ) ) ),
+		) );
+	}
+
+	private static function family_open(): string {
+		Settings::set_nc_features( array( 'family_profile', 'registration_changes' ) );
+		add_filter( 'lranm_family_pad_us', '__return_zero' );
+		Family::post( array( Family::ACTION => 'code', 'guardian_email' => 'Max@example.org' ) );
+		$res = Family::post( array( Family::ACTION => 'verify', 'code' => 'abcd-2345' ) );
+		self::ok( isset( $res['to'] ), 'Zugang mit Code' );
+		return Flow::load( Flow::FAMILY_COOKIE )->data['csrf'] ?? '';
+	}
+
+	public static function test_25_family_access(): void {
+		self::same( 503, Family::get( array() )['http'], 'Ältere App: Seite nicht verfügbar' );
+		self::family_nc();
+		Settings::set_nc_features( array( 'family_profile' ) );
+		self::ok( str_contains( Family::get( array() )['html'], 'guardian_email' ), 'Zuerst die Adresse' );
+		self::same( 422, Family::post( array( Family::ACTION => 'code', 'guardian_email' => 'x' ) )['http'], 'Ungültige Adresse' );
+		$_SERVER['HTTP_SEC_FETCH_SITE'] = 'cross-site';
+		self::same( 400, Family::post( array( Family::ACTION => 'code', 'guardian_email' => 'max@example.org' ) )['http'], 'Fremde Seite' );
+		unset( $_SERVER['HTTP_SEC_FETCH_SITE'] );
+		self::same( array(), self::calls( 'profile_code' ), 'Bis hier nichts gesendet' );
+
+		$csrf = self::family_open();
+		self::same( 'max@example.org', self::calls( 'profile_code' )[0]['body']['profile']['email'], 'Adresse klein geschrieben' );
+		$flow = Flow::load( Flow::FAMILY_COOKIE );
+		self::ok( ! isset( $flow->data['challenge'], $flow->data['email'] ), 'Adresse und Challenge vergessen' );
+		$html = Family::get( array() )['html'];
+		self::ok( str_contains( $html, 'Max &lt;b&gt;Muster' ) && ! str_contains( $html, '<b>' ), 'Namen maskiert' );
+		self::ok( str_contains( $html, 'Emma Muster' ) && str_contains( $html, '**67' ) && str_contains( $html, 'EVT3-REG' ), 'Daten sichtbar' );
+		self::ok( ! str_contains( $html, 'se.tok' ) && ! str_contains( $html, 'ch.tok' ), 'Kein Token auf der Seite' );
+
+		self::same( 403, Family::post( array( Family::ACTION => 'save', 'csrf' => 'falsch', 'part' => 'contact' ) )['http'], 'Falsches CSRF-Token' );
+		self::same( array(), self::calls( 'profile_update' ), 'Nichts geändert' );
+		self::ok( str_contains( Family::get( array() )['html'], 'guardian_email' ), 'Danach ist der Zugang zu' );
+
+		$csrf = self::family_open();
+		Family::post( array( Family::ACTION => 'close', 'csrf' => $csrf ) );
+		self::ok( str_contains( Family::get( array() )['html'], 'guardian_email' ), 'Beendet' );
+		self::family_open();
+		self::family_nc( array( 'profile_show' => array( 403, array( 'ok' => false, 'error' => 'invalid or expired profile session' ) ) ) );
+		self::same( 403, Family::get( array() )['http'], 'In Nextcloud abgelaufen' );
+		self::same( null, Flow::load( Flow::FAMILY_COOKIE ), 'Lokal auch' );
+	}
+
+	public static function test_25b_family_limits(): void {
+		Settings::set_nc_features( array( 'family_profile' ) );
+		add_filter( 'lranm_family_pad_us', '__return_zero' );
+		self::family_nc( array( 'profile_open' => array( 403, array( 'ok' => false, 'error' => 'invalid or expired verification code' ) ) ) );
+		$code = static fn() => Family::post( array( Family::ACTION => 'code', 'guardian_email' => 'max@example.org' ) );
+		$code();
+		for ( $i = 0; $i < 5; $i++ ) {
+			self::same( 403, Family::post( array( Family::ACTION => 'verify', 'code' => 'ABCD2345' ) )['http'], 'Falscher Code' );
+		}
+		self::same( 429, Family::post( array( Family::ACTION => 'verify', 'code' => 'ABCD2345' ) )['http'], 'Höchstens fünf Versuche je Code' );
+		self::same( 5, count( self::calls( 'profile_open' ) ), 'Sechster Versuch erreicht Nextcloud nicht' );
+		$code();
+		$code();
+		$code();
+		$_SERVER['REMOTE_ADDR'] = '203.0.113.77';
+		self::same( 429, $code()['http'], 'Höchstens vier Codes je Adresse und Stunde, auch von anderswo' );
+		self::same( 4, count( self::calls( 'profile_code' ) ), 'Fünfter Code nicht angefordert' );
+	}
+
+	public static function test_25c_family_edit(): void {
+		self::family_nc();
+		$csrf = self::family_open();
+		$save = array( Family::ACTION => 'save', 'csrf' => $csrf, 'familie' => 0, 'version' => 'v1' );
+		$sent = static fn() => array_column( array_column( array_column( self::calls( 'profile_update' ), 'body' ), 'profile' ), 'change' );
+		self::same( 422, Family::post( $save + array( 'part' => 'contact', 'guardian_mobile' => 'abc' ) )['http'], 'Telefonnummer geprüft' );
+		Family::post( $save + array( 'part' => 'contact', 'guardian_mobile' => '0171 7654321', 'guardian_phone' => '', 'guardian_name' => 'Neu', 'guardian_email' => 'neu@example.org' ) );
+		self::same( array( 'family' => 'fam1', 'version' => 'v1', 'contact' => array( 'mobile' => '0171 7654321', 'phone' => '' ) ), $sent()[0], 'Name und E-Mail gehen nie mit' );
+		self::ok( str_contains( Family::get( array() )['html'], 'Gespeichert' ), 'Bestätigung' );
+		Family::post( $save + array( 'part' => 'add', 'emergency_name_0' => 'Tante', 'emergency_phone_0' => '02361 123456' ) );
+		self::same( array( 'name' => 'Tante', 'phone' => '02361 123456' ), $sent()[1]['add_emergency_contact'], 'Notfallkontakt' );
+		Family::post( $save + array( 'part' => 'remove', 'n' => 1 ) );
+		self::same( 'c2', $sent()[2]['remove_emergency_contact'], 'Entfernt' );
+		Family::post( array( 'version' => 'alt', 'part' => 'address' ) + $save );
+		self::same( 3, count( $sent() ), 'Veralteter Stand überschreibt nichts' );
+		self::ok( str_contains( Family::get( array() )['html'], 'in der Zwischenzeit' ), 'Hinweis dazu' );
+		self::same( array(), self::$mails, 'Ändern schickt keine E-Mail' );
+	}
+
+	public static function test_25d_family_cancel(): void {
+		$e = self::ticket_event();
+		self::register_unknown( $e, self::created( array( 'status' => 'active', 'payment_ref' => 'EVT3-REG', 'ticket' => 'regular', 'price' => 25.0 ) ) );
+		$id   = self::only_reg()['reg_id'];
+		$ref  = str_repeat( 'a', 32 );
+		$_SERVER['REMOTE_ADDR'] = '203.0.113.9';
+		self::family_nc( array(), array( 'id' => $id, 'payment_state' => 'paid' ) );
+		$csrf = self::family_open();
+		$save = array( Family::ACTION => 'save', 'csrf' => $csrf, 'part' => 'cancel', 'familie' => 0, 'version' => 'v1', 'anmeldung' => $ref );
+		self::ok( str_contains( Family::get( array( 'aendern' => 'cancel', 'anmeldung' => $ref ) )['html'], 'sofort storniert' ), 'Erst nachfragen' );
+		self::same( array(), self::calls( 'profile_update' ), 'Ansehen storniert nicht' );
+		Family::post( $save + array( 'weg' => 'ask' ) );
+		self::same( array(), self::calls( 'profile_update' ), 'Anderer Weg als angezeigt: nichts' );
+		self::$mails = array();
+		Family::post( $save + array( 'weg' => 'self' ) );
+		self::same( $ref, self::calls( 'profile_update' )[0]['body']['profile']['change']['cancel_registration'] ?? '', 'Storniert' );
+		self::same( 'cancelled', self::only_reg()['status'], 'Auch hier storniert' );
+		self::same( array( 'max@example.org', 'team@example.org' ), array_column( self::$mails, 'to' ), 'Familie und Team informiert' );
+		self::ok( preg_match( '/Eingegangen: \d\d\.\d\d\.\d{4} um \d\d:\d\d:\d\d Uhr/', self::$mails[0]['message'] ) && str_contains( self::$mails[1]['message'], 'Rückzahlung' ), 'Mit Zeitpunkt, Team weiß von der Zahlung' );
+		self::changes( array( 'id' => $id, 'event_id' => $e, 'status' => 'cancelled' ) );
+		self::same( 2, count( self::$mails ), 'Keine zweite Storno-Mail' );
+
+		self::family_nc( array(), array( 'can_cancel' => false ) );
+		self::$http = array();
+		self::ok( str_contains( Family::get( array() )['html'], 'Abmeldung anfragen' ), 'Nach 14 Tagen nur anfragen' );
+		Family::post( $save + array( 'weg' => 'self' ) );
+		Family::post( $save + array( 'weg' => 'ask' ) );
+		self::same( array(), self::calls( 'profile_update' ), 'Anfrage storniert nichts' );
+		self::same( 1, count( self::sent( 'Abmeldung angefragt' ) ), 'Team bekommt die Anfrage' );
+	}
+
+	public static function test_26_withdrawal(): void {
+		$e = self::ticket_event();
+		self::register_unknown( $e, self::created( array( 'status' => 'active' ) ) );
+		$r           = self::only_reg();
+		self::$mails = array();
+		self::$http  = array();
+		$in          = array( 'w_name' => 'Max Muster', 'w_email' => $r['email'], 'w_event' => $e, 'w_child' => $r['child_name'] );
+		self::ok( str_contains( Withdrawal::get( array() )['html'], 'Widerruf bestätigen' ), 'Knopf wie im Gesetz' );
+		self::same( 422, Withdrawal::post( array( 'w_name' => 'Kauf auf spam.example' ) + $in )['http'], 'Keine Links in E-Mails' );
+		self::same( array(), self::$mails, 'Noch keine E-Mail' );
+
+		$known   = Withdrawal::post( $in );
+		self::same( 'active', self::only_reg()['status'], 'Storniert nicht selbst' );
+		self::ok( str_contains( self::sent( 'Widerruf: ' )[0]['message'], 'Dazu passt die Anmeldung' ), 'Hinweis für das Team' );
+		self::ok( str_contains( self::sent( 'Widerruf erhalten' )[0]['message'], 'Eingegangen: ' ), 'Empfangsbestätigung mit Zeitpunkt' );
+		$unknown = Withdrawal::post( array( 'w_email' => 'fremd@example.org' ) + $in );
+		$plain   = static fn( $v ) => preg_replace( array( '/\d\d:\d\d:\d\d/', '/fremd@example\.org/' ), array( '', $r['email'] ), $v['html'] );
+		self::same( $plain( $known ), $plain( $unknown ), 'Seite verrät nicht, ob es die Anmeldung gibt' );
+		self::ok( str_contains( self::sent( 'Widerruf: ' )[1]['message'], 'keine passende Anmeldung' ), 'Team wird gewarnt' );
+		self::same( array(), self::$http, 'Nextcloud wird nicht gefragt' );
+		self::same( array(), Db::notices_due( PHP_INT_MAX ), 'Danach nichts mehr gespeichert' );
+
+		// Mailserver gestört: Der Widerruf bleibt, bis er beim Team ist.
+		self::$mails   = array();
+		self::$mail_ok = false;
+		self::same( 200, Withdrawal::post( $in )['http'], 'Trotzdem angenommen' );
+		$row = Db::notices_due( PHP_INT_MAX )[0];
+		self::ok( ! str_contains( $row['payload_enc'], 'Max' ), 'Verschlüsselt gespeichert' );
+		self::$mail_ok = true;
+		Db::notice_update( (int) $row['id'], array( 'next_at' => 0 ) );
+		Withdrawal::dispatch_due( time() + 5 );
+		Withdrawal::dispatch_due( time() + 5 );
+		self::same( 2, count( self::$mails ), 'Beide E-Mails nachgeholt, je einmal' );
+		self::same( array(), Db::notices_due( PHP_INT_MAX ), 'Und gelöscht' );
+		Withdrawal::post( $in );
+		Withdrawal::post( $in );
+		Withdrawal::post( $in );
+		self::same( 429, Withdrawal::post( $in )['http'], 'Postfach lässt sich nicht fluten' );
+
+		self::ok( str_contains( Page::html( Db::event( $e ) ), 'Vertrag widerrufen' ), 'Link bei der Veranstaltung' );
+		self::$opts[ Settings::OPTION ]['withdraw_label'] = 'Anmeldung widerrufen';
+		self::same( 'Anmeldung widerrufen', Withdrawal::get( array() )['title'], 'Beschriftung einstellbar' );
+		self::$opts[ Settings::OPTION ]['withdraw_label'] = '';
+		self::ok( ! str_contains( Page::html( Db::event( $e ) ), 'widerrufen' ), 'Abschaltbar' );
+	}
+
+	public static function test_27_check_mail(): void {
+		$start = wp_date( 'Y-m-d', time() + 5 * DAY_IN_SECONDS );
+		$e     = self::ticket_event( array( 'start_date' => $start, 'end_date' => $start, 'reg_deadline' => null, 'presale' => null ) );
+		self::register_unknown( $e, self::created( array( 'status' => 'active' ) ) );
+		$id = self::only_reg()['reg_id'];
+		$go = static function ( array $row ) use ( $id ): int {
+			Db::reg_update( $id, $row + array( 'mail_check' => 0, 'mail_next_at' => 0 ) );
+			self::$mails = array();
+			Mailer::dispatch_due( time() + 5 );
+			Mailer::dispatch_due( time() + 5 );
+			return count( self::sent( 'Stimmen eure Daten noch' ) );
+		};
+		$old = array( 'created_at' => time() - 20 * DAY_IN_SECONDS );
+		self::same( 0, $go( $old ), 'Ältere App ohne Familienseite: keine E-Mail' );
+		Settings::set_nc_features( array( 'family_profile' ) );
+		self::same( 1, $go( $old ), 'Genau eine E-Mail' );
+		$text = self::$mails[0]['message'];
+		self::ok( str_contains( $text, Family::link( $id ) ) && ! str_contains( $text, '{' ), 'Mit Link, ohne Platzhalter' );
+		self::same( 0, $go( array( 'created_at' => time() ) ), 'Gerade erst angemeldet: keine' );
+		self::same( 0, $go( $old + array( 'status' => 'cancelled', 'mail_cancelled' => 2 ) ), 'Storniert: keine' );
+		self::$opts[ Settings::OPTION ]['mail_check_days'] = 0;
+		self::same( 0, $go( $old + array( 'status' => 'active' ) ), 'Abschaltbar' );
+
+		$link = explode( Family::LINK . '=', Family::link( $id ) )[1];
+		$html = Family::get( array( Family::LINK => $link ) )['html'];
+		self::ok( str_contains( $html, '***' ) && ! str_contains( $html, self::only_reg()['email'] ), 'Link zeigt nur die verdeckte Adresse' );
+		self::same( array(), self::calls( 'profile_code' ), 'Öffnen schickt noch keinen Code' );
+		self::family_nc();
+		add_filter( 'lranm_family_pad_us', '__return_zero' );
+		Family::post( array( Family::ACTION => 'code', 'guardian_email' => 'andere@example.org' ) );
+		self::ok( str_contains( Family::get( array( Family::LINK => $link ) )['html'], '***' ), 'Link gilt auch, wenn noch ein alter Code offen ist' );
+		self::$opts[ Settings::OPTION ]['mail_check_days'] = 7;
+		self::ok( str_contains( Family::get( array( Family::LINK => $link . '0' ) )['html'], 'guardian_email' ), 'Veränderter Link: Adresse eingeben' );
 	}
 
 	public static function test_21_age(): void {

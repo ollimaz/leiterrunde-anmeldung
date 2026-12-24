@@ -17,7 +17,7 @@ final class Mailer {
 
 	/** Alle fälligen Mails einer Anmeldung senden. */
 	public static function dispatch( string $reg_id ): void {
-		foreach ( array( 'pending', 'waitlist', 'confirmed', 'cancelled', 'paid', 'changed', 'merge' ) as $type ) {
+		foreach ( array( 'pending', 'waitlist', 'confirmed', 'cancelled', 'paid', 'changed', 'check', 'merge' ) as $type ) {
 			$row = Db::reg( $reg_id );
 			if ( $row && self::wanted( $type, $row ) && (int) $row['mail_next_at'] <= time() ) {
 				self::send_once( $type, $row );
@@ -32,6 +32,15 @@ final class Mailer {
 				break;
 			}
 			self::dispatch( $row['reg_id'] );
+		}
+		foreach ( Family::enabled() ? Db::events() : array() as $event ) {
+			$from = Event::check_from( $event );
+			foreach ( null === $from ? array() : Db::regs_check_due( $event['remote_id'], $from, time(), 50 ) as $row ) {
+				if ( time() > $until ) {
+					return;
+				}
+				self::dispatch( $row['reg_id'] );
+			}
 		}
 	}
 
@@ -52,6 +61,11 @@ final class Mailer {
 				return 'active' === $row['status'] && 'paid' === $row['payment_state'];
 			case 'changed':
 				return in_array( $row['status'], array( 'active', 'pending' ), true ) && null !== $row['change_from'] && (int) $row['change_due_at'] <= time();
+			case 'check':
+				// Wer sich erst danach angemeldet hat, hat die Daten gerade erst eingegeben.
+				$event = 'active' === $row['status'] && Family::enabled() ? Db::event( $row['event_remote_id'] ) : null;
+				$from  = $event ? Event::check_from( $event ) : null;
+				return null !== $from && (int) $row['created_at'] <= $from;
 			default:
 				return null !== $row['merge_enc'];
 		}
@@ -80,7 +94,12 @@ final class Mailer {
 		Db::reg_update( $id, array( 'mail_next_at' => time() + self::LEASE ) );
 		// Geschwister derselben Buchung mit gleichem Stand kommen in dieselbe Mail.
 		$rows = array( $row );
-		foreach ( 'merge' === $type ? array() : Db::regs_by_booking( $row['booking_id'] ) as $other ) {
+		$others = 'merge' === $type ? array() : Db::regs_by_booking( $row['booking_id'] );
+		if ( 'check' === $type ) {
+			// Eine Mail je Familie, auch bei getrennt angemeldeten Geschwistern.
+			$others = array_filter( Db::regs_by_event( $row['event_remote_id'] ), static fn( $r ) => mb_strtolower( $r['email'] ) === mb_strtolower( $row['email'] ) );
+		}
+		foreach ( $others as $other ) {
 			if ( $other['reg_id'] !== $id && self::wanted( $type, $other ) && 0 === (int) $other[ $column ] && (int) $other['mail_next_at'] <= time()
 				&& Db::reg_claim( $other['reg_id'], $column, 0, 1 ) ) {
 				Db::reg_update( $other['reg_id'], array( 'mail_next_at' => time() + self::LEASE ) );
@@ -135,7 +154,7 @@ final class Mailer {
 		 * Vorlage anpassen.
 		 *
 		 * @param array  $tpl  subject und body mit Platzhaltern.
-		 * @param string $type pending | waitlist | confirmed | cancelled | paid | changed | merge.
+		 * @param string $type pending | waitlist | confirmed | cancelled | paid | changed | check | merge.
 		 */
 		$tpl = (array) apply_filters( 'lranm_mail_template', $tpl, $type );
 		return self::mail( $row['email'], strtr( (string) $tpl['subject'], $vars ), strtr( (string) $tpl['body'], $vars ) );
@@ -167,6 +186,9 @@ final class Mailer {
 			'{mitglied}'      => array_filter( array_column( $rows, 'member_pending' ) ) ? Form::member_note() . "\n\n" : '',
 			'{zahlung}'       => self::payment_text( $rows, $event ),
 			'{aenderungen}'   => self::changes_text( $rows, $event ),
+			'{pruefen}'       => $rows ? Family::link( $rows[0]['reg_id'] ) : Family::url(),
+			'{familie}'       => $rows && Family::enabled() ? __( 'Eure Daten und Anmeldungen ansehen oder ändern:', 'leiterrunde-anmeldung' ) . "\n" . Family::link( $rows[0]['reg_id'] ) . "\n\n" : '',
+			'{widerruf}'      => '' !== Withdrawal::label() ? Withdrawal::label() . ":\n" . Withdrawal::url( $event['remote_id'] ) . "\n\n" : '',
 			'{kontakt}'       => '' !== $contact
 				/* translators: %s: E-Mail-Adresse */
 				? sprintf( __( 'Fragen? Schreib uns an %s.', 'leiterrunde-anmeldung' ), $contact )
@@ -263,7 +285,7 @@ final class Mailer {
 					'body'    => $hello
 						. __( 'wir haben die Anmeldung für {kind} erhalten. Der Platz ist noch nicht bestätigt.', 'leiterrunde-anmeldung' ) . "\n\n"
 						. "{details}\n\n{freigabe}\n\n"
-						. __( 'Du bekommst dann eine weitere E-Mail. Bis dahin musst du nichts tun.', 'leiterrunde-anmeldung' ) . "\n\n" . $end,
+						. __( 'Du bekommst dann eine weitere E-Mail. Bis dahin musst du nichts tun.', 'leiterrunde-anmeldung' ) . "\n\n{familie}{widerruf}" . $end,
 				);
 			case 'waitlist':
 				return array(
@@ -271,14 +293,14 @@ final class Mailer {
 					'body'    => $hello
 						. __( 'wir haben die Anmeldung für {kind} erhalten. Alle Plätze sind vergeben, deshalb steht die Anmeldung auf der Warteliste.', 'leiterrunde-anmeldung' ) . "\n\n"
 						. "{details}\n\n{mitglied}"
-						. __( 'Wird ein Platz frei, bekommst du eine weitere E-Mail. Bis dahin ist nichts zu bezahlen und du musst nichts tun.', 'leiterrunde-anmeldung' ) . "\n\n" . $end,
+						. __( 'Wird ein Platz frei, bekommst du eine weitere E-Mail. Bis dahin ist nichts zu bezahlen und du musst nichts tun.', 'leiterrunde-anmeldung' ) . "\n\n{familie}{widerruf}" . $end,
 				);
 			case 'confirmed':
 				return array(
 					'subject' => __( 'Anmeldung bestätigt: {veranstaltung}', 'leiterrunde-anmeldung' ),
 					'body'    => $hello
 						. __( '{nachgerueckt}die Anmeldung für {kind} ist bestätigt.', 'leiterrunde-anmeldung' ) . "\n\n"
-						. "{details}\n\n{zahlung}" . $end,
+						. "{details}\n\n{zahlung}{familie}{widerruf}" . $end,
 				);
 			case 'paid':
 				return array(
@@ -291,7 +313,17 @@ final class Mailer {
 					'subject' => __( 'Änderung: {veranstaltung}', 'leiterrunde-anmeldung' ),
 					'body'    => $hello
 						. __( 'bei der Anmeldung für {kind} hat sich etwas geändert.', 'leiterrunde-anmeldung' ) . "\n\n{aenderungen}\n\n"
-						. __( 'Das ist jetzt der aktuelle Stand:', 'leiterrunde-anmeldung' ) . "\n\n{details}\n\n{zahlung}" . $end,
+						. __( 'Das ist jetzt der aktuelle Stand:', 'leiterrunde-anmeldung' ) . "\n\n{details}\n\n{zahlung}{familie}" . $end,
+				);
+			case 'check':
+				return array(
+					'subject' => __( 'Stimmen eure Daten noch? {veranstaltung}', 'leiterrunde-anmeldung' ),
+					'body'    => $hello
+						. __( 'bald geht es los! Angemeldet: {kind}.', 'leiterrunde-anmeldung' ) . "\n\n{details}\n\n"
+						. __( 'Bitte schau kurz nach, ob eure Telefonnummern, die Adresse und die Notfallkontakte noch stimmen. So erreichen wir euch, wenn unterwegs etwas ist.', 'leiterrunde-anmeldung' ) . "\n\n"
+						. __( 'Daten prüfen:', 'leiterrunde-anmeldung' ) . "\n{pruefen}\n\n"
+						. __( 'Dort lässt du dir mit einem Klick einen Code an diese E-Mail-Adresse schicken. Ohne den Code sieht niemand eure Daten.', 'leiterrunde-anmeldung' ) . "\n\n"
+						. __( 'Hat sich etwas an der Gesundheit oder an Allergien geändert, oder kann jemand nicht mitkommen? Dann schreib uns bitte.', 'leiterrunde-anmeldung' ) . "\n\n" . $end,
 				);
 			case 'cancelled':
 				return array(
@@ -331,6 +363,12 @@ final class Mailer {
 		$name = (string) Settings::get( 'sender_name' );
 		$name = '' !== $name ? $name : wp_specialchars_decode( (string) get_option( 'blogname' ), ENT_QUOTES );
 		return trim( (string) preg_replace( '/[\p{Cc}<>"]+/u', ' ', $name ) );
+	}
+
+	/** Bestätigung zu Widerruf oder Abmeldung, an Familie oder Team. */
+	public static function notice( string $to, string $subject, string $body ): bool {
+		$line = trim( (string) preg_replace( '/[\p{Cc}\s]+/u', ' ', $subject ) );
+		return self::mail( $to, $line, $body . "\n\n" . __( 'Viele Grüße', 'leiterrunde-anmeldung' ) . "\n" . self::from_name() . "\n" );
 	}
 
 	private static function mail( string $to, string $subject, string $body ): bool {

@@ -1,5 +1,13 @@
 # Änderungen
 
+## 3.9.0
+
+- Neue Familienseite unter `/meine-familie/`: Eltern sehen ihre Kontaktdaten, Notfallkontakte, Kinder und Anmeldungen und ändern Telefonnummern, Adresse und Notfallkontakte. Ein Konto brauchen sie nicht, Nextcloud schickt einen Code an die gespeicherte E-Mail-Adresse. Alle Daten bleiben in Nextcloud. Name, Geburtsdatum und E-Mail-Adresse ändert nur das Team.
+- Stornieren: Bis 14 Tage nach der Anmeldung stornieren Familien dort selbst. Danach geht eine Anfrage an das Team.
+- Neue Seite „Vertrag widerrufen“ unter `/vertrag-widerrufen/`, ohne Code erreichbar. Die Familie bekommt eine Empfangsbestätigung, das Team eine E-Mail. Storniert wird dabei nichts automatisch. Die Beschriftung ist einstellbar.
+- Neue E-Mail 7 Tage vor der Veranstaltung: Familien prüfen, ob ihre Daten noch stimmen. Die Zahl der Tage ist einstellbar.
+- Familienseite und E-Mail zum Prüfen brauchen die App „Leiterrunde Veranstaltungen“ ab 0.0.22. Der Widerruf geht auch ohne.
+
 ## 3.8.0
 
 - Mehrere Kinder zusammen anmelden: Ist eines davon schon angemeldet, werden die neuen trotzdem angemeldet. Die vorhandene Anmeldung bleibt, wie sie ist, und die Abschlussseite zeigt, wer neu dabei ist.

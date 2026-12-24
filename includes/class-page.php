@@ -296,6 +296,14 @@ final class Page {
 			: '<div class="lranm-signup" id="anmeldung">' . Form::shortcode( array( 'event' => $event['remote_id'], 'compact' => true ) ) . '</div>';
 		$text  = '' !== trim( (string) $event['description'] ) ? wpautop( esc_html( $event['description'] ) ) : '';
 		$html .= '<div class="lranm-about">' . $text . $extra . Flyer::html( $event ) . '</div></div>';
-		return $html . '<p class="lranm-all"><a href="' . esc_url( self::list_url() ) . '">' . esc_html__( 'Alle Veranstaltungen', 'leiterrunde-anmeldung' ) . '</a></p></div>';
+		$own = array();
+		if ( ! $over && Family::enabled() ) {
+			$own[] = '<a href="' . esc_url( Family::url() ) . '">' . esc_html__( 'Eure Daten ansehen und ändern', 'leiterrunde-anmeldung' ) . '</a>';
+		}
+		if ( ! $over && '' !== Withdrawal::label() ) {
+			$own[] = Withdrawal::link( $event['remote_id'] );
+		}
+		$own = $own ? '<p class="lranm-own"><span>' . esc_html__( 'Schon angemeldet?', 'leiterrunde-anmeldung' ) . '</span> ' . implode( ' ', $own ) . '</p>' : '';
+		return $html . $own . '<p class="lranm-all"><a href="' . esc_url( self::list_url() ) . '">' . esc_html__( 'Alle Veranstaltungen', 'leiterrunde-anmeldung' ) . '</a></p></div>';
 	}
 }

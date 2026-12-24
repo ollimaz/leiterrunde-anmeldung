@@ -15,7 +15,7 @@ global $wpdb;
 foreach ( $wpdb->get_col( "SELECT ID FROM {$wpdb->posts} WHERE post_type = 'lranm_event'" ) as $lranm_post ) { // phpcs:ignore WordPress.DB
 	wp_delete_post( (int) $lranm_post, true );
 }
-foreach ( array( 'events', 'registrations', 'limits' ) as $lranm_table ) {
+foreach ( array( 'events', 'registrations', 'limits', 'notices' ) as $lranm_table ) {
 	$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}lranm_{$lranm_table}" ); // phpcs:ignore WordPress.DB
 }
 foreach ( array( 'lranm_settings', 'lranm_db_version', 'lranm_diag', 'lranm_fail_counts', 'lranm_nc_features', 'lranm_changes_cursor', 'lranm_rules_version' ) as $lranm_option ) {
