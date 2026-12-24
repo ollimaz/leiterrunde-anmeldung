@@ -1,5 +1,18 @@
 # Änderungen
 
+## 3.8.0
+
+- Mehrere Kinder zusammen anmelden: Ist eines davon schon angemeldet, werden die neuen trotzdem angemeldet. Die vorhandene Anmeldung bleibt, wie sie ist, und die Abschlussseite zeigt, wer neu dabei ist.
+
+## 3.7.1
+
+- Der Link „Alle Veranstaltungen“ führte nach einem Update auf manchen Websites zur Startseite, bis jemand die Permalinks neu gespeichert hat. Das Plugin richtet seine Adressen jetzt selbst wieder ein.
+- Der Link steht schlicht unter der Liste und nur noch, wenn es dort mehr zu sehen gibt. Die Liste nutzt immer die ganze Breite, auch wenn das Theme Inhalte nebeneinander anordnet oder Listen einrückt.
+
+## 3.7.0
+
+- Liste der Veranstaltungen neu gestaltet: flache Flächen, links das Datum, rechts der Stand der Anmeldung. Auf dem Handy rückt alles eng zusammen. Abstände, Farben und Unterstreichungen des Themes verändern die Liste nicht mehr.
+
 ## 3.6.0
 
 - Notfallkontakte: Personen lassen sich per Knopf hinzufügen und entfernen. Bekannte Familien sehen nach dem Code ihre gespeicherten Kontakte mit Name und den letzten beiden Ziffern der Nummer. Dafür braucht es die App „Leiterrunde Veranstaltungen“ ab 0.0.19.

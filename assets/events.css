@@ -7,6 +7,11 @@
 	--lranm-soft: color-mix(in srgb, currentColor 72%, transparent);
 	font-variant-numeric: tabular-nums;
 }
+/* Maßgeblich ist der Platz der Liste, nicht das Fenster: In schmalen Spalten gilt sonst das breite Layout. */
+/* Die Breite der Liste selbst bestimmt das Theme, darin nutzt alles die ganze Breite. */
+.lranm-list-events { container: lranm-list / inline-size; display: block !important; width: 100%; }
+.lranm-list-events > :is(ol, p, section) { display: block !important; float: none !important; box-sizing: border-box; flex: 0 0 100%; width: 100% !important; max-width: none !important; columns: auto; text-align: start; }
+.lranm-list-events > .lranm-next { display: grid !important; }
 [data-lranm-dark]:is(.lranm-list-events, .lranm-event) { --lranm-accent: #ff9a5a; --lranm-button: #c4540f; }
 /* Breite und Ränder selbst festlegen: Manche Themes lassen breite Inhalte bis an den Fensterrand laufen. */
 .lranm-page { box-sizing: border-box; padding: var(--lranm-top, clamp(4.5rem, 11vw, 9rem)) clamp(1.25rem, 5vw, 4rem) clamp(2rem, 6vw, 4.5rem) !important; }
@@ -18,43 +23,98 @@
 .lranm-list-events a, .lranm-all a { color: inherit; text-decoration: none; }
 .lranm-list-events a:focus-visible, .lranm-all a:focus-visible { outline: 3px solid var(--lranm-accent); outline-offset: 4px; }
 
-/* Manche Themes setzen Bildmaße als style-Attribut, daher !important bei den Vorschaubildern.
- * Kommende: Datum und Titel in derselben Größe, damit man wie in einem Programmheft liest. */
-.lranm-next li {
+/* Themes geben Überschriften, Links und Bildern in Inhalten oft eigene Abstände, Farben
+ * und Maße mit hoher Priorität. In der Liste würden sie die Zeilen zerreißen, daher !important. */
+.lranm-list-events :is(ol, li, p, h2, h3) { margin: 0 !important; }
+.lranm-list-events :is(h2, h3, h3 a, .lranm-what a) { color: inherit !important; text-decoration: none !important; }
+.lranm-list-events ol { padding: 0 !important; }
+.lranm-list-events li::before { content: none; }
+
+/* Kommende: flache Flächen in der Textfarbe des Themes, links das Datum, rechts der Stand der Anmeldung. */
+.lranm-next { grid-template-columns: minmax(0, 1fr); gap: .5rem; }
+.lranm-list-events .lranm-next li {
 	position: relative;
 	display: grid;
-	grid-template-columns: minmax(9.5rem, 15rem) minmax(0, 1fr) auto;
-	gap: .4rem 2rem;
-	padding-block: 1.6rem 1.8rem;
-	border-top: 1px solid var(--lranm-line);
+	grid-template-columns: 4.75rem minmax(0, 1fr) auto;
+	gap: .5rem 1rem;
+	padding: 1.1rem 1rem;
+	border-radius: 6px;
+	background: color-mix(in srgb, currentColor 6%, transparent);
+	transition: background-color .15s;
 }
-.lranm-next li:first-child { border-top: 3px solid currentColor; }
-.lranm-next li:last-child { border-bottom: 1px solid var(--lranm-line); }
-.lranm-next :is(.lranm-date b, h3) { font-size: clamp(1.45rem, 1.1rem + 1.5vw, 2.15rem); font-weight: 600; line-height: 1.15; letter-spacing: -.02em; }
-.lranm-next .lranm-date b { display: block; white-space: nowrap; }
-.lranm-next .lranm-date span, .lranm-what p { color: var(--lranm-soft); line-height: 1.5; }
-.lranm-next h3 { margin-bottom: .3rem; overflow-wrap: anywhere; text-wrap: balance; }
-.lranm-next h3 a::after { content: ""; position: absolute; inset: 0; }
-.lranm-next li:hover h3 a, .lranm-past a:hover { text-decoration: underline; text-decoration-color: var(--lranm-accent); text-decoration-thickness: .09em; text-underline-offset: .16em; }
-.lranm-what .lranm-state.is-open { color: var(--lranm-accent); font-weight: 600; }
-.lranm-list-events .lranm-next img { width: 9rem !important; height: 7rem !important; object-fit: cover; }
-.lranm-none { padding-block: 1.5rem; border-block: 1px solid var(--lranm-line); }
+.lranm-list-events .lranm-next li:has(a) { padding-inline-end: 2.4rem; }
+.lranm-list-events .lranm-next li:has(a:hover) { background: color-mix(in srgb, currentColor 11%, transparent); }
+.lranm-list-events .lranm-next li:has(a:focus-visible) { outline: 3px solid var(--lranm-accent); outline-offset: 3px; }
+.lranm-next li a:focus-visible { outline: 0 !important; }
+.lranm-next li:has(a)::after {
+	content: "";
+	position: absolute;
+	inset-inline-end: 1.1rem;
+	top: 50%;
+	width: .55rem;
+	height: .55rem;
+	border: solid var(--lranm-soft);
+	border-width: 2px 2px 0 0;
+	transform: translateY(-50%) rotate(45deg);
+	pointer-events: none;
+}
+.lranm-next li:has(a:hover)::after { border-color: var(--lranm-accent); }
+.lranm-next .lranm-date { grid-row: 1 / span 2; }
+.lranm-next .lranm-date b { display: block; font-size: 1.2rem; font-weight: 700; line-height: 1.25; letter-spacing: -.02em; }
+.lranm-next .lranm-date span { display: block; margin-top: .25rem; }
+.lranm-next .lranm-date span, .lranm-next .lranm-what p { color: var(--lranm-soft); font-size: 1rem; line-height: 1.35; }
+.lranm-list-events .lranm-next .lranm-what p { margin-top: .25rem !important; }
+.lranm-list-events .lranm-next h3 { padding: 0; font-size: 1.2rem !important; font-weight: 700; line-height: 1.25 !important; letter-spacing: -.01em; overflow-wrap: anywhere; hyphens: auto; text-wrap: balance; }
+.lranm-next h3 a::after { content: ""; position: absolute; inset: 0; z-index: 1; }
+.lranm-next .lranm-state { position: relative; grid-column: 2 / -1; padding-inline-start: 1.15rem; color: var(--lranm-soft); font-size: 1rem; line-height: 1.4; }
+.lranm-next .lranm-state::before { content: ""; position: absolute; inset-inline-start: 0; top: .38em; box-sizing: border-box; width: 10px; height: 10px; border: 2px solid; border-radius: 50%; }
+.lranm-next .lranm-state:is(.is-open, .is-running) { color: var(--lranm-accent); font-weight: 700; }
+.lranm-next .lranm-state:is(.is-open, .is-running)::before { background: currentColor; }
+.lranm-list-events .lranm-next img { grid-column: 3; grid-row: 1; width: 4rem !important; height: 4rem !important; margin: 0 !important; border-radius: 4px; object-fit: cover; }
+.lranm-none { padding: 1.35rem 1.5rem !important; border-radius: 6px; background: color-mix(in srgb, currentColor 6%, transparent); }
 
 /* Vergangene: eine Zeile je Veranstaltung, nach Jahren getrennt. */
 .lranm-past { margin-top: clamp(3.5rem, 8vw, 6rem); }
-.lranm-past h2 { font-size: clamp(1.45rem, 1.1rem + 1.5vw, 2.15rem); font-weight: 600; letter-spacing: -.02em; }
-.lranm-past li { display: grid; grid-template-columns: minmax(9.5rem, 15rem) minmax(0, 1.6fr) minmax(0, 1fr); gap: 0 2rem; padding-block: .7rem; border-bottom: 1px solid var(--lranm-line); }
+.lranm-list-events .lranm-past h2 { font-size: 1.5rem !important; font-weight: 600; letter-spacing: -.02em; }
+.lranm-past li { display: grid; grid-template-columns: 4.75rem minmax(0, 1fr); gap: 0 1rem; padding: .7rem 1rem; font-size: 1rem; border-bottom: 1px solid var(--lranm-line); }
+.lranm-list-events .lranm-past .lranm-what a:hover { text-decoration: underline !important; text-decoration-color: var(--lranm-accent) !important; text-underline-offset: .2em; }
 .lranm-past :is(.lranm-date, .lranm-where) { color: var(--lranm-soft); }
+.lranm-past .lranm-date { grid-row: 1 / span 2; }
+.lranm-past .lranm-where { grid-column: 2; font-size: .95rem; }
 .lranm-past .lranm-what { font-weight: 600; overflow-wrap: anywhere; }
 .lranm-past .lranm-year { display: block; padding-block: 2.2rem .5rem; border-bottom: 1px solid currentColor; }
-.lranm-year h3 { font-size: 1.1rem; font-weight: 600; }
-.lranm-list-events .lranm-older { margin-top: 1.5rem; }
+.lranm-list-events .lranm-year h3 { font-size: 1.1rem !important; font-weight: 600; line-height: 1.4; }
+.lranm-list-events .lranm-older { margin-top: 1.5rem !important; }
 .lranm-older a { text-decoration: underline; text-underline-offset: .2em; }
 .lranm-past[aria-busy="true"] .lranm-older { opacity: .5; }
 
-.lranm-list-events .lranm-all, .lranm-event .lranm-all { margin: 1.75rem 0 0; }
-.lranm-all a { display: inline-block; padding: .75rem 1.4rem; border: 1.5px solid currentColor; font-weight: 600; }
-.lranm-all a:hover { border-color: var(--lranm-button); background: var(--lranm-button); color: #fff; }
+@container lranm-list (min-width: 34rem) {
+	.lranm-list-events .lranm-next li { grid-template-columns: 9.5rem minmax(0, 1fr) auto; column-gap: 1.75rem; padding: 1.35rem 1.5rem; }
+	.lranm-list-events .lranm-next li:has(a) { padding-inline-end: 3.25rem; }
+	.lranm-next li:has(a)::after { inset-inline-end: 1.6rem; }
+	.lranm-next .lranm-date b { font-size: 1.5rem; line-height: 1.15; }
+	.lranm-list-events .lranm-next h3 { font-size: 1.35rem !important; }
+	.lranm-list-events .lranm-next img { grid-row: 1 / span 2; width: 6.5rem !important; height: 5rem !important; }
+	.lranm-next .lranm-state { grid-column: 2; }
+	.lranm-past li { grid-template-columns: 9.5rem minmax(0, 1.6fr) minmax(0, 1fr); column-gap: 1.75rem; padding-inline: 1.5rem; }
+	.lranm-past .lranm-date { grid-row: auto; }
+	.lranm-past .lranm-where { grid-column: auto; font-size: inherit; }
+}
+@container lranm-list (min-width: 54rem) {
+	.lranm-list-events .lranm-next li { grid-template-columns: 9.5rem minmax(0, 1fr) 19rem; align-items: center; }
+	.lranm-next .lranm-date { grid-row: auto; }
+	.lranm-next .lranm-state { grid-column: 3; grid-row: 1; }
+	.lranm-next li:has(img) .lranm-state { padding-inline-end: 7.5rem; }
+	.lranm-list-events .lranm-next img { grid-column: 3; justify-self: end; grid-row: 1; }
+}
+
+/* Leiser Link unter der Liste, bündig mit ihr, statt eines zweiten Knopfs neben „Jetzt anmelden“. */
+.lranm-list-events .lranm-all { margin: 1.25rem 0 0 !important; }
+.lranm-all a { display: inline-flex; align-items: center; gap: .7rem; padding-block: .6rem; color: inherit !important; font-size: 1rem; font-weight: 600; text-decoration: none !important; }
+.lranm-all a::after, .lranm-event .lranm-all a::before { content: ""; width: .5rem; height: .5rem; border: solid; border-width: 2px 2px 0 0; transform: rotate(45deg); }
+.lranm-event .lranm-all a::before { transform: rotate(-135deg); }
+.lranm-event .lranm-all a::after { content: none; }
+.lranm-all a:hover { color: var(--lranm-accent) !important; }
 
 /* Seite einer Veranstaltung */
 .lranm-facts { display: flex; flex-wrap: wrap; gap: 1rem clamp(2rem, 5vw, 4rem); padding-block: 1.25rem !important; border-top: 3px solid currentColor; border-bottom: 1px solid var(--lranm-line); }
@@ -72,20 +132,11 @@
 .lranm--compact .lranm-kicker { display: none; }
 .lranm.lranm--compact .lranm-cta .lranm-actions { margin-top: 0; }
 .lranm--compact .lranm-step > :last-child { margin-bottom: 0; }
-.lranm-event .lranm-all { margin-top: 4rem; }
+.lranm-event .lranm-all { margin: 3rem 0 0 !important; }
 
 @media (min-width: 60rem) {
 	.lranm-columns:not(.is-over) { grid-template-columns: minmax(0, 1fr) 25rem; }
 	.lranm-signup { grid-column: 2; grid-row: 1; }
 	.lranm-about { grid-column: 1; grid-row: 1; }
 	.is-over .lranm-about { grid-column: 1; grid-row: 2; }
-}
-@media (max-width: 44rem) {
-	.lranm-next li { grid-template-columns: minmax(0, 1fr) auto; padding-block: 1.25rem 1.4rem; }
-	.lranm-next .lranm-date { grid-column: 1 / -1; }
-	.lranm-next .lranm-date b { display: inline; font-size: 1.05rem; letter-spacing: 0; }
-	.lranm-list-events .lranm-next img { width: 5.5rem !important; height: 5.5rem !important; }
-	.lranm-past li { grid-template-columns: 6.5rem minmax(0, 1fr); gap: 0 1rem; }
-	.lranm-past .lranm-date { grid-row: 1 / span 2; }
-	.lranm-past .lranm-where { grid-column: 2; font-size: .95rem; }
 }

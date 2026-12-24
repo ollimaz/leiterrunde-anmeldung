@@ -659,7 +659,7 @@ final class Lranm_Tests {
 		foreach ( array( 'Emma Mustermann und Tom Mustermann', '25,00 €', '20,00 €', 'EVT3-REG1', 'EVT3-REG2', 'Zusammen: 45,00 €' ) as $x ) {
 			self::ok( false !== strpos( $m[0]['message'], $x ), "Mail enthält $x" );
 		}
-		self::same( array( 'event', 'step', 'reg_ids', 'refused' ), array_keys( Flow::load()->data ), 'Personendaten nach dem Absenden gelöscht' );
+		self::same( array( 'event', 'step', 'reg_ids', 'refused', 'already' ), array_keys( Flow::load()->data ), 'Personendaten nach dem Absenden gelöscht' );
 	}
 
 	public static function test_06j_siblings_queue_and_refusal(): void {
@@ -688,6 +688,51 @@ final class Lranm_Tests {
 		$html = self::finish()->get_data()['html'];
 		self::ok( false !== strpos( $html, 'Nicht geklappt hat es für: Pia' ) && false !== strpos( $html, 'Ole Mustermann' ), 'Abgelehntes Geschwisterkind wird genannt' );
 		self::same( 3, count( Db::regs_all() ), 'Abgelehnte Anmeldung nicht gespeichert' );
+	}
+
+	public static function test_06j2_new_sibling_of_a_registered_child(): void {
+		$e  = self::ticket_event();
+		$no = array( 'family_lookup' => array( 200, array( 'ok' => true, 'found' => false ) ), 'registration' => static fn( $b ) => self::created( array( 'status' => 'active', 'ticket' => $b['registration']['ticket'], 'payment_ref' => 'EVT3-REGn' ) ) );
+		self::nc( $no );
+		self::browser( 'lookup', self::start_input( $e ) );
+		self::fill();
+		self::finish();
+		$old = Db::regs_all()[0];
+
+		$_COOKIE = array();
+		self::$http = array();
+		self::nc( $no );
+		self::browser( 'lookup', self::start_input( $e ) );
+		self::fill();
+		self::add_child( 'Tom' );
+		$r    = self::finish();
+		$html = $r->get_data()['html'];
+		$c    = array_column( array_column( self::calls( 'registration' ), 'body' ), 'registration' );
+		self::same( array( 'Tom' ), array_column( array_column( $c, 'child' ), 'first_name' ), 'Nur das neue Kind wird angemeldet' );
+		self::same( array( 'sibling', $old['booking_id'] ), array( $c[0]['ticket'] ?? '', $c[0]['booking_id'] ?? '' ), 'Geschwisterpreis über die vorhandene Buchung' );
+		self::ok( false !== strpos( $html, 'gilt für: Tom Mustermann. Schon vorher angemeldet: Emma.' ), 'Abschlussseite nennt beide' );
+		self::same( 2, count( Db::regs_all() ), 'Vorhandene Anmeldung bleibt' );
+		self::same( $old, Db::reg( $old['reg_id'] ), 'und unverändert' );
+
+		$_COOKIE = array();
+		self::$http = array();
+		self::nc( $no );
+		self::browser( 'lookup', self::start_input( $e ) );
+		self::fill();
+		self::add_child( 'Tom' );
+		$r = self::finish();
+		self::same( 409, $r->get_status(), 'Alle schon angemeldet' );
+		self::ok( false !== strpos( $r->get_data()['html'] . $r->get_data()['message'], 'Emma, Tom' ), 'Beide genannt' );
+		self::same( 0, count( self::calls( 'registration' ) ), 'Nichts gesendet' );
+
+		// Nextcloud lehnt das einzige neue Kind ab: Korrektur möglich, vorhandene Anmeldungen bleiben.
+		$_COOKIE = array();
+		self::nc( array( 'registration' => array( 422, array( 'error' => 'x' ) ) ) + $no );
+		self::browser( 'lookup', self::start_input( $e ) );
+		self::fill();
+		self::add_child( 'Pia' );
+		self::same( 422, self::finish()->get_status(), 'Ablehnung wird gemeldet' );
+		self::same( 2, count( Db::regs_all() ), 'Nur die vorhandenen bleiben' );
 	}
 
 	public static function test_06k_start_and_pause(): void {

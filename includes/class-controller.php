@@ -596,29 +596,44 @@ final class Controller {
 
 		$persons = $flow->data['persons'];
 		$email   = $flow->data['guardian']['email'];
-		foreach ( $persons as $p ) {
+		$booking = $flow->data['booking'];
+		$known   = array();
+		foreach ( $persons as $i => $p ) {
 			$dup = Db::reg_recent_duplicate( Registrar::dedupe_hash( $event['remote_id'], $p['child'], $email ), time() - Registrar::DEDUPE_WINDOW );
 			if ( $dup && $dup['reg_id'] !== $p['reg_id'] ) {
-				/* translators: %s: Name */
-				return self::result( false, 'summary', sprintf( __( 'Die Anmeldung für %s liegt uns schon vor. Wenn du etwas ändern möchtest, wende dich bitte an das Team.', 'leiterrunde-anmeldung' ), $p['child']['first_name'] ), array(), 409, $flow );
+				$known[ $i ] = $dup;
 			}
+		}
+		if ( count( $known ) === count( $persons ) ) {
+			$names = implode( ', ', array_map( static fn( $p ) => $p['child']['first_name'], $persons ) );
+			/* translators: %s: Name */
+			return self::result( false, 'summary', sprintf( __( 'Die Anmeldung für %s liegt uns schon vor. Wenn du etwas ändern möchtest, wende dich bitte an das Team.', 'leiterrunde-anmeldung' ), $names ), array(), 409, $flow );
 		}
 
 		$ref     = Diagnostics::reference();
 		$tickets = self::tickets( $event, $flow->data );
 		$consent = in_array( $in['consent'] ?? null, array( true, 1, '1', 'on' ), true );
+		$already = array_values( array_map( static fn( $p ) => $p['child']['first_name'], array_intersect_key( $persons, $known ) ) );
+		if ( $known && ( null === $lookup || isset( $known[0] ) ) ) {
+			// Neue Geschwister gehören zur vorhandenen Buchung: Daran erkennt Nextcloud Familie und Geschwisterpreis.
+			$booking = array_values( array_filter( array_column( $known, 'booking_id' ) ) )[0] ?? $booking;
+		}
+		$persons = array_diff_key( $persons, $known );
+		$first   = array_key_first( $persons );
 		// Erst alle sichern, dann senden: So geht bei einem Abbruch niemand verloren.
 		foreach ( $persons as $i => $p ) {
 			$clean   = array( 'guardian' => $flow->data['guardian'], 'contacts' => $flow->data['contacts'] ?? array(), 'known_contacts' => $flow->data['known_contacts'] ?? array(), 'consent' => $consent, 'ticket' => $tickets[ $i ]['id'] ) + $p;
-			$payload = Registrar::build_payload( $p['reg_id'], $event['remote_id'], $p['child'], $clean, 0 === $i ? $lookup : null, $flow->data['booking'] );
+			$payload = Registrar::build_payload( $p['reg_id'], $event['remote_id'], $p['child'], $clean, 0 === $i ? $lookup : null, $booking );
 			if ( Registrar::reserve( $payload, $p['child'], $flow->data['lookup_expires'] ?? null, $ref, $tickets[ $i ]['price'] ) ) {
 				continue;
 			}
 			if ( Db::reg( $p['reg_id'] ) ) {
 				return self::result( false, 'summary', __( 'Deine Anmeldung wird gerade verarbeitet. Bitte warte einen Moment.', 'leiterrunde-anmeldung' ), array(), 409, $flow );
 			}
-			foreach ( array_slice( $persons, 0, $i ) as $q ) {
-				Db::reg_delete( $q['reg_id'] );
+			foreach ( $persons as $j => $q ) {
+				if ( $j < $i ) {
+					Db::reg_delete( $q['reg_id'] );
+				}
 			}
 			Diagnostics::failure( 'sync', 'registration', 0, 'storage', $ref );
 			return self::result( false, 'summary', self::generic( $ref ), array(), 500, $flow );
@@ -634,7 +649,7 @@ final class Controller {
 			}
 			// Nextcloud hat eindeutig abgelehnt: nichts behalten, Korrektur erlauben.
 			Db::reg_delete( $p['reg_id'] );
-			if ( 0 === $i ) {
+			if ( $first === $i ) {
 				foreach ( $persons as $q ) {
 					Db::reg_delete( $q['reg_id'] );
 				}
@@ -646,7 +661,7 @@ final class Controller {
 			Mailer::dispatch( $id ); // Gleichartige Mails einer Buchung werden zusammengefasst.
 		}
 		// Personendaten und Tokens werden nicht mehr gebraucht.
-		$flow->data = array( 'event' => $event['remote_id'], 'step' => 'done', 'reg_ids' => $sent, 'refused' => $refused );
+		$flow->data = array( 'event' => $event['remote_id'], 'step' => 'done', 'reg_ids' => $sent, 'refused' => $refused, 'already' => $already );
 		$flow->save();
 		return self::result( true, 'done', '', array(), 200, $flow );
 	}

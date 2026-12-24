@@ -581,6 +581,10 @@ final class Form {
 			/* translators: %s: Vornamen */
 			$html .= '<p class="lranm-message">' . esc_html( sprintf( __( 'Nicht geklappt hat es für: %s. Bitte wende dich dafür an das Team.', 'leiterrunde-anmeldung' ), implode( ', ', $flow->data['refused'] ) ) ) . '</p>';
 		}
+		if ( ! empty( $flow->data['already'] ) ) {
+			/* translators: 1: Vornamen der neu Angemeldeten, 2: Vornamen der schon Angemeldeten */
+			$html .= '<p class="lranm-hint">' . esc_html( sprintf( __( 'Diese Anmeldung gilt für: %1$s. Schon vorher angemeldet: %2$s. Daran haben wir nichts geändert.', 'leiterrunde-anmeldung' ), implode( ', ', array_column( $rows, 'child_name' ) ), implode( ', ', $flow->data['already'] ) ) ) . '</p>';
+		}
 		if ( array_intersect( $status, array( 'queued', 'sending' ) ) ) {
 			$html .= self::question( __( 'Wir haben deine Angaben', 'leiterrunde-anmeldung' ), __( 'Die Übertragung dauert gerade etwas länger und läuft von selbst weiter. Bitte melde dich nicht noch einmal an.', 'leiterrunde-anmeldung' ) )
 				/* translators: %s: Referenz */

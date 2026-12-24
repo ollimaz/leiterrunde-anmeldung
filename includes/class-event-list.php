@@ -71,7 +71,7 @@ final class EventList {
 			$html .= '<p class="lranm-none">' . esc_html__( 'Gerade ist nichts geplant. Schau bald wieder vorbei.', 'leiterrunde-anmeldung' ) . '</p>';
 		}
 		if ( ! $with_past ) {
-			if ( $past || count( $next ) > $limit ) {
+			if ( ( $past || ( $limit && count( $next ) > $limit ) ) && ! Page::is_list() ) {
 				$html .= '<p class="lranm-all"><a href="' . esc_url( Page::list_url() ) . '">' . esc_html__( 'Alle Veranstaltungen', 'leiterrunde-anmeldung' ) . '</a></p>';
 			}
 		} elseif ( $past ) {
@@ -109,9 +109,12 @@ final class EventList {
 	private static function row( array $e ): string {
 		list( $days, $month ) = Event::date_parts( $e );
 		$image = (int) $e['post_id'] ? get_the_post_thumbnail( (int) $e['post_id'], 'medium', array( 'loading' => 'lazy', 'alt' => '' ) ) : '';
-		return '<li><p class="lranm-date"><b>' . esc_html( $days ) . '</b> <span>' . esc_html( $month ) . '</span></p>'
-			. '<div class="lranm-what"><h3>' . self::title( $e ) . '</h3>' . ( '' !== $e['location'] ? '<p>' . esc_html( $e['location'] ) . '</p>' : '' )
-			. '<p class="lranm-state is-' . esc_attr( Event::view_state( $e ) ) . '">' . esc_html( self::state_text( $e ) ) . '</p></div>' . $image . '</li>';
+		// Umbruch nach dem Strich erlauben, damit „28.7.–3.8.“ in die schmale Spalte passt.
+		$days  = str_replace( '–', '–<wbr>', esc_html( $days ) );
+		$state = $e['start_date'] <= Event::today() ? 'running' : Event::view_state( $e );
+		return '<li><p class="lranm-date"><b>' . $days . '</b> <span>' . esc_html( $month ) . '</span></p>'
+			. '<div class="lranm-what"><h3>' . self::title( $e ) . '</h3>' . ( '' !== $e['location'] ? '<p>' . esc_html( $e['location'] ) . '</p>' : '' ) . '</div>'
+			. '<p class="lranm-state is-' . esc_attr( $state ) . '">' . esc_html( self::state_text( $e ) ) . '</p>' . $image . '</li>';
 	}
 
 	private static function state_text( array $e ): string {
@@ -126,7 +129,7 @@ final class EventList {
 			case 'soon':
 				$at = Event::options( $e )['starts_at'];
 				/* translators: 1: Datum, 2: Uhrzeit */
-				return sprintf( __( 'Anmeldung ab %1$s, %2$s Uhr', 'leiterrunde-anmeldung' ), Event::german_date( 'j. F', $at ), wp_date( 'H:i', $at ) );
+				return sprintf( __( 'Anmeldung ab %1$s, %2$s Uhr', 'leiterrunde-anmeldung' ), str_replace( ' ', "\u{00A0}", Event::german_date( 'j. F', $at ) ), wp_date( 'H:i', $at ) );
 			case 'paused':
 				return __( 'Anmeldung pausiert', 'leiterrunde-anmeldung' );
 			default:

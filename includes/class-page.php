@@ -21,6 +21,7 @@ final class Page {
 	const BASE      = 'veranstaltung';
 	const LIST_BASE = 'veranstaltungen';
 	const YEAR      = 'lranm_year';
+	const RULES     = 'lranm_rules_version';
 
 	/** Veranstaltung, deren Beitrag gerade gespeichert wird. */
 	private static ?array $syncing = null;
@@ -78,6 +79,7 @@ final class Page {
 		add_filter( 'query_vars', static fn( $v ) => array_merge( $v, array( self::YEAR ) ) );
 		add_filter( 'request', array( __CLASS__, 'resolve' ) );
 		add_action( 'template_redirect', array( __CLASS__, 'canonical' ), 4 );
+		add_action( 'wp_loaded', array( __CLASS__, 'ensure_rules' ) );
 		add_filter( 'post_type_link', array( __CLASS__, 'link' ), 10, 2 );
 		add_filter( 'post_type_archive_link', static fn( $url, $type ) => self::TYPE === $type ? self::list_url() : $url, 10, 2 );
 		add_filter( 'wp_unique_post_slug', array( __CLASS__, 'unique_slug' ), 10, 6 );
@@ -185,10 +187,37 @@ final class Page {
 		return self::pretty() ? home_url( user_trailingslashit( self::LIST_BASE ) ) : home_url( '/?post_type=' . self::TYPE );
 	}
 
-	/** Eigene Seite unter /veranstaltungen/; sie hat Vorrang vor der Übersicht. */
+	/** Zeigt der Aufruf schon die Übersicht (Archiv oder eigene Seite)? */
+	public static function is_list(): bool {
+		return is_post_type_archive( self::TYPE ) || is_page( self::LIST_BASE );
+	}
+
+	/**
+	 * Gespeicherte Adressregeln ohne unsere Adressen neu aufbauen. Nach einem
+	 * Update per ZIP oder wenn ein anderes Plugin sie zurücksetzt, fehlen sie
+	 * sonst, bis jemand die Permalinks von Hand speichert.
+	 */
+	public static function ensure_rules(): void {
+		$rules = get_option( 'rewrite_rules' );
+		if ( ! self::pretty() || ! is_array( $rules ) || ! $rules ) {
+			return; // Leer: WordPress baut sie selbst auf.
+		}
+		$ours = array( '^' . self::BASE . '/([0-9]{4})/([^/]+)/?$', '^' . self::LIST_BASE . '/?$' );
+		// Nach jedem Update einmal, weil auch veraltete Regeln anderer im Weg stehen können.
+		$new = get_option( self::RULES ) !== LRANM_VERSION;
+		if ( ! $new && ( ! array_diff( $ours, array_keys( $rules ) ) || get_transient( 'lranm_rules_tried' ) ) ) {
+			return;
+		}
+		update_option( self::RULES, LRANM_VERSION );
+		// Entfernt ein Filter die Regeln absichtlich, nicht bei jedem Aufruf neu versuchen.
+		set_transient( 'lranm_rules_tried', 1, 10 * MINUTE_IN_SECONDS );
+		flush_rewrite_rules( false );
+	}
+
+	/** Eigene Seite unter /veranstaltungen/; sie hat Vorrang vor der Übersicht. Als Startseite würde WordPress nur auf / umleiten. */
 	private static function own_list_page(): bool {
 		$page = get_page_by_path( self::LIST_BASE );
-		return $page && 'publish' === $page->post_status;
+		return $page && 'publish' === $page->post_status && ! ( 'page' === get_option( 'show_on_front' ) && (int) get_option( 'page_on_front' ) === $page->ID );
 	}
 
 	public static function resolve( $vars ) {
