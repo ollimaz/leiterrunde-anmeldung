@@ -1,32 +1,44 @@
 # Leiterrunde Anmeldung
 
-Öffentliches Anmeldeformular für Veranstaltungen aus den Nextcloud-Apps `leiterrunde` und `leiterrunde_veranstaltungen`. Nextcloud ist führend für Veranstaltungen, Familien, Vorverkauf, Status und Zahlungsreferenzen. WordPress zeigt das Formular, verschickt E-Mails und leitet signierte Anfragen weiter. Der Browser spricht nie direkt mit Nextcloud.
+**Anmeldungen für Freizeiten und Aktionen auf eurer WordPress-Website.** Familien melden ihre Kinder in wenigen Schritten an, auch am Handy. Die Daten landen direkt in eurer Nextcloud, in der App [Veranstaltungen](https://github.com/ollimaz/leiterrunde_veranstaltungen).
 
-Voraussetzungen: WordPress 6.2 oder neuer, PHP 8.1 oder neuer, HTTPS.
+[Neueste Version herunterladen](https://github.com/ollimaz/leiterrunde-anmeldung/releases/latest) · [Änderungen](CHANGELOG.md) · [Fehler melden](https://github.com/ollimaz/leiterrunde-anmeldung/issues)
 
-## Benötigte Nextcloud-Version
+![Vier Schritte der Anmeldung am Handy](.github/screenshots/anmeldung.png)
 
-Das Plugin braucht diese Fähigkeiten von `leiterrunde_veranstaltungen`:
+## Was das Plugin kann
 
-- `family_lookup` liefert `challenge_token` und verschickt den Code
-- `family_verify`
-- `registration` liefert `status` (`active` oder `pending`)
-- `registration_status`
-- `presale` im Event-Push
-- `membership_group` für die Mitglieds-Angabe (ab 0.0.11)
-- Anmeldestart, Pause, Ticketarten und `member_check` (ab 0.0.13)
-- `event_flyer` für den Flyer (ab 0.0.11)
+- **Einfache Anmeldung:** eine Frage pro Bildschirm, Geschwister in einem Durchgang, auch ohne JavaScript.
+- **Seiten für jede Veranstaltung:** Termin, Ort, Preise und Flyer kommen von selbst aus Nextcloud, dazu eine Liste aller Veranstaltungen.
+- **Bekannte Familien:** Mit einem Code aus der E-Mail müssen sie nicht alles neu eingeben.
+- **Warteliste, Vorverkauf, Mitglieder- und Geschwisterpreise:** So, wie ihr es in Nextcloud eingestellt habt.
+- **E-Mails:** Bestätigung mit Zahlungsangaben, Änderungen, Zahlungseingang und eine Erinnerung, die Daten zu prüfen. Einen eigenen Text für die Bestätigung hinterlegt ihr in Nextcloud.
+- **Familienseite:** Eltern sehen Kinder, Anmeldungen und offene Beiträge, ändern Kontaktdaten und stornieren selbst.
+- **Datensparsam:** WordPress behält nur, was es für die E-Mails braucht, und löscht es nach der Veranstaltung. Der Browser spricht nie direkt mit Nextcloud.
 
-Vorhanden sind sie ab `leiterrunde_veranstaltungen` 0.0.10. Mit einer älteren App gilt:
+![Seite einer Veranstaltung mit Flyer und Anmeldung](.github/screenshots/veranstaltung.png)
 
-- Familien werden nie als verifiziert behandelt. Der Token, den die alte App ohne Code-Prüfung liefert, wird absichtlich verworfen.
-- Jede Anmeldung bleibt in WordPress „vorgemerkt“, weil die App keinen Status meldet und nicht abgefragt werden kann.
+![Familienseite mit offenen Beiträgen, Kindern und Kontaktdaten](.github/screenshots/familienseite.png)
 
-Der Knopf „Verbindung testen“ in den Einstellungen erkennt diesen Fall.
+## Die Apps der Leiterrunde
+
+| App | Wofür |
+|---|---|
+| [Leiterrunde](https://github.com/ollimaz/leiterrunde) | Personen, Rollen und Rechte, Dokumente. Grundlage für alle anderen Apps |
+| [Veranstaltungen](https://github.com/ollimaz/leiterrunde_veranstaltungen) | Freizeiten und Aktionen mit Anmeldungen, Familien, Nachrichten und Kiosk |
+| [Finanzen](https://github.com/ollimaz/leiterrunde_finanzen) | Auslagen, Zahlungseingänge, Bankkonten |
+| [Schulungen](https://github.com/ollimaz/leiterrunde_schulungen) | Nachweise, Führungszeugnisse, Erinnerungen |
+| [Messdienerplan](https://github.com/ollimaz/leiterrunde_messdienerplan) | Dienstplan mit Abfrage und automatischer Einteilung |
+| [Leiterrunde Anmeldung](https://github.com/ollimaz/leiterrunde-anmeldung) | WordPress-Plugin: Anmeldung auf eurer Website |
+
+## Voraussetzungen
+
+- WordPress 6.2 oder neuer, PHP 8.1 oder neuer, HTTPS
+- Nextcloud mit den Apps „Leiterrunde“ und „Veranstaltungen“. Für alle Funktionen braucht es „Veranstaltungen“ ab 0.0.28, für das Bankkonto je Veranstaltung auch „Finanzen“ ab 0.0.11.
 
 ## Installation
 
-1. Ordner `leiterrunde-anmeldung` nach `wp-content/plugins/` legen und aktivieren.
+1. Das ZIP der [neuesten Version](https://github.com/ollimaz/leiterrunde-anmeldung/releases/latest) in WordPress unter „Plugins → Neues Plugin hinzufügen → Plugin hochladen“ installieren und aktivieren.
 2. In `wp-config.php` eintragen (oberhalb von „That's all, stop editing“):
 
    ```php
@@ -221,3 +233,27 @@ wp eval-file wp-content/plugins/leiterrunde-anmeldung/tests/run.php
 ```
 
 Läuft ohne Netzwerk und ohne Mailversand in eigenen Tabellen. Die manuelle Prüfliste gegen eine echte Nextcloud steht in `ABNAHME.md`, die Sicherheits-Checkliste in `SICHERHEIT.md`.
+
+## Ältere Versionen der Nextcloud-App
+
+Das Plugin braucht diese Fähigkeiten von `leiterrunde_veranstaltungen`:
+
+- `family_lookup` liefert `challenge_token` und verschickt den Code
+- `family_verify`
+- `registration` liefert `status` (`active` oder `pending`)
+- `registration_status`
+- `presale` im Event-Push
+- `membership_group` für die Mitglieds-Angabe (ab 0.0.11)
+- Anmeldestart, Pause, Ticketarten und `member_check` (ab 0.0.13)
+- `event_flyer` für den Flyer (ab 0.0.11)
+
+Vorhanden sind sie ab `leiterrunde_veranstaltungen` 0.0.10. Mit einer älteren App gilt:
+
+- Familien werden nie als verifiziert behandelt. Der Token, den die alte App ohne Code-Prüfung liefert, wird absichtlich verworfen.
+- Jede Anmeldung bleibt in WordPress „vorgemerkt“, weil die App keinen Status meldet und nicht abgefragt werden kann.
+
+Der Knopf „Verbindung testen“ in den Einstellungen erkennt diesen Fall.
+
+## Lizenz
+
+Siehe [LICENSE](LICENSE).
