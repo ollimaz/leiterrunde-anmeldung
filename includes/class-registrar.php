@@ -222,6 +222,7 @@ final class Registrar {
 			'ticket'          => '',
 			'price'           => null,
 			'change_from'     => null,
+			'reject_at'       => 0,
 			'ref'             => Diagnostics::reference(),
 			'booking_id'      => $booking,
 			'next_run_at'     => time() + self::POLL_INTERVAL,
@@ -297,23 +298,26 @@ final class Registrar {
 		if ( 'paid' !== $update['payment_state'] ) {
 			$update['mail_paid'] = 0;
 		}
+		$update  += self::reason_update( $status, $d, $row );
+		$rejected = isset( $update['mail_rejected'] );
 		if ( $status !== $row['status'] || $update['waitlisted'] !== (int) $row['waitlisted'] ) {
 			// Neuer Stand, neue Mail. Das gilt auch, wenn es diesen Stand schon einmal gab.
 			$type = 'active' === $status ? 'confirmed' : ( 'cancelled' === $status ? 'cancelled' : ( $update['waitlisted'] ? 'waitlist' : 'pending' ) );
-			return $update + array(
+			return array(
 				'mail_' . $type => 0,
 				'mail_attempts' => 0,
 				// Bestätigt das Team Geschwister nacheinander, sollen sie in eine Mail.
 				'mail_next_at'  => 'confirmed' === $type ? time() + Mailer::GATHER : 0,
 				'change_from'   => 'cancelled' === $status ? null : Changes::keep_event( $row ),
-			);
+			) + $update;
 		}
 		$old = array();
 		if ( 'cancelled' !== $status && $event ) {
-			if ( isset( $update['price'] ) && round( (float) $update['price'], 2 ) !== round( Event::price( $row, $event ), 2 ) ) {
+			// Den neuen Preis nach einer abgelehnten Mitgliedschaft nennt schon deren Mail.
+			if ( ! $rejected && isset( $update['price'] ) && round( (float) $update['price'], 2 ) !== round( Event::price( $row, $event ), 2 ) ) {
 				$old['price'] = Event::price( $row, $event );
 			}
-			if ( isset( $update['ticket'] ) && '' !== $row['ticket'] && $update['ticket'] !== $row['ticket'] ) {
+			if ( ! $rejected && isset( $update['ticket'] ) && '' !== $row['ticket'] && $update['ticket'] !== $row['ticket'] ) {
 				$old['ticket'] = $row['ticket'];
 			}
 			$paid = '' === $row['payment_state'] ? 'open' : $row['payment_state'];
@@ -322,6 +326,34 @@ final class Registrar {
 			}
 		}
 		return $old ? $update + Changes::remember( $row, $old, Changes::REG_DELAY ) : $update;
+	}
+
+	/**
+	 * Gründe des Teams übernehmen. Ältere Apps senden sie nicht, dann bleibt alles, wie es ist.
+	 * Ein neuer Zeitpunkt der Ablehnung heißt: Die Familie weiß noch nichts davon.
+	 */
+	private static function reason_update( string $status, array $d, array $row ): array {
+		$out = array();
+		if ( array_key_exists( 'cancel_reason', $d ) ) {
+			$out['cancel_reason'] = 'cancelled' === $status ? self::reason( $d['cancel_reason'] ) : null;
+		}
+		if ( ! array_key_exists( 'membership_rejection', $d ) ) {
+			return $out;
+		}
+		$r  = $d['membership_rejection'];
+		$at = is_array( $r ) && is_int( $r['at'] ?? null ) ? max( 0, $r['at'] ) : 0;
+		$out['reject_at']     = $at;
+		$out['reject_reason'] = $at ? self::reason( $r['reason'] ?? null ) : null;
+		if ( $at && $at !== (int) $row['reject_at'] && 'cancelled' !== $status ) {
+			// Kurz warten: So kommen Geschwister in eine Mail, und ein Versehen lässt sich noch zurücknehmen.
+			$out += array( 'mail_rejected' => 0, 'mail_attempts' => 0, 'mail_next_at' => time() + Mailer::GATHER );
+		}
+		return $out;
+	}
+
+	private static function reason( $v ): ?string {
+		$v = is_string( $v ) ? mb_substr( sanitize_textarea_field( $v ), 0, 500 ) : '';
+		return '' === $v ? null : $v;
 	}
 
 	public static function backoff( int $attempt ): int {

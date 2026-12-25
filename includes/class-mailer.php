@@ -19,7 +19,7 @@ final class Mailer {
 
 	/** Alle fälligen Mails einer Anmeldung senden. */
 	public static function dispatch( string $reg_id ): void {
-		foreach ( array( 'pending', 'waitlist', 'confirmed', 'cancelled', 'paid', 'changed', 'check', 'merge' ) as $type ) {
+		foreach ( array( 'rejected', 'pending', 'waitlist', 'confirmed', 'cancelled', 'paid', 'changed', 'check', 'merge' ) as $type ) {
 			$row = Db::reg( $reg_id );
 			if ( $row && self::wanted( $type, $row ) && (int) $row['mail_next_at'] <= time() ) {
 				self::send_once( $type, $row );
@@ -59,6 +59,8 @@ final class Mailer {
 				return 'active' === $row['status'];
 			case 'cancelled':
 				return 'cancelled' === $row['status'];
+			case 'rejected':
+				return (int) $row['reject_at'] > 0 && in_array( $row['status'], array( 'active', 'pending' ), true );
 			case 'paid':
 				return 'active' === $row['status'] && 'paid' === $row['payment_state'];
 			case 'changed':
@@ -81,6 +83,10 @@ final class Mailer {
 			return;
 		}
 		$event = Db::event( $row['event_remote_id'] );
+		if ( 'rejected' === $type && ( ! $event || Event::is_over( $event ) ) ) {
+			Db::reg_claim( $id, $column, (int) $row[ $column ], 2 );
+			return;
+		}
 		if ( 'changed' === $type && ( ! Settings::get( $column ) || ! $event || Event::is_over( $event ) || ! ( Changes::event_lines( $row, $event ) || Changes::reg_lines( $row, $event ) ) ) ) {
 			// Abgeschaltet, vorbei oder inzwischen wieder wie vorher.
 			Db::reg_update( $id, array( $column => 0, 'change_from' => null ) );
@@ -163,7 +169,7 @@ final class Mailer {
 		 * Vorlage anpassen.
 		 *
 		 * @param array  $tpl  subject und body mit Platzhaltern.
-		 * @param string $type pending | waitlist | confirmed | cancelled | paid | changed | check | merge.
+		 * @param string $type pending | waitlist | confirmed | cancelled | rejected | paid | changed | check | merge.
 		 */
 		$tpl = (array) apply_filters( 'lranm_mail_template', $tpl, $type );
 		$body = strtr( (string) $tpl['body'], $vars );
@@ -208,6 +214,8 @@ final class Mailer {
 			'{mitglied}'      => array_filter( array_column( $rows, 'member_pending' ) ) ? Form::member_note() . "\n\n" : '',
 			'{zahlung}'       => self::payment_text( $rows, $event ),
 			'{überweisung}'   => self::payment_text( $rows, $event, false ),
+			'{grund}'         => self::reason_text( $rows ),
+			'{beitrag}'       => self::price_text( $rows, $event ),
 			'{aenderungen}'   => self::changes_text( $rows, $event ),
 			'{pruefen}'       => $rows ? Family::link( $rows[0]['reg_id'] ) : Family::url(),
 			'{familie}'       => $rows && Family::enabled() ? __( 'Eure Daten und Anmeldungen ansehen oder ändern:', 'leiterrunde-anmeldung' ) . "\n" . Family::link( $rows[0]['reg_id'] ) . "\n\n" : '',
@@ -219,6 +227,35 @@ final class Mailer {
 			'{hinweis}'       => __( 'Dies ist eine automatische Nachricht zu einer Anmeldung und keine Werbung. Eine Abmeldung ist deshalb nicht vorgesehen.', 'leiterrunde-anmeldung' ),
 			'{absender}'      => self::from_name(),
 		);
+	}
+
+	/** Grund des Teams für eine Stornierung oder abgelehnte Mitgliedschaft; bei verschiedenen Gründen je Kind. */
+	private static function reason_text( array $rows ): string {
+		$by = array();
+		foreach ( $rows as $r ) {
+			$by[ (string) ( 'cancelled' === $r['status'] ? $r['cancel_reason'] : $r['reject_reason'] ) ][] = $r;
+		}
+		$lines = array();
+		foreach ( $by as $reason => $for ) {
+			if ( '' !== (string) $reason ) {
+				/* translators: %s: Name des Kindes */
+				$lines[] = ( count( $by ) > 1 ? sprintf( __( 'Grund bei %s: ', 'leiterrunde-anmeldung' ), trim( (string) preg_replace( '/[\p{Cc}\s]+/u', ' ', self::names( $for ) ) ) ) : __( 'Grund: ', 'leiterrunde-anmeldung' ) ) . $reason;
+			}
+		}
+		return $lines ? implode( "\n\n", $lines ) . "\n\n" : '';
+	}
+
+	/** Was die Anmeldung kosten wird, auch wenn noch nichts zu bezahlen ist. */
+	private static function price_text( array $rows, array $event ): string {
+		$lines = array();
+		foreach ( $rows as $r ) {
+			$price = Event::price( $r, $event );
+			if ( $price > 0 ) {
+				$label   = in_array( $r['ticket'], array( '', Ticket::REGULAR ), true ) ? '' : ' (' . Ticket::label( $event, $r['ticket'] ) . ')';
+				$lines[] = ( count( $rows ) > 1 ? trim( (string) preg_replace( '/[\p{Cc}\s]+/u', ' ', $r['child_name'] ) ) . ': ' : __( 'Teilnahmebeitrag: ', 'leiterrunde-anmeldung' ) ) . Ticket::money( $price ) . $label;
+			}
+		}
+		return $lines ? __( 'Es gilt jetzt:', 'leiterrunde-anmeldung' ) . "\n" . implode( "\n", $lines ) . "\n\n" : '';
 	}
 
 	private static function changes_text( array $rows, array $event ): string {
@@ -353,7 +390,16 @@ final class Mailer {
 				return array(
 					'subject' => __( 'Anmeldung storniert: {veranstaltung}', 'leiterrunde-anmeldung' ),
 					'body'    => $hello
-						. __( 'die Anmeldung für {kind} wurde storniert.', 'leiterrunde-anmeldung' ) . "\n\n{details}\n\n" . $end,
+						. __( 'die Anmeldung für {kind} wurde storniert.', 'leiterrunde-anmeldung' ) . "\n\n{grund}{details}\n\n" . $end,
+				);
+			case 'rejected':
+				return array(
+					'subject' => __( 'Mitgliedschaft nicht bestätigt: {veranstaltung}', 'leiterrunde-anmeldung' ),
+					'body'    => $hello
+						. __( 'wir konnten die Mitgliedschaft von {kind} nicht bestätigen.', 'leiterrunde-anmeldung' ) . "\n\n{grund}"
+						. __( 'Die Anmeldung bleibt bestehen, aber ohne die Vorteile für Mitglieder.', 'leiterrunde-anmeldung' ) . "\n\n{beitrag}{details}\n\n"
+						. __( 'Sobald der Platz bestätigt ist, bekommst du dafür eine eigene E-Mail. Erst dann ist etwas zu bezahlen.', 'leiterrunde-anmeldung' ) . "\n\n"
+						. __( 'Das stimmt nicht, oder die Mitgliedsnummer war falsch? Dann melde dich bitte bei uns.', 'leiterrunde-anmeldung' ) . "\n\n{familie}" . $end,
 				);
 			default:
 				return array(

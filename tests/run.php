@@ -1734,6 +1734,54 @@ final class Lranm_Tests {
 		self::same( 'cancelled', self::only_reg()['status'], 'Falsche Veranstaltung wird ignoriert' );
 	}
 
+	public static function test_23e_reasons_of_the_team(): void {
+		$e = self::ticket_event();
+		Settings::set_nc_features( array( 'registration_changes' ) );
+		self::$opts[ Changes::OPTION ] = array( 'from' => time() - 60 );
+		$row  = static fn( string $id, string $name, array $o = array() ) => $o + array( 'id' => $id, 'event_id' => $e, 'status' => 'pending', 'cancel_reason' => null, 'membership_rejection' => null, 'manual' => array( 'name' => $name, 'email' => 'familie@example.org', 'booking_id' => str_repeat( 'ab', 16 ) ) );
+		$mia  = static fn( array $o = array() ) => $row( 'nc-abcdefghjk23', 'Mia Muster', $o );
+		$tom  = static fn( array $o = array() ) => $row( 'nc-abcdefghjk24', 'Tom Muster', $o );
+		$no   = static fn( ?string $reason, int $at = 1000 ) => array( 'ticket' => 'regular', 'price' => 25.0, 'membership_rejection' => array( 'at' => $at, 'reason' => $reason ) );
+		$was  = array( 'ticket' => 'member', 'price' => 15.0, 'awaiting_membership' => true );
+		self::changes( $mia( $was ), $tom( $was ) );
+		self::$mails = array();
+
+		self::changes( $mia( $no( "Nummer <b>unbekannt</b>.\nBitte {kind} prüfen." ) ), $tom( $no( null ) ) );
+		self::same( array(), self::$mails, 'Ablehnung wartet kurz' );
+		self::changes( $mia( $was ), $tom( $was ) );
+		self::changes( $mia( $was ), $tom( $was ) );
+		self::same( 0, count( self::sent( 'Mitgliedschaft' ) ), 'Zurückgenommen: keine Mail' );
+		self::later();
+		self::$mails = array();
+
+		$both = array( $mia( $no( "Nummer <b>unbekannt</b>.\nBitte {kind} prüfen.", 2000 ) ), $tom( $no( null, 2000 ) ) );
+		self::changes( ...$both );
+		self::changes( ...$both );
+		$mails = self::sent( 'Mitgliedschaft nicht bestätigt' );
+		$text  = $mails[0]['message'] ?? '';
+		self::same( 1, count( $mails ), 'Geschwister in einer Mail' );
+		self::ok( str_contains( $text, "Mitgliedschaft von Mia Muster und Tom Muster nicht" ) && str_contains( $text, "Grund bei Mia Muster: Nummer unbekannt.\nBitte {kind} prüfen.\n" ), 'Grund als reiner Text, Platzhalter darin bleiben Text' );
+		self::ok( str_contains( $text, 'Mia Muster: 25,00 €' ) && ! str_contains( $text, 'Verwendungszweck' ), 'Neuer Beitrag, noch nichts zu bezahlen' );
+		self::changes( ...$both );
+		self::later();
+		self::same( array( 1, 0 ), array( count( self::sent( 'Mitgliedschaft' ) ), count( self::sent( 'Änderung' ) ) ), 'Nur einmal, und keine zweite Mail zum Preis' );
+
+		self::$mails = array();
+		self::changes( $mia( array( 'status' => 'active' ) + $no( 'Neu', 3000 ) ) );
+		self::changes( $mia( array( 'status' => 'active' ) + $no( 'Neu', 3000 ) ) );
+		self::same( array( 'Mitgliedschaft nicht bestätigt: Zeltlager', 'Anmeldung bestätigt: Zeltlager' ), array_column( self::$mails, 'subject' ), 'Abgelehnt und gleich bestätigt: erst der Grund, dann die Bestätigung' );
+		self::ok( str_contains( self::$mails[0]['message'], "\n\nGrund: Neu\n\n" ), 'Ein Kind: Grund ohne Namen' );
+
+		self::changes( $mia( array( 'status' => 'cancelled', 'cancel_reason' => 'Doppelt angemeldet.' ) + $no( 'Neu', 3000 ) ) );
+		$text = self::sent( 'storniert' )[0]['message'] ?? '';
+		self::ok( str_contains( $text, "wurde storniert.\n\nGrund: Doppelt angemeldet.\n\nVeranstaltung:" ), 'Grund der Stornierung' );
+		self::changes( $tom( array( 'status' => 'cancelled' ) + $no( null, 4000 ) ) );
+		self::changes( $tom( array( 'status' => 'cancelled' ) + $no( null, 4000 ) ) );
+		$text = self::sent( 'storniert' )[1]['message'] ?? 'Grund';
+		self::ok( ! str_contains( $text, 'Grund' ) && ! str_contains( $text, '{' ), 'Ohne Grund keine leere Zeile' );
+		self::same( 1, count( self::sent( 'Mitgliedschaft' ) ), 'Storniert: nichts mehr zur Mitgliedschaft' );
+	}
+
 	public static function test_23d_registrations_entered_by_the_team(): void {
 		$e = self::ticket_event();
 		Settings::set_nc_features( array( 'registration_changes' ) );

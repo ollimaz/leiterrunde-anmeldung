@@ -86,7 +86,7 @@ final class Changes {
 			return;
 		}
 		if ( $silent ) {
-			$update = array_merge( $update, array( 'mail_confirmed' => 2, 'mail_cancelled' => 2, 'mail_paid' => 2, 'change_from' => null ) );
+			$update = array_merge( $update, array( 'mail_confirmed' => 2, 'mail_cancelled' => 2, 'mail_paid' => 2, 'mail_rejected' => 2, 'change_from' => null ) );
 		}
 		// Unveränderte Zeilen kommen regelmäßig noch einmal.
 		foreach ( $update as $k => $v ) {

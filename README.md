@@ -161,7 +161,8 @@ Dazu holt WordPress alle Änderungen an Anmeldungen ab (`registration_changes`, 
 | Anmeldung eingegangen | WordPress | Status `pending`, ohne Zahlungshinweise |
 | Anmeldung bestätigt | WordPress | Status `active`, sofort oder nach Statusabfrage. Mit eigenem Text aus Nextcloud (`confirmation_mail`) kommt dieser statt der normalen Mail |
 | Familiendaten zusammenführen | WordPress | `email_match` mit `merge_token` |
-| Anmeldung storniert | WordPress | Status `cancelled`, abschaltbar |
+| Anmeldung storniert | WordPress | Status `cancelled`, abschaltbar. Mit dem Grund, den das Team in Nextcloud angibt (App ab 0.0.30) |
+| Mitgliedschaft nicht bestätigt | WordPress | vom Team abgelehnt, solange die Anmeldung noch nicht bestätigt war (App ab 0.0.30). Nach 10 Minuten, mit Grund und neuem Beitrag. Verifiziert das Team vorher doch, geht keine Mail raus |
 | Zahlung erhalten | WordPress | in Nextcloud als bezahlt markiert, abschaltbar |
 | Änderung | WordPress | Ticket, Beitrag oder Zahlung (nach 10 Minuten), Zeitraum oder Ort (nach 30 Minuten), abschaltbar. Wird die Änderung vorher zurückgenommen, geht keine Mail raus |
 | Daten prüfen | WordPress | 7 Tage vor dem Start (einstellbar), ab 9 Uhr, an bestätigte Familien. Eine Mail je Familie und Veranstaltung. Wer sich erst danach anmeldet, bekommt keine |
@@ -194,7 +195,7 @@ Eigene Tabellen statt Custom Post Type: Veranstaltungen werden nicht in WordPres
 | Tabelle | Inhalt |
 | --- | --- |
 | `lranm_events` | Kopie der veröffentlichten Veranstaltungen, stabile `remote_id` |
-| `lranm_registrations` | Anmelde-ID, Veranstaltung, Nextcloud-ID, Name, E-Mail, Status, Ticket, Preis, Zahlungsreferenz, Mail-Status |
+| `lranm_registrations` | Anmelde-ID, Veranstaltung, Nextcloud-ID, Name, E-Mail, Status, Ticket, Preis, Zahlungsreferenz, Mail-Status, Gründe des Teams für Storno oder abgelehnte Mitgliedschaft |
 | `lranm_notices` | Widerrufe und Abmeldungen, verschlüsselt, nur bis die E-Mails verschickt sind |
 | `lranm_limits` | Rate-Limits, nur Hashes |
 

@@ -12,7 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 final class Db {
 
-	const VERSION = '3.9.0';
+	const VERSION = '3.12.0';
 	const OPTION  = 'lranm_db_version';
 
 	/** Zusatz für isolierte Testtabellen. */
@@ -92,6 +92,10 @@ final class Db {
 			mail_paid tinyint(1) NOT NULL DEFAULT 0,
 			mail_changed tinyint(1) NOT NULL DEFAULT 0,
 			mail_check tinyint(1) NOT NULL DEFAULT 0,
+			mail_rejected tinyint(1) NOT NULL DEFAULT 0,
+			cancel_reason text NULL,
+			reject_at bigint(20) unsigned NOT NULL DEFAULT 0,
+			reject_reason text NULL,
 			change_from text NULL,
 			change_due_at bigint(20) unsigned NOT NULL DEFAULT 0,
 			mail_attempts int(10) unsigned NOT NULL DEFAULT 0,
@@ -288,7 +292,7 @@ final class Db {
 	/** Atomarer Zustandswechsel: true nur für genau einen Prozess. */
 	public static function reg_claim( string $reg_id, string $column, int $from, int $to ): bool {
 		global $wpdb;
-		if ( ! in_array( $column, array( 'next_run_at', 'mail_pending', 'mail_waitlist', 'mail_confirmed', 'mail_merge', 'mail_cancelled', 'mail_paid', 'mail_changed', 'mail_check' ), true ) ) {
+		if ( ! in_array( $column, array( 'next_run_at', 'mail_pending', 'mail_waitlist', 'mail_confirmed', 'mail_merge', 'mail_cancelled', 'mail_paid', 'mail_changed', 'mail_check', 'mail_rejected' ), true ) ) {
 			return false;
 		}
 		$t = self::table( 'registrations' );
@@ -324,6 +328,7 @@ final class Db {
 					(status = 'pending' AND waitlisted = 0 AND mail_pending < 2) OR (status = 'pending' AND waitlisted = 1 AND mail_waitlist < 2) OR (status = 'active' AND mail_confirmed < 2)
 					OR (status = 'cancelled' AND mail_cancelled < 2) OR (merge_enc IS NOT NULL AND mail_merge < 2)
 					OR (status = 'active' AND payment_state = 'paid' AND mail_paid < 2)
+					OR (status IN ('active','pending') AND reject_at > 0 AND mail_rejected < 2)
 					OR (status IN ('active','pending') AND change_from IS NOT NULL AND change_due_at <= %d)
 				) ORDER BY id LIMIT %d",
 				$now,
