@@ -5,32 +5,20 @@
 ### Neu
 
 - **E-Mails auch für von Hand eingetragene Kinder:** Meldet das Team ein Kind in Nextcloud an, bekommt die Familie dieselben E-Mails wie nach einer Anmeldung auf der Website. Geschwister stehen in einer gemeinsamen E-Mail.
+- **Eigene Anmeldebestätigung:** Hat das Team in Nextcloud für eine Veranstaltung einen eigenen Text hinterlegt, bekommen die Familien ihn statt der normalen Bestätigung. Fehlen darin die Zahlungsangaben, der Link zur Familienseite oder der Widerruf, ergänzt das Plugin sie.
+- **Bankkonto je Veranstaltung:** Ist in Nextcloud ein Konto aus den Finanzen gewählt, stehen dessen Daten in den E-Mails und auf der Abschlussseite. Sonst gilt weiter das Konto aus den Einstellungen.
 
 ### Geändert
 
 - **Familienseite übersichtlicher:** Offene Beiträge und die Kinder mit ihren Anmeldungen stehen jetzt oben, Kontakt, Adresse und Notfallkontakte darunter.
 - **Ein Formular für Kontakt und Adresse:** Telefonnummern und Adresse ändern Familien jetzt zusammen.
 - „Zugang beenden“ steht jetzt als Link oben auf der Seite.
-
-### Nach dem Update
-
-- Für die E-Mails an von Hand eingetragene Kinder braucht ihr in Nextcloud die App „Veranstaltungen“ ab 0.0.28.
-
-## 3.10.0
-
-### Neu
-
-- **Eigene Anmeldebestätigung:** Hat das Team in Nextcloud für eine Veranstaltung einen eigenen Text hinterlegt, bekommen die Familien ihn statt der normalen Bestätigung. Fehlen darin die Zahlungsangaben, der Link zur Familienseite oder der Widerruf, ergänzt das Plugin sie.
-- **Bankkonto je Veranstaltung:** Ist in Nextcloud ein Konto aus den Finanzen gewählt, stehen dessen Daten in den E-Mails und auf der Abschlussseite. Sonst gilt weiter das Konto aus den Einstellungen.
-
-### Geändert
-
 - **Geschwisterpreis auch bei späterer Anmeldung:** Nextcloud erkennt Geschwister an E-Mail-Adresse, Nachname und Adresse. Der günstigere Preis steht auf der Abschlussseite und in der E-Mail.
 - **Eine Bestätigung für Geschwister:** Bestätigt das Team erst nach der Anmeldung, wartet die E-Mail etwa 10 Minuten. Geschwister mit derselben E-Mail-Adresse stehen dann in einer gemeinsamen Bestätigung.
 
 ### Nach dem Update
 
-- Dafür braucht ihr in Nextcloud die Apps „Veranstaltungen“ ab 0.0.27 und „Finanzen“ ab 0.0.10. Öffnet danach jede veröffentlichte Veranstaltung in Nextcloud einmal und speichert sie.
+- Aktualisiert in Nextcloud zuerst die Apps „Veranstaltungen“ auf 0.0.28 und „Finanzen“ auf 0.0.11. Öffnet danach jede veröffentlichte Veranstaltung in Nextcloud einmal und speichert sie.
 
 ## 3.9.0
 
