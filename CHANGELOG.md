@@ -1,5 +1,11 @@
 # Änderungen
 
+## 3.12.1
+
+### Geändert
+
+- **Offene Anmeldungen fallen mehr auf:** In der Veranstaltungsliste pulsiert der Punkt vor „Anmeldung offen“ jetzt langsam. Wer auf dem Gerät weniger Bewegung eingestellt hat, sieht ihn unbewegt.
+
 ## 3.12.0
 
 ### Neu

@@ -70,6 +70,11 @@
 .lranm-next .lranm-state::before { content: ""; position: absolute; inset-inline-start: 0; top: .38em; box-sizing: border-box; width: 10px; height: 10px; border: 2px solid; border-radius: 50%; }
 .lranm-next .lranm-state:is(.is-open, .is-running) { color: var(--lranm-accent); font-weight: 700; }
 .lranm-next .lranm-state:is(.is-open, .is-running)::before { background: currentColor; }
+/* Offene Anmeldung: Der Punkt pulsiert langsam, außer das Gerät wünscht weniger Bewegung. */
+@keyframes lranm-pulse { 50% { opacity: .5; } }
+@media (prefers-reduced-motion: no-preference) {
+	.lranm-next .lranm-state.is-open::before { animation: lranm-pulse 3s ease-in-out infinite; }
+}
 .lranm-list-events .lranm-next img { grid-column: 3; grid-row: 1; width: 4rem !important; height: 4rem !important; margin: 0 !important; border-radius: 4px; object-fit: cover; }
 .lranm-none { padding: 1.35rem 1.5rem !important; border-radius: 6px; background: color-mix(in srgb, currentColor 6%, transparent); }
 
