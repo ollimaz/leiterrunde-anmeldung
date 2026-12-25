@@ -2,11 +2,19 @@
 
 ## 3.11.0
 
+### Neu
+
+- **E-Mails auch für von Hand eingetragene Kinder:** Meldet das Team ein Kind in Nextcloud an, bekommt die Familie dieselben E-Mails wie nach einer Anmeldung auf der Website. Geschwister stehen in einer gemeinsamen E-Mail.
+
 ### Geändert
 
 - **Familienseite übersichtlicher:** Offene Beiträge und die Kinder mit ihren Anmeldungen stehen jetzt oben, Kontakt, Adresse und Notfallkontakte darunter.
 - **Ein Formular für Kontakt und Adresse:** Telefonnummern und Adresse ändern Familien jetzt zusammen.
 - „Zugang beenden“ steht jetzt als Link oben auf der Seite.
+
+### Nach dem Update
+
+- Für die E-Mails an von Hand eingetragene Kinder braucht ihr in Nextcloud die App „Veranstaltungen“ ab 0.0.28.
 
 ## 3.10.0
 

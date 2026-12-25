@@ -1674,7 +1674,7 @@ final class Lranm_Tests {
 		self::$opts[ Changes::OPTION ] = array( 'from' => time() - 60 );
 		self::changes( array( 'status' => 'cancelled', 'changed_at' => time() - 3600 ) + $r );
 		self::same( array( 'cancelled', 0 ), array( self::only_reg()['status'], count( self::sent( 'storniert' ) ) ), 'Alte Änderung: Stand ja, Mail nein' );
-		self::same( array( 'since' => 0, 'after_id' => 0 ), self::calls( 'registration_changes' )[0]['body']['changes'], 'Erste Abfrage von vorn' );
+		self::same( array( 'since' => 0, 'after_id' => 0, 'manual' => true ), self::calls( 'registration_changes' )[0]['body']['changes'], 'Erste Abfrage von vorn' );
 		self::ok( self::$opts[ Changes::OPTION ]['since'] > 0, 'Stand gemerkt' );
 
 		self::changes( $r );
@@ -1732,6 +1732,32 @@ final class Lranm_Tests {
 		self::same( array(), self::$mails, 'Abschaltbar' );
 		self::changes( array( 'id' => $id, 'event_id' => 'evt-fremd' ) );
 		self::same( 'cancelled', self::only_reg()['status'], 'Falsche Veranstaltung wird ignoriert' );
+	}
+
+	public static function test_23d_registrations_entered_by_the_team(): void {
+		$e = self::ticket_event();
+		Settings::set_nc_features( array( 'registration_changes' ) );
+		self::$opts[ Changes::OPTION ] = array( 'from' => time() - 60 );
+		$booking = str_repeat( 'ab', 16 );
+		$row     = static fn( string $id, string $name, array $o = array() ) => $o + array( 'id' => $id, 'event_id' => $e, 'payment_ref' => 'EVT3-REG' . $id, 'manual' => array( 'name' => $name, 'email' => 'familie@example.org', 'booking_id' => $booking ) );
+		$mia     = $row( 'nc-abcdefghjk23', 'Mia Muster' );
+		$tom     = $row( 'nc-abcdefghjk24', 'Tom Muster', array( 'ticket' => 'sibling', 'price' => 20.0 ) );
+
+		foreach ( array( array( 'id' => 'wp-abcdefghjk23' ), array( 'event_id' => 'evt-fremd' ), array( 'status' => 'cancelled' ), array( 'changed_at' => time() - 3600 ), array( 'manual' => array( 'name' => 'Mia', 'email' => 'keine' ) ), array( 'manual' => 'x' ) ) as $wrong ) {
+			self::changes( $wrong + $mia );
+		}
+		self::same( array( 0, array() ), array( count( Db::regs_all() ), self::$mails ), 'Unpassendes wird nicht übernommen' );
+
+		self::changes( $mia, $tom );
+		$mails = self::sent( 'bestätigt' );
+		self::same( array( 2, 1 ), array( count( Db::regs_all() ), count( $mails ) ), 'Geschwister gleich in einer Bestätigung' );
+		self::ok( 'familie@example.org' === $mails[0]['to'] && str_contains( $mails[0]['message'], 'Mia Muster und Tom Muster' ) && str_contains( $mails[0]['message'], 'EVT3-REGnc-abcdefghjk24' ), 'Empfänger, Namen und Verwendungszweck' );
+		self::changes( $mia, $tom );
+		self::same( array( 2, 1 ), array( count( Db::regs_all() ), count( self::$mails ) ), 'Nur einmal' );
+		self::changes( array( 'status' => 'cancelled' ) + $mia );
+		self::same( 1, count( self::sent( 'storniert' ) ), 'Danach wie jede andere Anmeldung' );
+		self::changes( $row( 'nc-abcdefghjk25', 'Lea Muster', array( 'status' => 'pending', 'waitlisted' => true ) ) );
+		self::same( 1, count( self::sent( 'Warteliste' ) ), 'Warteliste' );
 	}
 
 	public static function test_23c_update_sends_no_old_mails(): void {
