@@ -195,6 +195,44 @@ final class Registrar {
 		);
 	}
 
+	/**
+	 * Vom Team in Nextcloud eingetragene Anmeldung übernehmen, damit die Familie dieselben Mails bekommt
+	 * wie nach einer Anmeldung hier. Nextcloud schickt dafür nur Name und E-Mail-Adresse mit.
+	 */
+	public static function import( array $change ): void {
+		$id      = $change['id'] ?? null;
+		$m       = $change['manual'];
+		$name    = is_array( $m ) && is_string( $m['name'] ?? null ) ? sanitize_text_field( $m['name'] ) : '';
+		$email   = is_array( $m ) && is_string( $m['email'] ?? null ) ? trim( $m['email'] ) : '';
+		$booking = is_array( $m ) && is_string( $m['booking_id'] ?? null ) ? $m['booking_id'] : '';
+		$event   = is_string( $change['event_id'] ?? null ) ? Db::event( $change['event_id'] ) : null;
+		if ( ! is_string( $id ) || ! preg_match( '/^nc-[a-z0-9]{12}$/D', $id ) || ! $event || Event::is_over( $event )
+			|| '' === $name || mb_strlen( $name ) > 255 || ! is_email( $email ) || strlen( $email ) > 191
+			|| ! preg_match( '/^[a-f0-9]{0,64}$/D', $booking ) || 'cancelled' === ( $change['status'] ?? null ) ) {
+			return;
+		}
+		$row    = array(
+			'reg_id'          => $id,
+			'event_remote_id' => $event['remote_id'],
+			'child_name'      => $name,
+			'email'           => $email,
+			'status'          => 'new',
+			'waitlisted'      => 0,
+			'payment_state'   => '',
+			'ticket'          => '',
+			'price'           => null,
+			'change_from'     => null,
+			'ref'             => Diagnostics::reference(),
+			'booking_id'      => $booking,
+			'next_run_at'     => time() + self::POLL_INTERVAL,
+		);
+		$update = self::remote_update( $row, $change );
+		if ( null !== $update ) {
+			// Geschwister kommen in derselben Antwort und damit in dieselbe Mail: nicht warten.
+			Db::reg_insert( array_merge( $row, $update, array( 'mail_next_at' => 0 ) ) );
+		}
+	}
+
 	/** Preis und Ticketart legt Nextcloud fest, zum Beispiel nach einer abgelehnten Mitgliedschaft. */
 	private static function ticket_update( array $d, array $row, ?array $event ): array {
 		$ticket = $d['ticket'] ?? null;

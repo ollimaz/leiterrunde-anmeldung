@@ -51,7 +51,7 @@ final class Changes {
 			$c['from'] = max( $c['from'], time() - DAY_IN_SECONDS );
 		}
 		for ( $i = 0; $i < self::PAGES; $i++ ) {
-			$res = Client::call( array( 'action' => 'registration_changes', 'changes' => array( 'since' => $c['since'], 'after_id' => $c['after_id'] ) ), true, 1 );
+			$res = Client::call( array( 'action' => 'registration_changes', 'changes' => array( 'since' => $c['since'], 'after_id' => $c['after_id'], 'manual' => true ) ), true, 1 );
 			$d   = $res['data'];
 			if ( ! $res['ok'] || ! is_array( $d['registrations'] ?? null ) || ! is_int( $d['since'] ?? null ) || ! is_int( $d['after_id'] ?? null ) || ! is_bool( $d['more'] ?? null ) ) {
 				return;
@@ -71,6 +71,10 @@ final class Changes {
 	private static function apply( $change, int $from ): void {
 		$row    = is_array( $change ) && is_string( $change['id'] ?? null ) ? Db::reg( $change['id'] ) : null;
 		$silent = (int) ( $change['changed_at'] ?? 0 ) < $from;
+		if ( ! $row && ! $silent && is_array( $change ) && isset( $change['manual'] ) ) {
+			Registrar::import( $change );
+			return;
+		}
 		// Noch nicht übertragene Anmeldungen bekommen ihren Stand mit der Antwort darauf,
 		// vorgemerkte mit altem Stand wie bisher über die Statusabfrage.
 		if ( ! $row || $row['event_remote_id'] !== ( $change['event_id'] ?? null )
