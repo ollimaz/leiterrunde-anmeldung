@@ -611,7 +611,7 @@ final class Form {
 		$html .= '<ul class="lranm-list">';
 		foreach ( $rows as $r ) {
 			$ok    = 'active' === $r['status'];
-			$text  = $ok ? __( 'Bestätigt', 'leiterrunde-anmeldung' ) : ( 'cancelled' === $r['status'] ? __( 'Storniert', 'leiterrunde-anmeldung' ) : ( (int) $r['waitlisted'] ? __( 'Auf der Warteliste, noch kein Platz', 'leiterrunde-anmeldung' ) : ( (int) $r['member_pending'] ? __( 'Mitgliedschaft wird geprüft, noch nicht bestätigt', 'leiterrunde-anmeldung' ) : ( Event::is_manual( $e ) ? __( 'Eingegangen, noch nicht bestätigt', 'leiterrunde-anmeldung' ) : __( 'Vorgemerkt, noch nicht bestätigt', 'leiterrunde-anmeldung' ) ) ) ) );
+			$text  = $ok ? __( 'Bestätigt', 'leiterrunde-anmeldung' ) : ( 'cancelled' === $r['status'] ? ( (int) $r['declined'] ? __( 'Abgelehnt', 'leiterrunde-anmeldung' ) : __( 'Storniert', 'leiterrunde-anmeldung' ) ) : ( (int) $r['waitlisted'] ? __( 'Auf der Warteliste, noch kein Platz', 'leiterrunde-anmeldung' ) : ( (int) $r['member_pending'] ? __( 'Mitgliedschaft wird geprüft, noch nicht bestätigt', 'leiterrunde-anmeldung' ) : ( Event::is_manual( $e ) ? __( 'Eingegangen, noch nicht bestätigt', 'leiterrunde-anmeldung' ) : __( 'Vorgemerkt, noch nicht bestätigt', 'leiterrunde-anmeldung' ) ) ) ) );
 			if ( $ok && ! in_array( $r['ticket'], array( '', Ticket::REGULAR ), true ) ) {
 				$text .= ' · ' . Ticket::label( $e, $r['ticket'] ); // Nextcloud kann den Preis noch gesenkt haben.
 			}

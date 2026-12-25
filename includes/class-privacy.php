@@ -39,7 +39,7 @@ final class Privacy {
 					array( 'name' => __( 'Status', 'leiterrunde-anmeldung' ), 'value' => $r['status'] ),
 					array( 'name' => __( 'Ticket', 'leiterrunde-anmeldung' ), 'value' => $event ? Ticket::label( $event, (string) $r['ticket'] ) . ', ' . Ticket::money( Event::price( $r, $event ) ) : (string) $r['ticket'] ),
 					array( 'name' => __( 'Zahlungsreferenz', 'leiterrunde-anmeldung' ), 'value' => $r['payment_ref'] ),
-					array( 'name' => __( 'Grund der Stornierung', 'leiterrunde-anmeldung' ), 'value' => (string) $r['cancel_reason'] ),
+					array( 'name' => __( 'Grund der Stornierung oder Ablehnung', 'leiterrunde-anmeldung' ), 'value' => (string) $r['cancel_reason'] ),
 					array( 'name' => __( 'Grund der abgelehnten Mitgliedschaft', 'leiterrunde-anmeldung' ), 'value' => (string) $r['reject_reason'] ),
 				),
 			);

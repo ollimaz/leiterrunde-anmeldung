@@ -4,12 +4,13 @@
 
 ### Neu
 
+- **E-Mail zur abgelehnten Anmeldung:** Lehnt das Team eine noch nicht bestätigte Anmeldung ab, bekommt die Familie eine eigene E-Mail mit dem Grund. Auf der Familienseite steht dann „Abgelehnt“.
 - **Grund bei einer Stornierung:** Gibt das Team in Nextcloud einen Grund an, steht er in der E-Mail zur Stornierung.
 - **E-Mail zur abgelehnten Mitgliedschaft:** Lehnt das Team eine Mitgliedschaft ab, bekommt die Familie eine eigene E-Mail mit dem Grund und dem neuen Teilnahmebeitrag. Sie geht nach etwa 10 Minuten raus, Geschwister aus einer Buchung stehen in einer gemeinsamen E-Mail. Verifiziert das Team die Mitgliedschaft vorher doch noch, geht keine E-Mail raus.
 
 ### Nach dem Update
 
-- Beides braucht in Nextcloud die App „Veranstaltungen“ ab 0.0.30. Mit einer älteren App bleibt alles wie bisher.
+- Das alles braucht in Nextcloud die App „Veranstaltungen“ ab 0.0.30. Mit einer älteren App bleibt alles wie bisher.
 
 ## 3.11.0
 

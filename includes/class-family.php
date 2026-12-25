@@ -168,6 +168,7 @@ final class Family {
 							'location'   => $str( $r['location'] ?? null ),
 							'status'     => $str( $r['status'] ?? null ),
 							'waitlisted' => true === ( $r['waitlisted'] ?? null ),
+							'declined'   => true === ( $r['declined'] ?? null ),
 							'price'      => is_numeric( $r['price'] ?? null ) ? (float) $r['price'] : 0.0,
 							'paid'       => $str( $r['payment_state'] ?? null ),
 							'reference'  => $str( $r['payment_ref'] ?? null ),
@@ -587,7 +588,7 @@ final class Family {
 			$states = array(
 				'active'    => __( 'Bestätigt', 'leiterrunde-anmeldung' ),
 				'pending'   => $r['waitlisted'] ? __( 'Auf der Warteliste', 'leiterrunde-anmeldung' ) : __( 'Eingegangen, noch nicht bestätigt', 'leiterrunde-anmeldung' ),
-				'cancelled' => __( 'Storniert', 'leiterrunde-anmeldung' ),
+				'cancelled' => $r['declined'] ? __( 'Abgelehnt', 'leiterrunde-anmeldung' ) : __( 'Storniert', 'leiterrunde-anmeldung' ),
 			);
 			$lines  = array( $states[ $r['status'] ] ?? '', Event::long_label( $r ) . ( '' !== $r['location'] ? ' · ' . $r['location'] : '' ) );
 			if ( 'active' === $r['status'] && $r['price'] > 0 && in_array( $r['paid'], array( 'paid', 'waived' ), true ) ) {

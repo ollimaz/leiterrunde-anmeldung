@@ -1780,6 +1780,19 @@ final class Lranm_Tests {
 		$text = self::sent( 'storniert' )[1]['message'] ?? 'Grund';
 		self::ok( ! str_contains( $text, 'Grund' ) && ! str_contains( $text, '{' ), 'Ohne Grund keine leere Zeile' );
 		self::same( 1, count( self::sent( 'Mitgliedschaft' ) ), 'Storniert: nichts mehr zur Mitgliedschaft' );
+
+		// Abgelehnt, auch ohne Mitgliedschaft: eigene Mail, getrennt von einer Stornierung in derselben Buchung.
+		self::changes( $mia(), $tom( array( 'status' => 'pending', 'waitlisted' => true ) ) );
+		self::later();
+		self::$mails = array();
+		$off = array( $mia( array( 'status' => 'cancelled', 'declined' => true, 'cancel_reason' => 'Leider zu jung.' ) ), $tom( array( 'status' => 'cancelled', 'declined' => false ) ) );
+		self::changes( ...$off );
+		self::changes( ...$off );
+		$text = self::sent( 'Anmeldung abgelehnt: Zeltlager' )[0]['message'] ?? '';
+		self::same( array( 1, 1, 2 ), array( count( self::sent( 'abgelehnt' ) ), count( self::sent( 'storniert' ) ), count( self::$mails ) ), 'Abgelehnt und storniert: zwei Mails' );
+		self::ok( str_contains( $text, 'können wir Mia Muster keinen Platz geben' ) && str_contains( $text, "\n\nGrund: Leider zu jung.\n\n" ) && ! str_contains( $text, 'Tom' ) && ! str_contains( $text, 'storniert' ), 'Ablehnung mit Grund' );
+		self::changes( $mia( array( 'status' => 'active' ) ) );
+		self::same( '0', (string) Db::reg( 'nc-abcdefghjk23' )['declined'], 'Doch bestätigt: nicht mehr abgelehnt' );
 	}
 
 	public static function test_23d_registrations_entered_by_the_team(): void {

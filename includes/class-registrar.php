@@ -223,6 +223,7 @@ final class Registrar {
 			'price'           => null,
 			'change_from'     => null,
 			'reject_at'       => 0,
+			'declined'        => 0,
 			'ref'             => Diagnostics::reference(),
 			'booking_id'      => $booking,
 			'next_run_at'     => time() + self::POLL_INTERVAL,
@@ -333,7 +334,7 @@ final class Registrar {
 	 * Ein neuer Zeitpunkt der Ablehnung heißt: Die Familie weiß noch nichts davon.
 	 */
 	private static function reason_update( string $status, array $d, array $row ): array {
-		$out = array();
+		$out = array( 'declined' => 'cancelled' === $status && true === ( $d['declined'] ?? null ) ? 1 : 0 );
 		if ( array_key_exists( 'cancel_reason', $d ) ) {
 			$out['cancel_reason'] = 'cancelled' === $status ? self::reason( $d['cancel_reason'] ) : null;
 		}

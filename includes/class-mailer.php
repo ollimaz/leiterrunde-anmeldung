@@ -108,7 +108,9 @@ final class Mailer {
 			$others = array_filter( Db::regs_by_event( $row['event_remote_id'] ), static fn( $r ) => mb_strtolower( $r['email'] ) === mb_strtolower( $row['email'] ) );
 		}
 		foreach ( $others as $other ) {
-			if ( $other['reg_id'] !== $id && self::wanted( $type, $other ) && 0 === (int) $other[ $column ] 
+			if ( $other['reg_id'] !== $id && self::wanted( $type, $other ) && 0 === (int) $other[ $column ]
+				// Abgelehnt und storniert sind zwei verschiedene Mails.
+				&& ( 'cancelled' !== $type || (int) $other['declined'] === (int) $row['declined'] )
 				// Eine wartende Bestätigung kommt gleich mit, eine nach einem Fehler erst wieder zu ihrer Zeit.
 				&& ( (int) $other['mail_next_at'] <= time() || ( 'confirmed' === $type && 0 === (int) $other['mail_attempts'] ) )
 				&& Db::reg_claim( $other['reg_id'], $column, 0, 1 ) ) {
@@ -159,6 +161,9 @@ final class Mailer {
 			}
 			$vars['{link}'] = Merge::link( $token );
 		}
+		if ( 'cancelled' === $type && (int) $row['declined'] ) {
+			$type = 'declined';
+		}
 		$tpl = self::template( $type );
 		$own = 'confirmed' === $type ? Event::options( $event )['mail'] : null;
 		if ( $own ) {
@@ -169,7 +174,7 @@ final class Mailer {
 		 * Vorlage anpassen.
 		 *
 		 * @param array  $tpl  subject und body mit Platzhaltern.
-		 * @param string $type pending | waitlist | confirmed | cancelled | rejected | paid | changed | check | merge.
+		 * @param string $type pending | waitlist | confirmed | cancelled | declined | rejected | paid | changed | check | merge.
 		 */
 		$tpl = (array) apply_filters( 'lranm_mail_template', $tpl, $type );
 		$body = strtr( (string) $tpl['body'], $vars );
@@ -391,6 +396,12 @@ final class Mailer {
 					'subject' => __( 'Anmeldung storniert: {veranstaltung}', 'leiterrunde-anmeldung' ),
 					'body'    => $hello
 						. __( 'die Anmeldung für {kind} wurde storniert.', 'leiterrunde-anmeldung' ) . "\n\n{grund}{details}\n\n" . $end,
+				);
+			case 'declined':
+				return array(
+					'subject' => __( 'Anmeldung abgelehnt: {veranstaltung}', 'leiterrunde-anmeldung' ),
+					'body'    => $hello
+						. __( 'leider können wir {kind} keinen Platz geben. Die Anmeldung ist abgelehnt, und es ist nichts zu bezahlen.', 'leiterrunde-anmeldung' ) . "\n\n{grund}{details}\n\n" . $end,
 				);
 			case 'rejected':
 				return array(

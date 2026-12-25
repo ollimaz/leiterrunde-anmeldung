@@ -12,7 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 final class Db {
 
-	const VERSION = '3.12.0';
+	const VERSION = '3.12.1';
 	const OPTION  = 'lranm_db_version';
 
 	/** Zusatz für isolierte Testtabellen. */
@@ -94,6 +94,7 @@ final class Db {
 			mail_check tinyint(1) NOT NULL DEFAULT 0,
 			mail_rejected tinyint(1) NOT NULL DEFAULT 0,
 			cancel_reason text NULL,
+			declined tinyint(1) NOT NULL DEFAULT 0,
 			reject_at bigint(20) unsigned NOT NULL DEFAULT 0,
 			reject_reason text NULL,
 			change_from text NULL,
