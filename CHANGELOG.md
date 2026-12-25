@@ -14,7 +14,7 @@
 
 ### Nach dem Update
 
-- Dafür braucht ihr in Nextcloud die Apps „Veranstaltungen“ ab 0.0.26 und „Finanzen“ ab 0.0.10. Öffnet danach jede veröffentlichte Veranstaltung in Nextcloud einmal und speichert sie.
+- Dafür braucht ihr in Nextcloud die Apps „Veranstaltungen“ ab 0.0.27 und „Finanzen“ ab 0.0.10. Öffnet danach jede veröffentlichte Veranstaltung in Nextcloud einmal und speichert sie.
 
 ## 3.9.0
 
