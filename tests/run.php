@@ -1857,7 +1857,8 @@ final class Lranm_Tests {
 		self::ok( ! isset( $flow->data['challenge'], $flow->data['email'] ), 'Adresse und Challenge vergessen' );
 		$html = Family::get( array() )['html'];
 		self::ok( str_contains( $html, 'Max &lt;b&gt;Muster' ) && ! str_contains( $html, '<b>' ), 'Namen maskiert' );
-		self::ok( str_contains( $html, 'Emma Muster' ) && str_contains( $html, '**67' ) && str_contains( $html, 'EVT3-REG' ), 'Daten sichtbar' );
+		self::ok( str_contains( $html, 'Emma Muster' ) && str_contains( $html, 'endet auf 67' ) && str_contains( $html, 'EVT3-REG' ), 'Daten sichtbar' );
+		self::ok( strpos( $html, 'Noch offen' ) < strpos( $html, 'Emma Muster</h2>' ) && strpos( $html, 'Emma Muster</h2>' ) < strpos( $html, 'Kontakt und Adresse' ), 'Offenes und Kinder zuerst' );
 		self::ok( ! str_contains( $html, 'se.tok' ) && ! str_contains( $html, 'ch.tok' ), 'Kein Token auf der Seite' );
 
 		self::same( 403, Family::post( array( Family::ACTION => 'save', 'csrf' => 'falsch', 'part' => 'contact' ) )['http'], 'Falsches CSRF-Token' );
@@ -1897,18 +1898,38 @@ final class Lranm_Tests {
 		$csrf = self::family_open();
 		$save = array( Family::ACTION => 'save', 'csrf' => $csrf, 'familie' => 0, 'version' => 'v1' );
 		$sent = static fn() => array_column( array_column( array_column( self::calls( 'profile_update' ), 'body' ), 'profile' ), 'change' );
-		self::same( 422, Family::post( $save + array( 'part' => 'contact', 'guardian_mobile' => 'abc' ) )['http'], 'Telefonnummer geprüft' );
-		Family::post( $save + array( 'part' => 'contact', 'guardian_mobile' => '0171 7654321', 'guardian_phone' => '', 'guardian_name' => 'Neu', 'guardian_email' => 'neu@example.org' ) );
-		self::same( array( 'family' => 'fam1', 'version' => 'v1', 'contact' => array( 'mobile' => '0171 7654321', 'phone' => '' ) ), $sent()[0], 'Name und E-Mail gehen nie mit' );
+		$home = array( 'part' => 'data', 'guardian_mobile' => '0170 1', 'guardian_phone' => '', 'guardian_street' => 'Weg', 'guardian_house_number' => '1', 'guardian_zip' => '12345', 'guardian_city' => 'Stadt' );
+		self::same( 422, Family::post( $save + array( 'guardian_mobile' => 'abc' ) + $home )['http'], 'Telefonnummer geprüft' );
+		self::same( 422, Family::post( $save + array( 'guardian_city' => '' ) + $home )['http'], 'Adresse geprüft' );
+		Family::post( $save + $home );
+		self::same( array(), $sent(), 'Nichts geändert, nichts gesendet' );
+		Family::post( $save + array( 'guardian_mobile' => '0171 7654321', 'guardian_name' => 'Neu', 'guardian_email' => 'neu@example.org' ) + $home );
+		self::same( array( array( 'family' => 'fam1', 'version' => 'v1', 'contact' => array( 'mobile' => '0171 7654321', 'phone' => '' ) ) ), $sent(), 'Nur die Nummer, Name und E-Mail gehen nie mit' );
 		self::ok( str_contains( Family::get( array() )['html'], 'Gespeichert' ), 'Bestätigung' );
 		Family::post( $save + array( 'part' => 'add', 'emergency_name_0' => 'Tante', 'emergency_phone_0' => '02361 123456' ) );
 		self::same( array( 'name' => 'Tante', 'phone' => '02361 123456' ), $sent()[1]['add_emergency_contact'], 'Notfallkontakt' );
 		Family::post( $save + array( 'part' => 'remove', 'n' => 1 ) );
 		self::same( 'c2', $sent()[2]['remove_emergency_contact'], 'Entfernt' );
-		Family::post( array( 'version' => 'alt', 'part' => 'address' ) + $save );
+		Family::post( array( 'version' => 'alt', 'part' => 'data' ) + $save );
 		self::same( 3, count( $sent() ), 'Veralteter Stand überschreibt nichts' );
 		self::ok( str_contains( Family::get( array() )['html'], 'in der Zwischenzeit' ), 'Hinweis dazu' );
 		self::same( array(), self::$mails, 'Ändern schickt keine E-Mail' );
+
+		// Nummer und Adresse zusammen: zwei Änderungen, die zweite auf dem neuen Stand.
+		$answer = static fn( int $second ) => static function ( $b ) use ( $second ) {
+			$change = $b['profile']['change'];
+			return isset( $change['address'] ) && 200 !== $second ? array( $second, array( 'ok' => false ) ) : array( 200, array( 'ok' => true, 'families' => array( self::family( array(), array( 'version' => 'v2' ) ) ) ) );
+		};
+		$both = $save + array( 'guardian_mobile' => '0171 7654321', 'guardian_street' => 'Allee' ) + $home;
+		self::$http = array();
+		self::family_nc( array( 'profile_update' => $answer( 200 ) ) );
+		Family::post( $both );
+		self::same( array( 'v1', 'v2' ), array_column( $sent(), 'version' ), 'Adresse auf dem neuen Stand' );
+		self::same( 'Allee', $sent()[1]['address']['street'] ?? '', 'Adresse gesendet' );
+		self::ok( str_contains( Family::get( array() )['html'], 'Gespeichert' ), 'Beides gespeichert' );
+		self::family_nc( array( 'profile_update' => $answer( 500 ) ) );
+		Family::post( $both );
+		self::ok( str_contains( Family::get( array() )['html'], 'die Adresse noch nicht' ), 'Sagt, was fehlt' );
 	}
 
 	public static function test_25d_family_cancel(): void {

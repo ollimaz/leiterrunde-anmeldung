@@ -1,5 +1,13 @@
 # Änderungen
 
+## 3.11.0
+
+### Geändert
+
+- **Familienseite übersichtlicher:** Offene Beiträge und die Kinder mit ihren Anmeldungen stehen jetzt oben, Kontakt, Adresse und Notfallkontakte darunter.
+- **Ein Formular für Kontakt und Adresse:** Telefonnummern und Adresse ändern Familien jetzt zusammen.
+- „Zugang beenden“ steht jetzt als Link oben auf der Seite.
+
 ## 3.10.0
 
 ### Neu

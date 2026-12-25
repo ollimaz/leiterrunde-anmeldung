@@ -22,7 +22,12 @@ final class Family {
 	/** Antworten auf die Code-Anfrage dauern ein Vielfaches davon, egal ob die Adresse bekannt ist. */
 	const PAD_US  = 2500000;
 
-	private const PARTS = array( 'contact', 'address', 'add', 'cancel' );
+	private const PARTS = array( 'data', 'add', 'cancel' );
+	/** Ein Formular, in Nextcloud aber zwei getrennte Änderungen. */
+	private const DATA = array(
+		'contact' => array( 'mobile', 'phone' ),
+		'address' => array( 'street', 'house_number', 'zip', 'city' ),
+	);
 
 	/** Kann die Nextcloud-App die Familienseite? */
 	public static function enabled(): bool {
@@ -302,14 +307,38 @@ final class Family {
 			list( $rows, $errors ) = Input::contacts( $in, array( array( 'name' => '', 'phone' => '' ) ), true );
 			$change                = array( 'add_emergency_contact' => $rows[0] ?? array() );
 		} else {
-			$keys                   = 'contact' === $part ? array( 'mobile', 'phone' ) : array( 'street', 'house_number', 'zip', 'city' );
-			list( $clean, $errors ) = Input::guardian( $in, $keys, array_diff( $keys, array( 'phone' ) ) );
-			$change                 = array( $part => $clean );
+			// Nur prüfen und senden, was sich geändert hat. So hält eine fehlende Adresse keine neue Handynummer auf.
+			$change = array();
+			foreach ( self::DATA as $name => $keys ) {
+				list( $clean, $wrong ) = Input::guardian( $in, $keys, array_diff( $keys, array( 'phone' ) ) );
+				$typed = array_map( static fn( $k ) => is_string( $in[ "guardian_$k" ] ?? null ) ? trim( $in[ "guardian_$k" ] ) : '', array_combine( $keys, $keys ) );
+				if ( array_diff_assoc( $typed, array_intersect_key( $family, $typed ) ) ) {
+					$change[ $name ] = $clean;
+					$errors         += $wrong;
+				}
+			}
 		}
 		if ( $errors ) {
 			return self::edit_or_list( $part, $i, $res['families'], $flow, __( 'Bitte prüfe die markierten Felder.', 'leiterrunde-anmeldung' ), $in, $errors, 422 );
 		}
-		$done = Client::call( array( 'action' => 'profile_update', 'profile' => array( 'session_token' => $flow->data['token'], 'change' => array( 'family' => $family['ref'], 'version' => $family['version'] ) + $change ) ), false );
+		$version = $family['version'];
+		$saved   = 0;
+		$done    = array( 'ok' => true );
+		foreach ( $change as $name => $value ) {
+			$done = Client::call( array( 'action' => 'profile_update', 'profile' => array( 'session_token' => $flow->data['token'], 'change' => array( 'family' => $family['ref'], 'version' => $version, $name => $value ) ) ), false );
+			if ( ! $done['ok'] ) {
+				break;
+			}
+			++$saved;
+			foreach ( self::families( $done['data']['families'] ?? null ) as $f ) {
+				$version = $f['ref'] === $family['ref'] ? $f['version'] : $version;
+			}
+		}
+		if ( ! $done['ok'] && $saved ) {
+			$flow->data['notice'] = __( 'Die Telefonnummern sind gespeichert, die Adresse noch nicht. Bitte trage sie noch einmal ein.', 'leiterrunde-anmeldung' );
+			$flow->save();
+			return self::to();
+		}
 		if ( $done['ok'] ) {
 			$flow->data['notice'] = __( 'Gespeichert. Danke!', 'leiterrunde-anmeldung' );
 			$flow->save();
@@ -437,23 +466,22 @@ final class Family {
 
 	private static function edit_view( string $part, int $i, array $f, Flow $flow, string $message = '', array $in = array(), array $errors = array() ): array {
 		$titles = array(
-			'contact' => __( 'Wie erreichen wir euch?', 'leiterrunde-anmeldung' ),
-			'address' => __( 'Wo wohnt ihr?', 'leiterrunde-anmeldung' ),
-			'add'     => __( 'Wen rufen wir im Notfall an?', 'leiterrunde-anmeldung' ),
+			'data' => __( 'Kontakt und Adresse', 'leiterrunde-anmeldung' ),
+			'add'  => __( 'Wen rufen wir im Notfall an?', 'leiterrunde-anmeldung' ),
 		);
 		$values = $in;
 		foreach ( $in ? array() : array( 'mobile', 'phone', 'street', 'house_number', 'zip', 'city' ) as $k ) {
 			$values[ 'guardian_' . $k ] = $f[ $k ];
 		}
 		Form::fill_with( $values, $errors );
-		if ( 'contact' === $part ) {
-			$fields = Form::field( 'guardian_mobile', __( 'Handynummer', 'leiterrunde-anmeldung' ), array( 'type' => 'tel', 'max' => 100, 'autocomplete' => 'tel' ) )
-				. Form::field( 'guardian_phone', __( 'Weitere Nummer', 'leiterrunde-anmeldung' ), array( 'type' => 'tel', 'max' => 100, 'required' => false, 'nofill' => true ) );
-		} elseif ( 'address' === $part ) {
-			$fields = Form::field( 'guardian_street', __( 'Straße', 'leiterrunde-anmeldung' ), array( 'max' => 255, 'autocomplete' => 'address-line1' ) )
-				. Form::field( 'guardian_house_number', __( 'Hausnummer', 'leiterrunde-anmeldung' ), array( 'max' => 30, 'nofill' => true ) )
-				. Form::field( 'guardian_zip', __( 'Postleitzahl', 'leiterrunde-anmeldung' ), array( 'max' => 20, 'autocomplete' => 'postal-code' ) )
-				. Form::field( 'guardian_city', __( 'Ort', 'leiterrunde-anmeldung' ), array( 'max' => 255, 'autocomplete' => 'address-level2' ) );
+		if ( 'data' === $part ) {
+			$field  = static fn( string $k, string $label, array $o ): string => Form::field( "guardian_$k", $label, $o + array( 'required' => '' !== $f[ $k ] ) );
+			$fields = $field( 'mobile', __( 'Handynummer', 'leiterrunde-anmeldung' ), array( 'type' => 'tel', 'max' => 100, 'autocomplete' => 'tel' ) )
+				. $field( 'phone', __( 'Weitere Nummer', 'leiterrunde-anmeldung' ), array( 'type' => 'tel', 'max' => 100, 'required' => false, 'nofill' => true ) )
+				. $field( 'street', __( 'Straße', 'leiterrunde-anmeldung' ), array( 'max' => 255, 'autocomplete' => 'address-line1' ) )
+				. $field( 'house_number', __( 'Hausnummer', 'leiterrunde-anmeldung' ), array( 'max' => 30, 'nofill' => true ) )
+				. $field( 'zip', __( 'Postleitzahl', 'leiterrunde-anmeldung' ), array( 'max' => 20, 'autocomplete' => 'postal-code' ) )
+				. $field( 'city', __( 'Ort', 'leiterrunde-anmeldung' ), array( 'max' => 255, 'autocomplete' => 'address-level2' ) );
 		} else {
 			$fields = Form::field( 'emergency_name_0', __( 'Name', 'leiterrunde-anmeldung' ), array( 'max' => 255, 'nofill' => true ) )
 				. Form::field( 'emergency_phone_0', __( 'Telefon', 'leiterrunde-anmeldung' ), array( 'type' => 'tel', 'max' => 100, 'nofill' => true ) );
@@ -490,43 +518,59 @@ final class Family {
 	}
 
 	private static function profile_view( array $families, Flow $flow, string $notice = '', bool $bad = false ): array {
-		$html = Sheet::message( $notice, $bad ) . '<p class="lranm-lead">' . esc_html__( 'Stimmt noch alles? Dann musst du nichts tun.', 'leiterrunde-anmeldung' ) . '</p>';
+		$html = '<div class="lranm-head lranm-top"><span>' . esc_html__( 'Stimmt noch alles? Dann musst du nichts tun.', 'leiterrunde-anmeldung' ) . '</span>'
+			. self::open_form( 'close', array( 'csrf' => $flow->data['csrf'] ) ) . '<button type="submit" class="lranm-link">' . esc_html__( 'Zugang beenden', 'leiterrunde-anmeldung' ) . '</button></form></div>'
+			. Sheet::message( $notice, $bad );
 		foreach ( $families as $i => $f ) {
 			$edit  = static fn( string $part, string $label, string $about ): string => '<a href="' . esc_url( self::url( array( 'aendern' => $part, 'familie' => $i ) ) ) . '">' . esc_html( $label ) . '<span class="lranm-sr"> (' . esc_html( $about ) . ')</span></a>';
 			$head  = static fn( string $title, string $link = '' ): string => '<div class="lranm-head"><h2>' . esc_html( $title ) . '</h2>' . $link . '</div>';
-			$phone = __( 'Telefon', 'leiterrunde-anmeldung' );
-			$html .= '<section class="lranm-family">' . $head( __( 'Kontakt', 'leiterrunde-anmeldung' ), $edit( 'contact', __( 'Ändern', 'leiterrunde-anmeldung' ), $phone ) )
-				. '<dl>' . self::row( __( 'Name', 'leiterrunde-anmeldung' ), $f['name'] ) . self::row( __( 'E-Mail', 'leiterrunde-anmeldung' ), $f['email'] ) . self::row( __( 'Handynummer', 'leiterrunde-anmeldung' ), $f['mobile'] )
-				. ( '' !== $f['phone'] ? self::row( __( 'Weitere Nummer', 'leiterrunde-anmeldung' ), $f['phone'] ) : '' ) . '</dl>'
-				. $head( __( 'Adresse', 'leiterrunde-anmeldung' ), $edit( 'address', __( 'Ändern', 'leiterrunde-anmeldung' ), __( 'Adresse', 'leiterrunde-anmeldung' ) ) );
-			$lines = array_filter( array( trim( $f['street'] . ' ' . $f['house_number'] ), trim( $f['zip'] . ' ' . $f['city'] ) ) );
-			$html .= '<p>' . ( $lines ? implode( '<br>', array_map( 'esc_html', $lines ) ) : '–' ) . '</p>'
-				. $head( __( 'Notfallkontakte', 'leiterrunde-anmeldung' ), $edit( 'add', __( 'Person hinzufügen', 'leiterrunde-anmeldung' ), __( 'Notfallkontakte', 'leiterrunde-anmeldung' ) ) );
+			$html .= '<div class="lranm-family">' . self::open_payments( $f['children'] );
+			foreach ( $f['children'] as $c ) {
+				$html .= '<section class="lranm-card">' . self::child( $c, $i ) . '</section>';
+			}
+			$lines = array( $f['name'], $f['mobile'], $f['phone'], $f['email'], trim( $f['street'] . ' ' . $f['house_number'] ), trim( $f['zip'] . ' ' . $f['city'] ) );
+			$title = __( 'Kontakt und Adresse', 'leiterrunde-anmeldung' );
+			$html .= '<section class="lranm-card">' . $head( $title, $edit( 'data', __( 'Ändern', 'leiterrunde-anmeldung' ), $title ) )
+				. '<p>' . implode( '<br>', array_map( 'esc_html', array_filter( $lines, 'strlen' ) ) ) . '</p></section>';
+			$title = __( 'Im Notfall erreichbar', 'leiterrunde-anmeldung' );
+			$html .= '<section class="lranm-card">' . $head( $title, $edit( 'add', __( 'Person hinzufügen', 'leiterrunde-anmeldung' ), $title ) );
 			if ( ! $f['contacts'] ) {
 				$html .= '<p class="lranm-note lranm-note--warn">' . esc_html__( 'Hier fehlt noch jemand. Bitte trage eine Person ein, die wir im Notfall erreichen.', 'leiterrunde-anmeldung' ) . '</p>';
 			}
 			foreach ( $f['contacts'] as $n => $c ) {
 				$html .= '<div class="lranm-contact"><div><strong>' . esc_html( '' !== $c['name'] ? $c['name'] : __( 'Ohne Namen', 'leiterrunde-anmeldung' ) ) . '</strong><span>'
-					/* translators: %s: verdeckte Nummer, zum Beispiel **67 */
-					. esc_html( sprintf( __( 'Telefon %s', 'leiterrunde-anmeldung' ), $c['phone'] ) ) . '</span></div>';
+					/* translators: %s: die letzten beiden Ziffern */
+					. esc_html( sprintf( __( 'Telefon endet auf %s', 'leiterrunde-anmeldung' ), ltrim( $c['phone'], '*' ) ) ) . '</span></div>';
 				if ( count( $f['contacts'] ) > 1 ) {
 					$html .= self::open_form( 'save', array( 'csrf' => $flow->data['csrf'], 'part' => 'remove', 'familie' => $i, 'version' => $f['version'], 'n' => $n ) )
 						. '<button type="submit" class="lranm-link">' . esc_html__( 'Entfernen', 'leiterrunde-anmeldung' ) . '<span class="lranm-sr"> (' . esc_html( $c['name'] ) . ')</span></button></form>';
 				}
 				$html .= '</div>';
 			}
-			$html .= $f['contacts'] ? '<p class="lranm-hint">' . esc_html__( 'Zur Sicherheit zeigen wir nur die letzten beiden Ziffern. Hat sich eine Nummer geändert, trage die Person neu ein und entferne den alten Eintrag.', 'leiterrunde-anmeldung' ) . '</p>' : '';
-			foreach ( $f['children'] as $c ) {
-				$html .= self::child( $c, $i );
-			}
-			$html .= '</section>';
+			$html .= ( $f['contacts'] ? '<p class="lranm-hint">' . esc_html__( 'Hat sich eine Nummer geändert? Trage die Person neu ein und entferne dann den alten Eintrag.', 'leiterrunde-anmeldung' ) . '</p>' : '' ) . '</section></div>';
 		}
 		$mail  = Settings::contact_email();
 		$html .= '<p class="lranm-hint">' . esc_html__( 'Name, Geburtsdatum und E-Mail-Adresse kann nur das Team ändern. Auch wenn sich etwas an der Gesundheit oder an Allergien geändert hat, schreib uns bitte.', 'leiterrunde-anmeldung' )
 			. ( is_email( $mail ) ? ' <a href="mailto:' . esc_attr( $mail ) . '">' . esc_html( $mail ) . '</a>' : '' ) . '</p>'
-			. ( '' !== Withdrawal::label() ? '<p class="lranm-hint">' . Withdrawal::link() . '</p>' : '' )
-			. self::open_form( 'close', array( 'csrf' => $flow->data['csrf'] ) ) . Form::submit( __( 'Fertig, Zugang beenden', 'leiterrunde-anmeldung' ) ) . '</form>';
-		return Sheet::view( __( 'Eure Daten', 'leiterrunde-anmeldung' ), $html );
+			. ( '' !== Withdrawal::label() ? '<p class="lranm-hint">' . Withdrawal::link() . '</p>' : '' );
+		return Sheet::view( __( 'Eure Familie', 'leiterrunde-anmeldung' ), $html );
+	}
+
+	/** Was noch zu zahlen ist, steht ganz oben. */
+	private static function open_payments( array $children ): string {
+		$html = '';
+		foreach ( $children as $c ) {
+			foreach ( $c['regs'] as $r ) {
+				if ( 'active' !== $r['status'] || $r['price'] <= 0 || in_array( $r['paid'], array( 'paid', 'waived' ), true ) || Event::is_over( $r ) ) {
+					continue;
+				}
+				$html .= '<p><strong>' . esc_html( Ticket::money( $r['price'] ) ) . '</strong> '
+					/* translators: 1: Kind, 2: Veranstaltung */
+					. esc_html( sprintf( __( 'für %1$s, %2$s', 'leiterrunde-anmeldung' ), $c['name'], $r['title'] ) )
+					. ( '' !== $r['reference'] ? '<span>' . esc_html( __( 'Verwendungszweck: ', 'leiterrunde-anmeldung' ) . $r['reference'] ) . '</span>' : '' ) . '</p>';
+			}
+		}
+		return '' === $html ? '' : '<section class="lranm-card lranm-due"><h2>' . esc_html__( 'Noch offen', 'leiterrunde-anmeldung' ) . '</h2>' . $html . '</section>';
 	}
 
 	private static function child( array $c, int $family ): string {
@@ -546,10 +590,8 @@ final class Family {
 				'cancelled' => __( 'Storniert', 'leiterrunde-anmeldung' ),
 			);
 			$lines  = array( $states[ $r['status'] ] ?? '', Event::long_label( $r ) . ( '' !== $r['location'] ? ' · ' . $r['location'] : '' ) );
-			if ( 'active' === $r['status'] && $r['price'] > 0 ) {
-				$lines[] = 'paid' === $r['paid'] ? __( 'Beitrag bezahlt', 'leiterrunde-anmeldung' ) : ( 'waived' === $r['paid'] ? __( 'Beitrag erlassen', 'leiterrunde-anmeldung' )
-					/* translators: %s: Betrag */
-					: sprintf( __( 'Beitrag offen: %s', 'leiterrunde-anmeldung' ), Ticket::money( $r['price'] ) ) . ( '' !== $r['reference'] ? ' · ' . __( 'Verwendungszweck: ', 'leiterrunde-anmeldung' ) . $r['reference'] : '' ) );
+			if ( 'active' === $r['status'] && $r['price'] > 0 && in_array( $r['paid'], array( 'paid', 'waived' ), true ) ) {
+				$lines[] = 'paid' === $r['paid'] ? __( 'Beitrag bezahlt', 'leiterrunde-anmeldung' ) : __( 'Beitrag erlassen', 'leiterrunde-anmeldung' );
 			}
 			$html .= '<li' . ( 'active' === $r['status'] ? ' class="is-ok"' : '' ) . '><div><strong>' . esc_html( $r['title'] ) . '</strong><span>' . implode( '</span><span>', array_map( 'esc_html', array_filter( $lines ) ) ) . '</span>'
 				. ( self::may_leave( $r ) ? '<a href="' . esc_url( self::url( array( 'aendern' => 'cancel', 'familie' => $family, 'anmeldung' => $r['ref'] ) ) ) . '">' . esc_html( $r['can_cancel'] ? __( 'Stornieren', 'leiterrunde-anmeldung' ) : __( 'Abmeldung anfragen', 'leiterrunde-anmeldung' ) ) . '<span class="lranm-sr"> (' . esc_html( $c['name'] . ', ' . $r['title'] ) . ')</span></a>' : '' )

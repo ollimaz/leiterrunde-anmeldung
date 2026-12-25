@@ -5,9 +5,18 @@
 .lranm-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem 1rem; margin: 2rem 0 .6rem; }
 .lranm .lranm-head h2 { margin: 0; font-size: 1.2rem; }
 .lranm-head span:not(.lranm-sr) { color: var(--lranm-soft); font-size: .92rem; }
-.lranm-family + .lranm-family { margin-top: 3rem; padding-top: 1rem; border-top: 3px solid var(--lranm-line); }
-.lranm-family dl, .lranm .lranm-facts-list { display: grid; gap: .4rem; margin: 0; }
-.lranm-family dl div, .lranm .lranm-facts-list div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; }
+.lranm:has(.lranm-family) { padding: 0; border: 0; background: none; }
+.lranm .lranm-top { margin: 0 0 1rem; }
+.lranm-card { margin: 0 0 1rem; padding: 1.1rem 1.25rem; border: 1px solid var(--lranm-line); border-radius: 18px; background: color-mix(in srgb, currentColor 3%, transparent); overflow-wrap: anywhere; }
+.lranm-card .lranm-head { margin-top: 0; }
+.lranm-card > :last-child { margin-bottom: 0; }
+.lranm-card > .lranm-list:last-child li:last-child { padding-bottom: 0; border-bottom: 0; }
+.lranm-due { border-color: #d9822b; background: color-mix(in srgb, #d9822b 10%, transparent); }
+.lranm .lranm-due h2 { margin: 0 0 .4rem; font-size: 1.2rem; }
+.lranm-due p span { display: block; color: var(--lranm-soft); font-size: .92rem; }
+.lranm-family + .lranm-family { margin-top: 2rem; padding-top: 2rem; border-top: 3px solid var(--lranm-line); }
+.lranm .lranm-facts-list { display: grid; gap: .4rem; margin: 0; }
+.lranm .lranm-facts-list div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; }
 .lranm-family .lranm-contact + .lranm-contact { margin-top: .5rem; }
 .lranm-family + .lranm-hint { margin-top: 2rem; }
 .lranm-receipt { white-space: pre-line; }
