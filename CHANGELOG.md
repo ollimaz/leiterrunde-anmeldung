@@ -1,5 +1,21 @@
 # Änderungen
 
+## 3.10.0
+
+### Neu
+
+- **Eigene Anmeldebestätigung:** Hat das Team in Nextcloud für eine Veranstaltung einen eigenen Text hinterlegt, bekommen die Familien ihn statt der normalen Bestätigung. Fehlen darin die Zahlungsangaben, der Link zur Familienseite oder der Widerruf, ergänzt das Plugin sie.
+- **Bankkonto je Veranstaltung:** Ist in Nextcloud ein Konto aus den Finanzen gewählt, stehen dessen Daten in den E-Mails und auf der Abschlussseite. Sonst gilt weiter das Konto aus den Einstellungen.
+
+### Geändert
+
+- **Geschwisterpreis auch bei späterer Anmeldung:** Nextcloud erkennt Geschwister an E-Mail-Adresse, Nachname und Adresse. Der günstigere Preis steht auf der Abschlussseite und in der E-Mail.
+- **Eine Bestätigung für Geschwister:** Bestätigt das Team erst nach der Anmeldung, wartet die E-Mail etwa 10 Minuten. Geschwister mit derselben E-Mail-Adresse stehen dann in einer gemeinsamen Bestätigung.
+
+### Nach dem Update
+
+- Dafür braucht ihr in Nextcloud die Apps „Veranstaltungen“ ab 0.0.26 und „Finanzen“ ab 0.0.10. Öffnet danach jede veröffentlichte Veranstaltung in Nextcloud einmal und speichert sie.
+
 ## 3.9.0
 
 - Neue Familienseite unter `/meine-familie/`: Eltern sehen ihre Kontaktdaten, Notfallkontakte, Kinder und Anmeldungen und ändern Telefonnummern, Adresse und Notfallkontakte. Ein Konto brauchen sie nicht, Nextcloud schickt einen Code an die gespeicherte E-Mail-Adresse. Alle Daten bleiben in Nextcloud. Name, Geburtsdatum und E-Mail-Adresse ändert nur das Team.

@@ -531,6 +531,10 @@ final class Form {
 			$html .= '<li class="lranm-total"><div><strong>' . esc_html__( 'Zusammen', 'leiterrunde-anmeldung' ) . '</strong></div><b>' . esc_html( Ticket::money( array_sum( array_column( $tickets, 'price' ) ) ) ) . '</b></li>';
 		}
 		$html .= '</ul>';
+		if ( isset( Ticket::all( $e )[ Ticket::SIBLING ] ) && Settings::nc_can( 'sibling_price' ) && empty( $flow->data['sibling'] ) ) {
+			// Immer derselbe Satz: Er darf nicht verraten, ob schon ein Kind angemeldet ist.
+			$html .= '<p class="lranm-hint">' . esc_html__( 'Ist schon ein Geschwisterkind angemeldet? Mit derselben E-Mail-Adresse, demselben Nachnamen und derselben Adresse gilt der Geschwisterpreis automatisch. Du siehst ihn nach dem Abschicken.', 'leiterrunde-anmeldung' ) . '</p>';
+		}
 		if ( count( $flow->data['persons'] ) < Controller::MAX_PERSONS ) {
 			$sibling = Ticket::all( $e )[ Ticket::SIBLING ] ?? null;
 			$html   .= '<form method="post" data-lranm-step="add"><input type="hidden" name="lranm_action" value="add"><button type="submit" class="lranm-add">' . esc_html__( 'Geschwisterkind hinzufügen', 'leiterrunde-anmeldung' )
@@ -608,6 +612,9 @@ final class Form {
 		foreach ( $rows as $r ) {
 			$ok    = 'active' === $r['status'];
 			$text  = $ok ? __( 'Bestätigt', 'leiterrunde-anmeldung' ) : ( 'cancelled' === $r['status'] ? __( 'Storniert', 'leiterrunde-anmeldung' ) : ( (int) $r['waitlisted'] ? __( 'Auf der Warteliste, noch kein Platz', 'leiterrunde-anmeldung' ) : ( (int) $r['member_pending'] ? __( 'Mitgliedschaft wird geprüft, noch nicht bestätigt', 'leiterrunde-anmeldung' ) : ( Event::is_manual( $e ) ? __( 'Eingegangen, noch nicht bestätigt', 'leiterrunde-anmeldung' ) : __( 'Vorgemerkt, noch nicht bestätigt', 'leiterrunde-anmeldung' ) ) ) ) );
+			if ( $ok && ! in_array( $r['ticket'], array( '', Ticket::REGULAR ), true ) ) {
+				$text .= ' · ' . Ticket::label( $e, $r['ticket'] ); // Nextcloud kann den Preis noch gesenkt haben.
+			}
 			$html .= '<li class="' . ( $ok ? 'is-ok' : 'is-wait' ) . '"><div><strong>' . esc_html( $r['child_name'] ) . '</strong><span>' . esc_html( $text ) . '</span>';
 			if ( Registrar::payment_due( $r, $e ) ) {
 				/* translators: %s: Zahlungsreferenz */
@@ -617,7 +624,7 @@ final class Form {
 		}
 		$html .= '</ul>';
 		$due   = array_filter( $rows, static fn( $r ) => Registrar::payment_due( $r, $e ) );
-		$bank  = $due ? Mailer::bank_lines() : array();
+		$bank  = $due ? Mailer::bank_lines( $e ) : array();
 		if ( $bank ) {
 			$html .= '<h4>' . esc_html( count( $due ) > 1 ? __( 'Bitte für jede Person einzeln überweisen', 'leiterrunde-anmeldung' ) : __( 'Teilnahmebeitrag überweisen', 'leiterrunde-anmeldung' ) ) . '</h4><dl class="lranm-pay">';
 			foreach ( $bank as $k => $v ) {

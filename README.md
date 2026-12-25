@@ -147,7 +147,7 @@ Dazu holt WordPress alle Änderungen an Anmeldungen ab (`registration_changes`, 
 | --- | --- | --- |
 | Bestätigungscode | Nextcloud | Treffer bei der Suche |
 | Anmeldung eingegangen | WordPress | Status `pending`, ohne Zahlungshinweise |
-| Anmeldung bestätigt | WordPress | Status `active`, sofort oder nach Statusabfrage |
+| Anmeldung bestätigt | WordPress | Status `active`, sofort oder nach Statusabfrage. Mit eigenem Text aus Nextcloud (`confirmation_mail`) kommt dieser statt der normalen Mail |
 | Familiendaten zusammenführen | WordPress | `email_match` mit `merge_token` |
 | Anmeldung storniert | WordPress | Status `cancelled`, abschaltbar |
 | Zahlung erhalten | WordPress | in Nextcloud als bezahlt markiert, abschaltbar |
@@ -156,7 +156,9 @@ Dazu holt WordPress alle Änderungen an Anmeldungen ab (`registration_changes`, 
 | Widerruf, Storno durch die Familie, Anfrage zur Abmeldung | WordPress | sofort, eine Mail an die Familie mit Datum und Uhrzeit, eine an das Team |
 | Störung | WordPress | ab dem dritten Fehler in Folge, höchstens alle 6 Stunden. Sofort, wenn etwas endgültig nicht zugestellt wurde |
 
-Geschwister aus einer gemeinsamen Anmeldung bekommen bei gleichem Stand eine gemeinsame Mail. Jede Mail wird genau einmal verschickt. Wird eine Anmeldung storniert und wieder aktiviert, gibt es eine neue Bestätigung. Schlägt der Versand fehl, folgen bis zu 7 weitere Versuche. Bricht PHP mitten im Versand ab, wird nach einer Stunde neu gesendet; nur in diesem seltenen Fall ist eine doppelte Mail möglich.
+Die Bankverbindung stammt aus den Einstellungen. Schickt Nextcloud für eine Veranstaltung ein eigenes Konto mit (`bank_account`), gilt dieses.
+
+Geschwister aus einer gemeinsamen Anmeldung bekommen bei gleichem Stand eine gemeinsame Mail. Kommt die Bestätigung erst nach der Anmeldung, wartet sie 10 Minuten und fasst alle Kinder mit derselben E-Mail-Adresse zusammen. Jede Mail wird genau einmal verschickt. Wird eine Anmeldung storniert und wieder aktiviert, gibt es eine neue Bestätigung. Schlägt der Versand fehl, folgen bis zu 7 weitere Versuche. Bricht PHP mitten im Versand ab, wird nach einer Stunde neu gesendet; nur in diesem seltenen Fall ist eine doppelte Mail möglich.
 
 Texte anpassen:
 

@@ -88,6 +88,9 @@ final class Changes {
 		foreach ( $update as $k => $v ) {
 			if ( (string) $v !== (string) $row[ $k ] ) {
 				Db::reg_update( $row['reg_id'], $update );
+				if ( ( $update['mail_next_at'] ?? 0 ) > time() ) {
+					wp_schedule_single_event( $update['mail_next_at'] + 5, self::HOOK, array( 'mail' ) );
+				}
 				return;
 			}
 		}

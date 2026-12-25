@@ -14,6 +14,8 @@ final class Mailer {
 
 	const MAX_ATTEMPTS = 8;
 	const LEASE        = HOUR_IN_SECONDS;
+	/** So lange wartet die Bestätigung auf Geschwister, wenn sie erst nach der Anmeldung kommt. */
+	const GATHER       = 10 * MINUTE_IN_SECONDS;
 
 	/** Alle fälligen Mails einer Anmeldung senden. */
 	public static function dispatch( string $reg_id ): void {
@@ -95,12 +97,14 @@ final class Mailer {
 		// Geschwister derselben Buchung mit gleichem Stand kommen in dieselbe Mail.
 		$rows = array( $row );
 		$others = 'merge' === $type ? array() : Db::regs_by_booking( $row['booking_id'] );
-		if ( 'check' === $type ) {
+		if ( in_array( $type, array( 'check', 'confirmed' ), true ) ) {
 			// Eine Mail je Familie, auch bei getrennt angemeldeten Geschwistern.
 			$others = array_filter( Db::regs_by_event( $row['event_remote_id'] ), static fn( $r ) => mb_strtolower( $r['email'] ) === mb_strtolower( $row['email'] ) );
 		}
 		foreach ( $others as $other ) {
-			if ( $other['reg_id'] !== $id && self::wanted( $type, $other ) && 0 === (int) $other[ $column ] && (int) $other['mail_next_at'] <= time()
+			if ( $other['reg_id'] !== $id && self::wanted( $type, $other ) && 0 === (int) $other[ $column ] 
+				// Eine wartende Bestätigung kommt gleich mit, eine nach einem Fehler erst wieder zu ihrer Zeit.
+				&& ( (int) $other['mail_next_at'] <= time() || ( 'confirmed' === $type && 0 === (int) $other['mail_attempts'] ) )
 				&& Db::reg_claim( $other['reg_id'], $column, 0, 1 ) ) {
 				Db::reg_update( $other['reg_id'], array( 'mail_next_at' => time() + self::LEASE ) );
 				$rows[] = $other;
@@ -150,6 +154,11 @@ final class Mailer {
 			$vars['{link}'] = Merge::link( $token );
 		}
 		$tpl = self::template( $type );
+		$own = 'confirmed' === $type ? Event::options( $event )['mail'] : null;
+		if ( $own ) {
+			$tpl  = array( 'subject' => $own['subject'], 'body' => self::complete( $own['body'] ) );
+			$vars = array_map( 'trim', $vars ); // Abstände bestimmt hier der Text des Teams.
+		}
 		/**
 		 * Vorlage anpassen.
 		 *
@@ -157,7 +166,20 @@ final class Mailer {
 		 * @param string $type pending | waitlist | confirmed | cancelled | paid | changed | check | merge.
 		 */
 		$tpl = (array) apply_filters( 'lranm_mail_template', $tpl, $type );
-		return self::mail( $row['email'], strtr( (string) $tpl['subject'], $vars ), strtr( (string) $tpl['body'], $vars ) );
+		$body = strtr( (string) $tpl['body'], $vars );
+		// Leere Angaben, zum Beispiel ohne Beitrag, sollen keine Lücke lassen.
+		return self::mail( $row['email'], strtr( (string) $tpl['subject'], $vars ), $own ? (string) preg_replace( "/\n{3,}/", "\n\n", $body ) : $body );
+	}
+
+	/** Was Familien immer brauchen, kommt ans Ende, wenn es im Text des Teams fehlt. */
+	private static function complete( string $body ): string {
+		foreach ( array( '{zahlung}', '{familie}', '{widerruf}' ) as $name ) {
+			// Mit {überweisung} nennt das Team die Bankverbindung selbst.
+			if ( ! str_contains( $body, $name ) && ( '{zahlung}' !== $name || ! str_contains( $body, '{überweisung}' ) ) ) {
+				$body .= "\n\n" . $name;
+			}
+		}
+		return $body . "\n\n--\n{hinweis}\n";
 	}
 
 	/** Alle Werte einzeilig und ohne Steuerzeichen; Blöcke sind selbst gebaut. */
@@ -185,6 +207,7 @@ final class Mailer {
 			'{nachgerueckt}'  => $rows && ! array_filter( $rows, static fn( $r ) => 2 !== (int) $r['mail_waitlist'] ) ? __( 'gute Nachricht: Es ist ein Platz frei geworden.', 'leiterrunde-anmeldung' ) . "\n\n" : '',
 			'{mitglied}'      => array_filter( array_column( $rows, 'member_pending' ) ) ? Form::member_note() . "\n\n" : '',
 			'{zahlung}'       => self::payment_text( $rows, $event ),
+			'{überweisung}'   => self::payment_text( $rows, $event, false ),
 			'{aenderungen}'   => self::changes_text( $rows, $event ),
 			'{pruefen}'       => $rows ? Family::link( $rows[0]['reg_id'] ) : Family::url(),
 			'{familie}'       => $rows && Family::enabled() ? __( 'Eure Daten und Anmeldungen ansehen oder ändern:', 'leiterrunde-anmeldung' ) . "\n" . Family::link( $rows[0]['reg_id'] ) . "\n\n" : '',
@@ -218,7 +241,7 @@ final class Mailer {
 		return $names ? implode( ', ', $names ) . ' ' . __( 'und', 'leiterrunde-anmeldung' ) . ' ' . $last : (string) $last;
 	}
 
-	private static function payment_text( array $rows, array $event ): string {
+	private static function payment_text( array $rows, array $event, bool $with_bank = true ): string {
 		$open = array_values( array_filter( $rows, static fn( $r ) => 'active' === $r['status'] && Event::price( $r, $event ) > 0 && ! in_array( $r['payment_state'], array( 'paid', 'waived' ), true ) ) );
 		if ( ! $open ) {
 			$all_paid = $rows && ! array_filter( $rows, static fn( $r ) => 'active' !== $r['status'] || 'paid' !== $r['payment_state'] );
@@ -234,7 +257,7 @@ final class Mailer {
 				$text .= ' (' . Ticket::label( $event, $r['ticket'] ) . ')';
 			}
 			if ( Registrar::payment_due( $r, $event ) ) {
-				$bank  = self::bank_lines();
+				$bank  = $with_bank ? self::bank_lines( $event ) : array();
 				$text .= "\n" . __( 'Verwendungszweck: ', 'leiterrunde-anmeldung' ) . $r['payment_ref'];
 			} else {
 				$text .= "\n" . __( 'Wie du bezahlen kannst, teilt dir das Team noch mit.', 'leiterrunde-anmeldung' );
@@ -250,7 +273,7 @@ final class Mailer {
 		foreach ( $bank as $label => $value ) {
 			$lines[] = $label . ': ' . $value;
 		}
-		if ( array_filter( $open, static fn( $r ) => Registrar::payment_due( $r, $event ) ) ) {
+		if ( $with_bank && array_filter( $open, static fn( $r ) => Registrar::payment_due( $r, $event ) ) ) {
 			$lines[] = $many
 				? __( 'Bitte überweise für jede Person einzeln und gib den Verwendungszweck genau so an, damit wir die Zahlungen zuordnen können.', 'leiterrunde-anmeldung' )
 				: __( 'Bitte gib den Verwendungszweck genau so an, damit wir die Zahlung zuordnen können.', 'leiterrunde-anmeldung' );
@@ -259,8 +282,9 @@ final class Mailer {
 	}
 
 	/** @return array<string,string> */
-	public static function bank_lines(): array {
-		$s = Settings::all();
+	public static function bank_lines( array $event ): array {
+		$own = Event::options( $event )['bank'];
+		$s   = $own ? array( 'bank_holder' => $own['holder'], 'bank_iban' => $own['iban'], 'bank_bic' => $own['bic'], 'bank_name' => $own['bank'] ) : Settings::all();
 		if ( '' === $s['bank_iban'] ) {
 			return array();
 		}

@@ -928,6 +928,8 @@ final class Lranm_Tests {
 		self::nc( array( 'registration_status' => self::status( 'active', array( 'waitlisted' => false, 'places' => $full ) ) ) );
 		self::make_due();
 		Poller::run();
+		self::make_due();
+		Poller::run();
 		$m = self::sent( 'bestätigt' );
 		self::ok( 1 === count( $m ) && false !== strpos( $m[0]['message'], 'Platz frei geworden' ) && false !== strpos( $m[0]['message'], 'EVT3-REGwp-1' ) && false === strpos( $m[0]['message'], '{' ), 'Nachgerückt: Bestätigung mit Zahlung' );
 		self::same( 0, (int) self::only_reg()['waitlisted'], 'Nicht mehr auf der Warteliste' );
@@ -1676,12 +1678,15 @@ final class Lranm_Tests {
 		self::ok( self::$opts[ Changes::OPTION ]['since'] > 0, 'Stand gemerkt' );
 
 		self::changes( $r );
+		self::same( 1, count( self::sent( 'bestätigt' ) ), 'Reaktiviert: wartet auf Geschwister' );
+		self::changes( $r );
 		self::same( 2, count( self::sent( 'bestätigt' ) ), 'Reaktiviert: neue Bestätigung' );
 		self::changes( $r );
 		self::same( 2, count( self::sent( 'bestätigt' ) ), 'Dieselbe Änderung meldet sich nur einmal' );
 		self::changes( array( 'status' => 'cancelled' ) + $r );
 		self::changes( array( 'status' => 'cancelled' ) + $r );
 		self::same( 1, count( self::sent( 'storniert' ) ), 'Storno nach Bestätigung: genau eine Mail' );
+		self::changes( $r );
 		self::changes( $r );
 
 		self::changes( array( 'payment_state' => 'paid' ) + $r );
@@ -1749,6 +1754,41 @@ final class Lranm_Tests {
 		self::same( array(), Db::events(), 'Keine Veranstaltung angelegt' );
 	}
 
+	public static function test_29_later_sibling(): void {
+		$e = self::ticket_event();
+		self::ok( ! str_contains( Form::shortcode( array( 'event' => $e ) ), 'Du siehst ihn nach' ), 'Hinweis erst in der Übersicht' );
+		Settings::set_nc_features( array( 'registration_changes', 'sibling_price' ) );
+		// Nextcloud antwortet mit einem anderen Ticket als angefragt.
+		$html = self::register_unknown( $e, self::created( array( 'status' => 'active', 'payment_ref' => 'EVT3-REG1', 'ticket' => 'sibling', 'price' => 20.0 ) ) )->get_data()['html'];
+		self::same( 'regular', self::calls( 'registration' )[0]['body']['registration']['ticket'], 'Regulär angefragt' );
+		self::ok( str_contains( $html, 'Weiteres Geschwisterkind' ) && str_contains( $html, '20,00' ) && ! str_contains( $html, '25,00' ), 'Abschlussseite mit Geschwisterpreis' );
+		self::ok( str_contains( self::sent( 'bestätigt' )[0]['message'], '20,00' ), 'Mail mit Geschwisterpreis' );
+
+		// Getrennt angemeldet, nacheinander vom Team bestätigt: eine Mail.
+		$first = self::only_reg();
+		$ids   = array();
+		foreach ( array( 'Tom', 'Lea' ) as $n ) {
+			$ids[] = 'later-' . $n;
+			Db::reg_insert( array( 'reg_id' => 'later-' . $n, 'child_name' => $n . ' Mustermann', 'booking_id' => 'eigene-' . $n, 'status' => 'pending', 'dedupe_hash' => md5( $n ), 'mail_pending' => 2 )
+				+ array_intersect_key( $first, array_flip( array( 'event_remote_id', 'email', 'ref', 'ticket', 'price' ) ) ) );
+		}
+		self::$mails = array();
+		self::$opts[ Changes::OPTION ] = array( 'from' => time() - 60 );
+		self::changes( array( 'id' => $ids[0], 'event_id' => $e ) );
+		self::same( array(), self::$mails, 'Erste Bestätigung wartet' );
+		Db::reg_update( $ids[0], array( 'mail_next_at' => time() + 60 ) );
+		$row = array( 'id' => $ids[1], 'event_id' => $e, 'changed_at' => time(), 'status' => 'active', 'waitlisted' => false, 'ticket' => 'sibling', 'price' => 20.0, 'awaiting_membership' => false, 'payment_state' => 'open', 'payment_ref' => 'EVT3-REG2' );
+		self::nc( array( 'registration_changes' => array( 200, array( 'ok' => true, 'registrations' => array( $row ), 'more' => false, 'since' => time(), 'after_id' => 0 ) ) ) );
+		Changes::run();
+		self::same( array(), self::$mails, 'Zweite auch' );
+		Db::reg_update( $ids[0], array( 'mail_next_at' => 0 ) );
+		Mailer::dispatch_due( time() + 5 );
+		Db::reg_update( $ids[1], array( 'mail_next_at' => 0 ) );
+		Mailer::dispatch_due( time() + 5 );
+		self::same( 1, count( self::$mails ), 'Eine gemeinsame Mail, keine zweite' );
+		self::ok( str_contains( self::$mails[0]['message'], 'Tom Mustermann und Lea Mustermann' ), 'Beide Namen' );
+	}
+
 	public static function test_24_manual_confirmation(): void {
 		$e    = self::make_event( array( 'presale' => null, 'registration' => array( 'starts_at' => null, 'paused' => false, 'confirmation' => 'manual' ) ) );
 		self::ok( Event::is_manual( Db::event( $e ) ), 'Einstellung übernommen' );
@@ -1758,6 +1798,11 @@ final class Lranm_Tests {
 		self::ok( str_contains( self::sent( 'eingegangen' )[0]['message'], 'Das Team schaut sich jede Anmeldung an' ), 'Eingangsmail erklärt es' );
 		Settings::set_nc_features( array( 'registration_changes' ) );
 		self::changes( array( 'id' => self::only_reg()['reg_id'], 'event_id' => $e ) );
+		self::same( 0, count( self::sent( 'bestätigt' ) ), 'Wartet auf Geschwister' );
+		$wait = (int) self::only_reg()['mail_next_at'] - time();
+		self::ok( $wait > 590 && $wait <= 600, 'Zehn Minuten' );
+		self::later();
+		self::later();
 		self::same( 1, count( self::sent( 'bestätigt' ) ), 'Vom Team bestätigt: Mail' );
 		self::ok( str_contains( self::sent( 'bestätigt' )[0]['message'], 'Verwendungszweck: EVT3-REG' ), 'Jetzt mit Zahlungsangaben' );
 		self::same( 422, self::push( self::event_payload( array( 'registration' => array( 'confirmation' => 'x' ) ) ) )->get_status(), 'Unbekannter Wert' );
@@ -1976,6 +2021,58 @@ final class Lranm_Tests {
 		self::ok( str_contains( Family::get( array( Family::LINK => $link ) )['html'], '***' ), 'Link gilt auch, wenn noch ein alter Code offen ist' );
 		self::$opts[ Settings::OPTION ]['mail_check_days'] = 7;
 		self::ok( str_contains( Family::get( array( Family::LINK => $link . '0' ) )['html'], 'guardian_email' ), 'Veränderter Link: Adresse eingeben' );
+	}
+
+	public static function test_28_own_confirmation(): void {
+		$own = array( 'subject' => 'Willkommen: Zeltlager', 'body' => "Hallo,\n\n{kind} ist dabei!\n\nVersicherung: 100 % über <Musterversicherung>\nKarte: https://example.org/a%20b\n\n{zahlung}\n\nBis bald" );
+		$e   = self::ticket_event( array( 'confirmation_mail' => $own ) );
+		self::register_unknown( $e, self::created( array( 'status' => 'pending' ) ) );
+		self::same( 1, count( self::sent( 'Anmeldung eingegangen' ) ), 'Eingang wie bisher' );
+		self::$mails = array();
+		Db::reg_update( self::only_reg()['reg_id'], array( 'status' => 'active', 'mail_next_at' => 0 ) );
+		Mailer::dispatch_due( time() + 5 );
+		Mailer::dispatch_due( time() + 5 );
+		self::same( 1, count( self::$mails ), 'Genau eine Bestätigung, keine zweite' );
+		$text = self::$mails[0]['message'];
+		self::same( 'Willkommen: Zeltlager', self::$mails[0]['subject'], 'Betreff des Teams' );
+		self::ok( str_contains( $text, self::only_reg()['child_name'] . ' ist dabei!' ) && str_contains( $text, 'Teilnahmebeitrag' ), 'Name und Zahlung eingesetzt' );
+		self::ok( str_contains( $text, '100 % über <Musterversicherung>' ) && str_contains( $text, 'a%20b' ), 'Text und Link unverändert' );
+		self::ok( str_contains( $text, Withdrawal::url( $e ) ) && str_contains( $text, 'automatische Nachricht' ), 'Widerruf und Hinweis angehängt' );
+		self::ok( ! str_contains( $text, '{' ) && ! str_contains( $text, "\n\n\n" ), 'Keine Platzhalter, keine Lücken' );
+		self::ok( 1 === substr_count( $text, 'Teilnahmebeitrag:' ), 'Zahlung nur einmal' );
+		// Eigene Bankverbindung: Beitrag und Verwendungszweck ja, Konto des Plugins nein.
+		self::ticket_event( array( 'confirmation_mail' => array( 'subject' => 'S', 'body' => "IBAN: EIGENE\n{überweisung}" ) ) );
+		self::$mails = array();
+		Db::reg_update( self::only_reg()['reg_id'], array( 'payment_ref' => 'EVT1-REG1', 'mail_confirmed' => 0, 'mail_next_at' => 0 ) );
+		Mailer::dispatch_due( time() + 5 );
+		$text = self::$mails[0]['message'];
+		self::ok( 1 === substr_count( $text, 'Teilnahmebeitrag:' ) && str_contains( $text, 'Verwendungszweck: ' ), 'Beitrag und Verwendungszweck' );
+		self::ok( 1 === substr_count( $text, 'IBAN' ), 'Nur die Bankverbindung des Teams' );
+		// Konto der Veranstaltung statt des Kontos aus den Einstellungen, auch in der normalen Bestätigung.
+		$e = self::ticket_event( array( 'bank_account' => array( 'holder' => 'Lagerkasse', 'iban' => 'DE89 3704 0044 0532 0130 00', 'bic' => '', 'bank' => '' ) ) );
+		self::$mails = array();
+		Db::reg_update( self::only_reg()['reg_id'], array( 'mail_confirmed' => 0, 'mail_next_at' => 0 ) );
+		Mailer::dispatch_due( time() + 5 );
+		$text = self::$mails[0]['message'];
+		self::ok( str_contains( $text, "Empfänger: Lagerkasse\nIBAN: DE89 3704 0044 0532 0130 00" ) && ! str_contains( $text, 'DE02' ) && ! str_contains( $text, 'BIC' ), 'Konto der Veranstaltung' );
+		foreach ( array( 'x', array(), array( 'iban' => 'DE1' ), array( 'iban' => 5 ) ) as $bad ) {
+			$error = '';
+			try {
+				Event::from_push( array( 'id' => 77, 'title' => 'Zeltlager', 'start_date' => '2027-07-24', 'reg_fields' => array(), 'bank_account' => $bad ) );
+			} catch ( InvalidArgumentException $x ) {
+				$error = $x->getMessage();
+			}
+			self::same( 'bank_account', $error, 'Ungültiges Konto abgelehnt' );
+		}
+		foreach ( array( 'x', array( 'subject' => 'a' ), array( 'subject' => 'a', 'body' => ' ' ), array( 'subject' => 'a', 'body' => "\xff" ) ) as $bad ) {
+			$error = '';
+			try {
+				Event::from_push( array( 'id' => 77, 'title' => 'Zeltlager', 'start_date' => '2027-07-24', 'reg_fields' => array(), 'confirmation_mail' => $bad ) );
+			} catch ( InvalidArgumentException $x ) {
+				$error = $x->getMessage();
+			}
+			self::same( 'confirmation_mail', $error, 'Ungültiger Text abgelehnt' );
+		}
 	}
 
 	public static function test_21_age(): void {

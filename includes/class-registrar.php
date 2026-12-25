@@ -265,7 +265,8 @@ final class Registrar {
 			return $update + array(
 				'mail_' . $type => 0,
 				'mail_attempts' => 0,
-				'mail_next_at'  => 0,
+				// Bestätigt das Team Geschwister nacheinander, sollen sie in eine Mail.
+				'mail_next_at'  => 'confirmed' === $type ? time() + Mailer::GATHER : 0,
 				'change_from'   => 'cancelled' === $status ? null : Changes::keep_event( $row ),
 			);
 		}

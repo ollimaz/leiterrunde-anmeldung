@@ -92,7 +92,7 @@ final class Event {
 
 	/** Anmeldestart, Pause, Ticketarten, Mitgliederprüfung und Alter. Fehlen bei älteren Nextcloud-Apps. */
 	private static function parse_options( array $p ): array {
-		$out = array( 'starts_at' => null, 'paused' => false, 'tickets' => array(), 'own_list' => false, 'groups' => array(), 'age_min' => null, 'age_max' => null, 'manual' => false );
+		$out = array( 'starts_at' => null, 'paused' => false, 'tickets' => array(), 'own_list' => false, 'groups' => array(), 'age_min' => null, 'age_max' => null, 'manual' => false, 'mail' => null, 'bank' => null );
 		$reg = $p['registration'] ?? array();
 		$at  = is_array( $reg ) ? ( $reg['starts_at'] ?? null ) : false;
 		if ( ( null !== $at && ( ! is_int( $at ) || $at < 0 ) ) || ! is_bool( $reg['paused'] ?? false )
@@ -139,6 +139,44 @@ final class Event {
 				throw new \InvalidArgumentException( 'age' );
 			}
 			$out[ 'age_' . $k ] = $v;
+		}
+		$out['mail'] = self::mail( $p['confirmation_mail'] ?? null );
+		$out['bank'] = self::bank( $p['bank_account'] ?? null );
+		return $out;
+	}
+
+	/** Bankkonto dieser Veranstaltung, statt des Kontos in den Einstellungen. */
+	private static function bank( $v ): ?array {
+		if ( null === $v ) {
+			return null;
+		}
+		$out = array();
+		foreach ( array( 'holder', 'iban', 'bic', 'bank' ) as $k ) {
+			$text = is_array( $v ) ? ( $v[ $k ] ?? '' ) : null;
+			if ( ! is_string( $text ) || mb_strlen( $text ) > 200 || ! mb_check_encoding( $text, 'UTF-8' ) ) {
+				throw new \InvalidArgumentException( 'bank_account' );
+			}
+			$out[ $k ] = trim( (string) preg_replace( '/[\p{Cc}\s]+/u', ' ', $text ) );
+		}
+		$out['iban'] = str_replace( ' ', '', $out['iban'] );
+		if ( ! preg_match( '/^[A-Z]{2}[0-9]{2}[A-Z0-9]{10,30}$/D', $out['iban'] ) ) {
+			throw new \InvalidArgumentException( 'bank_account' );
+		}
+		return $out;
+	}
+
+	/** Eigene Anmeldebestätigung des Teams. Reiner Text, Links und Zeichen wie < bleiben erhalten. */
+	private static function mail( $v ): ?array {
+		if ( null === $v ) {
+			return null;
+		}
+		$out = array();
+		foreach ( array( 'subject' => 1000, 'body' => 200000 ) as $k => $max ) {
+			$text = is_array( $v ) ? ( $v[ $k ] ?? null ) : null;
+			if ( ! is_string( $text ) || strlen( $text ) > $max || ! mb_check_encoding( $text, 'UTF-8' ) || '' === trim( $text ) ) {
+				throw new \InvalidArgumentException( 'confirmation_mail' );
+			}
+			$out[ $k ] = 'subject' === $k ? trim( (string) preg_replace( '/[\p{Cc}\s]+/u', ' ', $text ) ) : trim( (string) preg_replace( '/[^\P{Cc}\n\t]/u', '', $text ) );
 		}
 		return $out;
 	}
@@ -203,10 +241,10 @@ final class Event {
 			&& is_array( json_decode( (string) $event['reg_fields'], true ) );
 	}
 
-	/** @return array{starts_at:?int,paused:bool,tickets:array,own_list:bool,groups:string[],age_min:?int,age_max:?int,manual:bool} */
+	/** @return array{starts_at:?int,paused:bool,tickets:array,own_list:bool,groups:string[],age_min:?int,age_max:?int,manual:bool,mail:?array{subject:string,body:string},bank:?array{holder:string,iban:string,bic:string,bank:string}} */
 	public static function options( array $event ): array {
 		$o = json_decode( (string) ( $event['options'] ?? '' ), true );
-		return ( is_array( $o ) ? $o : array() ) + array( 'starts_at' => null, 'paused' => false, 'tickets' => array(), 'own_list' => false, 'groups' => array(), 'age_min' => null, 'age_max' => null, 'manual' => false );
+		return ( is_array( $o ) ? $o : array() ) + array( 'starts_at' => null, 'paused' => false, 'tickets' => array(), 'own_list' => false, 'groups' => array(), 'age_min' => null, 'age_max' => null, 'manual' => false, 'mail' => null, 'bank' => null );
 	}
 
 	/**
