@@ -1,5 +1,11 @@
 # Änderungen
 
+## 3.12.2
+
+### Geändert
+
+- **Pulsierender Punkt deutlicher:** Der Punkt vor „Anmeldung offen“ blendet beim Pulsieren jetzt ganz aus statt nur zur Hälfte.
+
 ## 3.12.1
 
 ### Geändert

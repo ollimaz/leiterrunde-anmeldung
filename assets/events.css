@@ -71,7 +71,7 @@
 .lranm-next .lranm-state:is(.is-open, .is-running) { color: var(--lranm-accent); font-weight: 700; }
 .lranm-next .lranm-state:is(.is-open, .is-running)::before { background: currentColor; }
 /* Offene Anmeldung: Der Punkt pulsiert langsam, außer das Gerät wünscht weniger Bewegung. */
-@keyframes lranm-pulse { 50% { opacity: .5; } }
+@keyframes lranm-pulse { 50% { opacity: 0; } }
 @media (prefers-reduced-motion: no-preference) {
 	.lranm-next .lranm-state.is-open::before { animation: lranm-pulse 3s ease-in-out infinite; }
 }
