@@ -52,9 +52,12 @@ final class Rest {
 			'/public/past',
 			array(
 				'methods'             => 'GET',
-				'callback'            => static fn( \WP_REST_Request $r ) => new \WP_REST_Response( EventList::past_page( $r['page'] ) ),
+				'callback'            => static fn( \WP_REST_Request $r ) => new \WP_REST_Response( EventList::past_page( $r['page'], $r['schlagwort'] ) ),
 				'permission_callback' => '__return_true',
-				'args'                => array( 'page' => array( 'type' => 'integer', 'minimum' => 1, 'maximum' => 10000, 'default' => 1 ) ),
+				'args'                => array(
+					'page'       => array( 'type' => 'integer', 'minimum' => 1, 'maximum' => 10000, 'default' => 1 ),
+					'schlagwort' => array( 'type' => 'string', 'maxLength' => 1000, 'default' => '' ),
+				),
 			)
 		);
 		foreach ( $steps as $path => $method ) {
@@ -129,7 +132,7 @@ final class Rest {
 		Page::sync( $remote_id );
 		Flyer::schedule( $remote_id );
 		Live::purge();
-		return self::response( array( 'ok' => true, 'remote_id' => $remote_id, 'features' => array( 'confirmation_mail', 'bank_account', 'manual_registrations' ) ), 200 );
+		return self::response( array( 'ok' => true, 'remote_id' => $remote_id, 'features' => array( 'confirmation_mail', 'bank_account', 'manual_registrations', 'event_visibility' ) ), 200 );
 	}
 
 	/** Nextcloud meldet eine Löschung. Unbekannte Veranstaltungen sind kein Fehler: Sie sind schon weg. */

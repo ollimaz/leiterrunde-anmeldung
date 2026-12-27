@@ -56,7 +56,7 @@
    - `[leiterrunde_anmeldung]` zeigt die offene Veranstaltung, bei mehreren eine Auswahl.
    - `[leiterrunde_anmeldung event="evt-…"]` zeigt genau eine. Die Kennung steht in der Übersicht.
 
-   - `[leiterrunde_veranstaltungen]` listet alle kommenden Veranstaltungen, darunter ein Knopf zur Übersicht. `anzahl="3"` begrenzt die Liste, `vergangene="ja"` zeigt auch die vergangenen.
+   - `[leiterrunde_veranstaltungen]` listet alle kommenden Veranstaltungen, darunter ein Knopf zur Übersicht. `anzahl="3"` begrenzt die Liste, `vergangene="ja"` zeigt auch die vergangenen. `schlagwort="minis"` zeigt nur Veranstaltungen mit diesem Schlagwort, mehrere mit Komma getrennt.
 
 ### Seiten der Veranstaltungen (seit 3.1.0)
 
@@ -66,6 +66,16 @@ Jede Veranstaltung, die Nextcloud sendet, bekommt von selbst eine Seite:
 - `/veranstaltungen/`: alle kommenden und darunter alle vergangenen, nach Jahren. Ältere laden beim Scrollen nach, ohne JavaScript über einen Link. Eine eigene Seite mit dieser Adresse hat Vorrang.
 
 Titel, Termin und Ort kommen immer aus Nextcloud. Im Menü des Plugins unter **Seiten der Veranstaltungen** lassen sich je Seite ein eigener Text und ein Beitragsbild ergänzen; beides bleibt beim nächsten Abgleich erhalten. Wird ein Termin in ein anderes Jahr verschoben, leitet die alte Adresse weiter. Ausgeblendete Veranstaltungen haben keine öffentliche Seite.
+
+### Was auf der Website steht (seit 3.13.0, mit App 0.0.36)
+
+In Nextcloud legt das Team je Veranstaltung unter **Einstellungen → Website und Flyer** fest, wo sie erscheint:
+
+- **Überall:** in der Übersicht und in allen Listen ohne Schlagwort. Hat sie Schlagwörter, steht sie auch in deren Listen.
+- **Nur mit Schlagwort:** nur in Listen wie `[leiterrunde_veranstaltungen schlagwort="minis"]`. Ihre Seite ist über den Link erreichbar, steht aber nicht in Suche und Sitemap und bittet Suchmaschinen, sie nicht aufzunehmen. Ein Schlagwort ist kein Passwort: Wer den Link hat, sieht die Seite.
+- **Nicht zeigen:** keine Seite, keine Liste, keine neue Anmeldung. Wer schon angemeldet ist, bekommt weiter seine E-Mails und behält die Familienseite.
+
+Unter **Einstellungen → Anmeldung** lässt sich die Anmeldung über die Website ganz ausschalten. Die Veranstaltung bleibt dann sichtbar, nur ohne Formular.
 
 Wird eine Veranstaltung in Nextcloud gelöscht, verschwindet sie samt Seite und Flyer auch von der Website. Nextcloud meldet die Löschung sofort (ab der Version nach 0.0.13 der App „Leiterrunde Veranstaltungen“). Ohne diese Meldung gleicht WordPress ab, sobald jemand eine Seite oder Liste mit Veranstaltungen aufruft, höchstens einmal je Minute und im Hintergrund, sonst per Cron. Diese Seiten werden nicht zwischengespeichert, und nach Änderungen leert das Plugin verbreitete Seiten-Caches (eigene Caches lassen sich über die Aktion `lranm_purge` anbinden). „Jetzt mit Nextcloud abgleichen“ in der Übersicht prüft alle sofort. Anmeldungen bleiben bis zum Ende der Löschfrist gespeichert. Ist Nextcloud nur nicht erreichbar, bleibt alles stehen.
 

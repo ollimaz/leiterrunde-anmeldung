@@ -2183,6 +2183,75 @@ final class Lranm_Tests {
 		}
 	}
 
+	public static function test_30_website(): void {
+		$day  = gmdate( 'Y-m-d', time() + 5 * DAY_IN_SECONDS );
+		$web  = static fn( string $show, array $tags = array() ) => array( 'status' => 'list' === $show ? 'published' : 'draft', 'website' => array( 'visibility' => $show, 'tags' => $tags ) );
+		$all  = self::event_on( 1, 'Offen', $day, null, $web( 'list', array( 'Minis' ) ) );
+		$tag  = self::event_on( 2, 'Versteckt', $day, null, $web( 'tag', array( 'Große  Minis', 'MINIS' ) ) );
+		$off  = self::event_on( 3, 'Intern', $day, null, $web( 'off', array( 'minis' ) ) );
+		$old  = self::event_on( 4, 'Altes', '2020-01-01', null, $web( 'tag', array( 'minis' ) ) );
+		$has  = static fn( string $html ) => array_values( array_filter( array( 'Offen', 'Versteckt', 'Intern', 'Altes' ), static fn( $t ) => str_contains( $html, $t . '</a>' ) ) );
+		self::same( array( 'published', 'open', 'open', 'hidden' ), array( $tag['status'], Event::state( $all ), Event::state( $tag ), Event::state( $off ) ), 'Stand je Sichtbarkeit' );
+		self::same( array( 'Offen' ), $has( EventList::shortcode( array( 'vergangene' => 'ja' ) ) ), 'Allgemeine Liste' );
+		self::same( array( 'Offen', 'Versteckt' ), $has( EventList::shortcode( array( 'schlagwort' => ' minis ' ) ) ), 'Liste mit Schlagwort' );
+		self::same( array( 'Versteckt' ), $has( EventList::shortcode( array( 'tag' => 'x, große minis' ) ) ), 'Eines von mehreren Schlagwörtern' );
+		self::same( array(), $has( EventList::shortcode( array( 'schlagwort' => 'mini' ) ) ), 'Nur ganze Schlagwörter' );
+		$past = EventList::shortcode( array( 'schlagwort' => 'minis', 'vergangene' => 'ja' ) );
+		self::ok( str_contains( $past, 'Altes</a>' ) && str_contains( $past, 'schlagwort=minis' ), 'Vergangene mit Schlagwort' );
+		self::ok( ! str_contains( EventList::shortcode( array( 'schlagwort' => 'minis' ) ), 'Alle Veranstaltungen' ), 'Kein Link zur Übersicht mit Schlagwort' );
+		$load = static function ( array $params ) {
+			$q = new WP_REST_Request( 'GET', '/leiterrunde-anmeldung/v1/public/past' );
+			$q->set_query_params( $params );
+			return rest_do_request( $q )->get_data()['html'] ?? null;
+		};
+		self::ok( ! str_contains( $load( array() ), 'Altes' ) && str_contains( $load( array( 'schlagwort' => 'minis' ) ), 'Altes' ), 'Nachladen achtet auf das Schlagwort' );
+
+		self::same( array( true, true, '' ), array( '' !== Page::url( $all ), '' !== Page::url( $tag ), Page::url( $off ) ), 'Seite nur für gezeigte' );
+		$find = static fn( array $args ) => array_intersect( array( (int) $all['post_id'], (int) $tag['post_id'] ), array_map( 'intval', ( new WP_Query( $args + array( 'fields' => 'ids', 'posts_per_page' => -1 ) ) )->posts ) );
+		self::same( array( (int) $all['post_id'] ), $find( array( 'post_type' => Page::TYPE ) ), 'Nicht in Listen und Sitemap' );
+		self::same( array(), $find( array( 's' => 'Versteckt' ) ), 'Nicht in der Suche' );
+		self::same( array( 1 => (int) $tag['post_id'] ), $find( array( 'post_type' => Page::TYPE, 'p' => (int) $tag['post_id'] ) ), 'Seite selbst erreichbar' );
+		self::ok( ! str_contains( Form::entry( '' ), 'Versteckt' ), 'Nicht in der Auswahl des Formulars' );
+		self::ok( str_contains( Form::entry( $tag['remote_id'] ), 'Jetzt anmelden' ), 'Anmeldung auf der eigenen Seite' );
+		self::ok( ! str_contains( Withdrawal::get( array() )['html'] ?? wp_json_encode( Withdrawal::get( array() ) ), 'Versteckt' ), 'Nicht im allgemeinen Widerruf' );
+		self::ok( str_contains( wp_json_encode( Withdrawal::get( array( Withdrawal::EVENT => $tag['remote_id'] ) ) ), 'Versteckt' ), 'Widerruf von der eigenen Seite aus' );
+
+		self::register_unknown( $tag['remote_id'], self::created( array( 'status' => 'active' ) ) );
+		$now = self::event_on( 2, 'Versteckt', $day, null, $web( 'off' ) );
+		self::same( array( '', 'published' ), array( Page::url( $now ), $now['status'] ), 'Nachträglich ausgeblendet, Mails laufen weiter' );
+		self::same( 409, self::browser( 'begin', array( 'event' => $now['remote_id'] ) )->get_status(), 'Ausgeblendet: keine Anmeldung' );
+		$now = self::event_on( 2, 'Versteckt', $day, null, $web( 'list' ) );
+		self::same( $tag['post_id'], $now['post_id'], 'Wieder gezeigt: dieselbe Seite' );
+		self::ok( '' !== Page::url( $now ), 'Wieder erreichbar' );
+		self::same( 'hidden', Event::state( self::event_on( 9, 'Alt', $day, null, array( 'status' => 'draft' ) ) ), 'Entwurf einer älteren App' );
+
+		foreach ( array( 'x', array( 'visibility' => 'x' ), array( 'tags' => 'x' ), array( 'tags' => array( 5 ) ) ) as $bad ) {
+			self::same( 422, self::push( self::event_payload( array( 'website' => $bad ) ) )->get_status(), 'Ungültige Angabe zur Website abgelehnt' );
+		}
+	}
+
+	public static function test_31_no_registration(): void {
+		$day = gmdate( 'Y-m-d', time() + 5 * DAY_IN_SECONDS );
+		$reg = static fn( bool $on ) => array( 'fee' => 12.5, 'registration' => array( 'starts_at' => null, 'paused' => ! $on, 'enabled' => $on, 'confirmation' => 'manual' ) );
+		$e   = self::event_on( 1, 'Gottesdienst', $day, null, $reg( false ) );
+		self::same( 'none', Event::state( $e ), 'Ohne Anmeldung' );
+		$list = EventList::shortcode();
+		self::ok( str_contains( $list, 'Gottesdienst</a>' ) && ! str_contains( $list, 'lranm-state' ), 'In der Liste ohne Hinweis zur Anmeldung' );
+		$page = Page::html( $e );
+		self::ok( str_contains( $page, 'keine Anmeldung über die Website' ) && ! str_contains( $page, 'data-lranm-api' ) && ! str_contains( $page, 'Schon angemeldet' ), 'Seite ohne Formular' );
+		self::ok( str_contains( $page, '12,50' ), 'Preis steht bei den Eckdaten' );
+		self::ok( ! str_contains( Form::entry( $e['remote_id'] ), 'Das Team bestätigt' ), 'Formular-Shortcode ohne Hinweise zum Ablauf' );
+		self::ok( ! str_contains( Form::entry( '' ), 'Gottesdienst' ), 'Nicht in der Auswahl' );
+		self::same( 409, self::browser( 'begin', array( 'event' => $e['remote_id'] ) )->get_status(), 'Anmeldung abgelehnt' );
+		$e = self::event_on( 1, 'Gottesdienst', $day, null, $reg( true ) );
+		self::same( 'open', Event::state( $e ), 'Wieder eingeschaltet' );
+		self::browser( 'lookup', self::start_input( $e['remote_id'] ) );
+		self::register_unknown( $e['remote_id'], self::created() );
+		self::ok( null !== self::only_reg(), 'Anmeldung geht' );
+		self::ok( str_contains( Page::html( self::event_on( 1, 'Gottesdienst', $day, null, $reg( false ) ) ), 'Schon angemeldet' ), 'Angemeldete behalten ihre Links' );
+		self::same( 422, self::push( self::event_payload( array( 'registration' => array( 'enabled' => 'ja' ) ) ) )->get_status(), 'Kein Wahrheitswert abgelehnt' );
+	}
+
 	public static function test_21_age(): void {
 		$push = array( 'id' => 77, 'title' => 'Zeltlager', 'start_date' => '2027-07-24', 'reg_fields' => array() );
 		$row  = static fn( $age ) => Event::from_push( null === $age ? $push : $push + array( 'age' => $age ) );

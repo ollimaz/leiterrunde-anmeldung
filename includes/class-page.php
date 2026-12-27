@@ -83,6 +83,8 @@ final class Page {
 		add_filter( 'post_type_link', array( __CLASS__, 'link' ), 10, 2 );
 		add_filter( 'post_type_archive_link', static fn( $url, $type ) => self::TYPE === $type ? self::list_url() : $url, 10, 2 );
 		add_filter( 'wp_unique_post_slug', array( __CLASS__, 'unique_slug' ), 10, 6 );
+		add_action( 'pre_get_posts', array( __CLASS__, 'skip_unlisted' ) );
+		add_filter( 'wp_robots', array( __CLASS__, 'robots' ) );
 		add_filter( 'the_content', array( __CLASS__, 'content' ), 20 );
 		add_filter( 'template_include', array( __CLASS__, 'classic_template' ) );
 		add_filter( 'write_your_story', static fn( $text, $post ) => self::TYPE === $post->post_type ? __( 'Eigener Zusatztext für diese Seite. Titel, Datum, Beschreibung und Flyer kommen aus Nextcloud.', 'leiterrunde-anmeldung' ) : $text, 10, 2 );
@@ -253,6 +255,28 @@ final class Page {
 		}
 	}
 
+	/** Nur mit Schlagwort gezeigte Veranstaltungen: nicht in Suche, Sitemap, REST-Listen und fremden Listen. */
+	public static function skip_unlisted( \WP_Query $q ): void {
+		$types = (array) $q->get( 'post_type' );
+		if ( is_admin() || $q->is_singular() || ! ( array_intersect( array( self::TYPE, 'any' ), $types ) || ( $q->is_search() && ! array_filter( $types ) ) ) ) {
+			return;
+		}
+		$ids = array();
+		foreach ( Db::events() as $e ) {
+			if ( (int) $e['post_id'] && ! Event::is_listed( $e ) ) {
+				$ids[] = (int) $e['post_id'];
+			}
+		}
+		if ( $ids ) {
+			$q->set( 'post__not_in', array_merge( (array) $q->get( 'post__not_in' ), $ids ) );
+		}
+	}
+
+	public static function robots( $robots ) {
+		$event = is_singular( self::TYPE ) ? Db::event_by_post( get_queried_object_id() ) : null;
+		return $event && ! Event::is_listed( $event ) ? array( 'noindex' => true ) + (array) $robots : $robots;
+	}
+
 	/* -------------------------------------------------------------- Anzeige */
 
 	/** Klassische Themes: Vorlage des Themes, sonst die des Plugins. */
@@ -282,21 +306,28 @@ final class Page {
 		if ( '' !== Event::age_label( $event ) ) {
 			$facts[ __( 'Alter', 'leiterrunde-anmeldung' ) ] = Event::age_label( $event );
 		}
-		$over = Event::is_over( $event );
-		if ( ! $over && '' !== $event['reg_deadline'] && 'closed' !== Event::state( $event ) ) {
+		$over  = Event::is_over( $event );
+		$state = Event::state( $event );
+		$none  = 'none' === $state;
+		if ( $none && ! $over && (float) $event['fee'] > 0 ) {
+			// Sonst stehen die Preise bei der Anmeldung.
+			$facts[ __( 'Teilnahmebeitrag', 'leiterrunde-anmeldung' ) ] = Ticket::money( (float) $event['fee'] );
+		}
+		if ( ! $over && '' !== $event['reg_deadline'] && ! in_array( $state, array( 'closed', 'none' ), true ) ) {
 			$facts[ __( 'Anmelden bis', 'leiterrunde-anmeldung' ) ] = Event::day_label( $event['reg_deadline'] );
 		}
 		$html = '<div class="lranm-event alignwide"><dl class="lranm-facts">';
 		foreach ( $facts as $k => $v ) {
 			$html .= '<div><dt>' . esc_html( $k ) . '</dt><dd>' . esc_html( $v ) . '</dd></div>';
 		}
-		$html .= '</dl><div class="lranm-columns' . ( $over ? ' is-over' : '' ) . '">';
-		$html .= $over
-			? '<p class="lranm-over">' . esc_html__( 'Diese Veranstaltung ist vorbei.', 'leiterrunde-anmeldung' ) . '</p>'
+		$html .= '</dl><div class="lranm-columns' . ( $over || $none ? ' is-over' : '' ) . '">';
+		$html .= $over || $none
+			? '<p class="lranm-over">' . esc_html( $over ? __( 'Diese Veranstaltung ist vorbei.', 'leiterrunde-anmeldung' ) : Controller::closed_text( $event ) ) . '</p>'
 			: '<div class="lranm-signup" id="anmeldung">' . Form::shortcode( array( 'event' => $event['remote_id'], 'compact' => true ) ) . '</div>';
 		$text  = '' !== trim( (string) $event['description'] ) ? wpautop( esc_html( $event['description'] ) ) : '';
 		$html .= '<div class="lranm-about">' . $text . $extra . Flyer::html( $event ) . '</div></div>';
-		$own = array();
+		$own  = array();
+		$over = $over || ( $none && ! Db::regs_by_event( $event['remote_id'] ) ); // Wer sich vorher angemeldet hat, braucht die Links weiter.
 		if ( ! $over && Family::enabled() ) {
 			$own[] = '<a href="' . esc_url( Family::url() ) . '">' . esc_html__( 'Eure Daten ansehen und ändern', 'leiterrunde-anmeldung' ) . '</a>';
 		}

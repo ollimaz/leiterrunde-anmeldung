@@ -29,21 +29,25 @@ final class EventList {
 				'attributes'      => array(
 					'count' => array( 'type' => 'integer', 'default' => 0 ),
 					'past'  => array( 'type' => 'boolean', 'default' => false ),
+					'tag'   => array( 'type' => 'string', 'default' => '' ),
 				),
 				'supports'        => array( 'align' => array( 'wide', 'full' ) ),
 				'editor_script'   => 'lranm-block',
 				'render_callback' => static fn( $a ) => '<div class="' . esc_attr( empty( $a['align'] ) ? '' : 'align' . $a['align'] ) . '">'
-					. self::shortcode( array( 'anzahl' => $a['count'], 'vergangene' => $a['past'] ? 'ja' : 'nein' ) ) . '</div>',
+					. self::shortcode( array( 'anzahl' => $a['count'], 'vergangene' => $a['past'] ? 'ja' : 'nein', 'schlagwort' => $a['tag'] ) ) . '</div>',
 			)
 		);
 	}
 
-	/** @return array{0:array,1:array} [kommende und laufende, vergangene (neueste zuerst)] */
-	private static function split(): array {
+	/**
+	 * @param string[] $tags Nur Veranstaltungen mit einem dieser Schlagwörter; leer: die allgemeine Liste.
+	 * @return array{0:array,1:array} [kommende und laufende, vergangene (neueste zuerst)]
+	 */
+	private static function split( array $tags ): array {
 		$next = array();
 		$past = array();
 		foreach ( Db::events() as $e ) {
-			if ( Event::is_visible( $e ) ) {
+			if ( $tags ? Event::has_tag( $e, $tags ) : Event::is_listed( $e ) ) {
 				if ( Event::is_over( $e ) ) {
 					$past[] = $e;
 				} else {
@@ -54,13 +58,14 @@ final class EventList {
 		return array( $next, array_reverse( $past ) );
 	}
 
-	/** Attribute: anzahl="3" begrenzt die Liste, vergangene="ja" zeigt auch das Archiv. */
+	/** Attribute: anzahl="3" begrenzt die Liste, vergangene="ja" zeigt auch das Archiv, schlagwort="minis" (oder tag) wählt aus. */
 	public static function shortcode( $atts = array() ): string {
-		$atts = shortcode_atts( array( 'anzahl' => 0, 'vergangene' => 'nein' ), is_array( $atts ) ? $atts : array(), self::SHORTCODE );
+		$atts = shortcode_atts( array( 'anzahl' => 0, 'vergangene' => 'nein', 'schlagwort' => '', 'tag' => '' ), is_array( $atts ) ? $atts : array(), self::SHORTCODE );
 		Live::visit();
 		wp_enqueue_style( 'lranm-events' );
 		wp_enqueue_script( 'lranm-theme' );
-		list( $next, $past ) = self::split();
+		$tags = Event::tags( $atts['schlagwort'] . ',' . $atts['tag'] );
+		list( $next, $past ) = self::split( $tags );
 		$with_past = in_array( strtolower( (string) $atts['vergangene'] ), array( 'ja', '1', 'true', 'yes' ), true );
 		$limit     = max( 0, (int) $atts['anzahl'] );
 
@@ -71,22 +76,23 @@ final class EventList {
 			$html .= '<p class="lranm-none">' . esc_html__( 'Gerade ist nichts geplant. Schau bald wieder vorbei.', 'leiterrunde-anmeldung' ) . '</p>';
 		}
 		if ( ! $with_past ) {
-			if ( ( $past || ( $limit && count( $next ) > $limit ) ) && ! Page::is_list() ) {
+			// Die Übersicht zeigt andere Veranstaltungen als eine Liste mit Schlagwort.
+			if ( ! $tags && ( $past || ( $limit && count( $next ) > $limit ) ) && ! Page::is_list() ) {
 				$html .= '<p class="lranm-all"><a href="' . esc_url( Page::list_url() ) . '">' . esc_html__( 'Alle Veranstaltungen', 'leiterrunde-anmeldung' ) . '</a></p>';
 			}
 		} elseif ( $past ) {
 			wp_enqueue_script( 'lranm-events' );
 			$page  = $_GET[ self::PAGE_VAR ] ?? 1; // phpcs:ignore WordPress.Security
 			$page  = is_numeric( $page ) ? max( 1, (int) $page ) : 1;
-			$html .= '<section class="lranm-past" id="vergangene" data-lranm-api="' . esc_url( rest_url( Rest::NS . '/public/past' ) ) . '"><h2>' . esc_html__( 'Schon gewesen', 'leiterrunde-anmeldung' ) . '</h2>'
+			$html .= '<section class="lranm-past" id="vergangene" data-lranm-api="' . esc_url( add_query_arg( $tags ? array( 'schlagwort' => rawurlencode( implode( ',', $tags ) ) ) : array(), rest_url( Rest::NS . '/public/past' ) ) ) . '"><h2>' . esc_html__( 'Schon gewesen', 'leiterrunde-anmeldung' ) . '</h2>'
 				. '<ol>' . self::past_rows( $past, $page ) . '</ol>' . self::more_link( $past, $page ) . '</section>';
 		}
 		return $html . '</div>';
 	}
 
 	/** Nächster Abschnitt für das Nachladen. */
-	public static function past_page( int $page ): array {
-		$past = self::split()[1];
+	public static function past_page( int $page, string $tags = '' ): array {
+		$past = self::split( Event::tags( $tags ) )[1];
 		return array( 'html' => self::past_rows( $past, $page ), 'more' => self::more( $past, $page ) );
 	}
 
@@ -114,7 +120,7 @@ final class EventList {
 		$state = $e['start_date'] <= Event::today() ? 'running' : Event::view_state( $e );
 		return '<li><p class="lranm-date"><b>' . $days . '</b> <span>' . esc_html( $month ) . '</span></p>'
 			. '<div class="lranm-what"><h3>' . self::title( $e ) . '</h3>' . ( '' !== $e['location'] ? '<p>' . esc_html( $e['location'] ) . '</p>' : '' ) . '</div>'
-			. '<p class="lranm-state is-' . esc_attr( $state ) . '">' . esc_html( self::state_text( $e ) ) . '</p>' . $image . '</li>';
+			. ( 'none' === $state ? '' : '<p class="lranm-state is-' . esc_attr( $state ) . '">' . esc_html( self::state_text( $e ) ) . '</p>' ) . $image . '</li>';
 	}
 
 	private static function state_text( array $e ): string {

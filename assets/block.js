@@ -46,6 +46,14 @@
 						props.setAttributes( { past: value } );
 					},
 					__nextHasNoMarginBottom: true
+				} ), el( components.TextControl, {
+					label: 'Nur mit Schlagwort (leer = allgemeine Liste)',
+					help: 'Schlagwörter stehen in Nextcloud bei der Veranstaltung unter „Website und Flyer“. Mehrere mit Komma trennen.',
+					value: props.attributes.tag,
+					onChange: function ( value ) {
+						props.setAttributes( { tag: value } );
+					},
+					__nextHasNoMarginBottom: true
 				} ) )
 			);
 		},

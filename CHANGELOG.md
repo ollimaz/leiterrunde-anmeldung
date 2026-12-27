@@ -1,5 +1,17 @@
 # Änderungen
 
+## 3.13.0
+
+### Neu
+
+- **Veranstaltungen ohne Anmeldung:** Schaltet das Team die Anmeldung in Nextcloud aus, steht die Veranstaltung weiter auf der Website, aber ohne Formular und ohne Hinweis zur Anmeldung in der Liste.
+- **Nicht auf der Website zeigen:** Nextcloud kann eine Veranstaltung jetzt ausblenden. Sie verschwindet aus Listen und Suche, und ihre Seite ist nicht mehr erreichbar. Wer schon angemeldet ist, bekommt weiter seine E-Mails.
+- **Schlagwörter:** `[leiterrunde_veranstaltungen schlagwort="minis"]` zeigt nur Veranstaltungen mit diesem Schlagwort, im Block gibt es dafür ein eigenes Feld. Auf Wunsch steht eine Veranstaltung nur in solchen Listen.
+
+### Nach dem Update
+
+- Dazu gehört die App „Leiterrunde Veranstaltungen“ ab 0.0.36. Bitte zuerst dieses Plugin aktualisieren, dann die App.
+
 ## 3.12.2
 
 ### Geändert

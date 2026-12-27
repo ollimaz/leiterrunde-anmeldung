@@ -255,6 +255,7 @@ final class Admin {
 				'open'   => __( 'offen', 'leiterrunde-anmeldung' ),
 				'soon'   => __( 'startet noch', 'leiterrunde-anmeldung' ),
 				'paused' => __( 'pausiert', 'leiterrunde-anmeldung' ),
+				'none'   => __( 'ohne Anmeldung', 'leiterrunde-anmeldung' ),
 				'closed' => __( 'geschlossen', 'leiterrunde-anmeldung' ),
 				'hidden' => __( 'nicht sichtbar', 'leiterrunde-anmeldung' ),
 			);
@@ -267,6 +268,14 @@ final class Admin {
 				} elseif ( ! $gone && null !== $e['free_places'] ) {
 					/* translators: %d: Anzahl freier Plätze */
 					$state .= ', ' . sprintf( _n( '%d Platz frei', '%d Plätze frei', (int) $e['free_places'], 'leiterrunde-anmeldung' ), (int) $e['free_places'] );
+				}
+				$opts = Event::options( $e );
+				if ( ! $gone && $opts['tags'] && Event::is_visible( $e ) ) {
+					$state .= '. ' . ( Event::is_listed( $e )
+						/* translators: %s: Schlagwörter */
+						? sprintf( __( 'Schlagwort: %s', 'leiterrunde-anmeldung' ), implode( ', ', $opts['tags'] ) )
+						/* translators: %s: Schlagwörter */
+						: sprintf( __( 'Nur in Listen mit Schlagwort: %s', 'leiterrunde-anmeldung' ), implode( ', ', $opts['tags'] ) ) );
 				}
 				$url   = Page::url( $e );
 				echo '<tr><td><strong>' . esc_html( $e['title'] ) . '</strong>' . ( '' !== $url ? '<br><a href="' . esc_url( $url ) . '">' . esc_html__( 'Seite ansehen', 'leiterrunde-anmeldung' ) . '</a>' : '' ) . '</td><td>' . esc_html( Event::range_label( $e ) ) . '</td><td>' . esc_html( $state ) . '</td><td><code>[leiterrunde_anmeldung event="' . esc_html( $e['remote_id'] ) . '"]</code></td><td>' . esc_html( self::flyer_label( $e ) ) . '</td><td>' . esc_html( self::time( $e['updated_at'] ) ) . '</td><td>';

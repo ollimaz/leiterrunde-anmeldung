@@ -11,6 +11,11 @@ final class Event {
 	const FIELD_TYPES = array( 'text', 'textarea', 'email', 'tel', 'number', 'date', 'select', 'checkbox' );
 	const MAX_FIELDS  = 50;
 
+	/** Wo die Veranstaltung steht: überall, nur in Listen mit passendem Schlagwort oder nirgends. */
+	const WEB_LIST = 'list';
+	const WEB_TAG  = 'tag';
+	const WEB_OFF  = 'off';
+
 	/**
 	 * Push in eine Tabellenzeile übersetzen.
 	 *
@@ -48,9 +53,9 @@ final class Event {
 			'audience'     => in_array( $p['audience'] ?? null, array( 'kids', 'youth', 'both' ), true ) ? $p['audience'] : '',
 			'presale'      => wp_json_encode( self::presale( $p['presale'] ?? null ) ),
 			'options'      => wp_json_encode( self::parse_options( $p ) ),
-			// Nextcloud sendet nur beim Veröffentlichen und ohne Status. Kommt
-			// doch einer mit, wird alles außer „published“ nicht angezeigt.
-			'status'       => isset( $p['status'] ) ? ( 'published' === $p['status'] ? 'published' : 'draft' ) : 'published',
+			// Ohne „website“ (ältere Nextcloud-App) gilt: Alles außer „published“ wird nicht
+			// angezeigt. Mit „website“ ist der Status nur für ältere Plugins gedacht.
+			'status'       => isset( $p['status'] ) && ! isset( $p['website'] ) ? ( 'published' === $p['status'] ? 'published' : 'draft' ) : 'published',
 		);
 	}
 
@@ -92,15 +97,16 @@ final class Event {
 
 	/** Anmeldestart, Pause, Ticketarten, Mitgliederprüfung und Alter. Fehlen bei älteren Nextcloud-Apps. */
 	private static function parse_options( array $p ): array {
-		$out = array( 'starts_at' => null, 'paused' => false, 'tickets' => array(), 'own_list' => false, 'groups' => array(), 'age_min' => null, 'age_max' => null, 'manual' => false, 'mail' => null, 'bank' => null );
+		$out = array( 'starts_at' => null, 'paused' => false, 'tickets' => array(), 'own_list' => false, 'groups' => array(), 'age_min' => null, 'age_max' => null, 'manual' => false, 'mail' => null, 'bank' => null, 'enabled' => true, 'web' => self::WEB_LIST, 'tags' => array() );
 		$reg = $p['registration'] ?? array();
 		$at  = is_array( $reg ) ? ( $reg['starts_at'] ?? null ) : false;
-		if ( ( null !== $at && ( ! is_int( $at ) || $at < 0 ) ) || ! is_bool( $reg['paused'] ?? false )
+		if ( ( null !== $at && ( ! is_int( $at ) || $at < 0 ) ) || ! is_bool( $reg['paused'] ?? false ) || ! is_bool( $reg['enabled'] ?? true )
 			|| ! in_array( $reg['confirmation'] ?? 'auto', array( 'auto', 'manual' ), true ) ) {
 			throw new \InvalidArgumentException( 'registration' );
 		}
 		$out['starts_at'] = $at;
 		$out['paused']    = $reg['paused'] ?? false;
+		$out['enabled']   = $reg['enabled'] ?? true;
 		$out['manual']    = 'manual' === ( $reg['confirmation'] ?? 'auto' );
 
 		$tickets = $p['tickets'] ?? array();
@@ -142,7 +148,23 @@ final class Event {
 		}
 		$out['mail'] = self::mail( $p['confirmation_mail'] ?? null );
 		$out['bank'] = self::bank( $p['bank_account'] ?? null );
+
+		$web  = $p['website'] ?? array();
+		$show = is_array( $web ) ? ( $web['visibility'] ?? self::WEB_LIST ) : null;
+		$tags = is_array( $web ) ? ( $web['tags'] ?? array() ) : null;
+		if ( ! in_array( $show, array( self::WEB_LIST, self::WEB_TAG, self::WEB_OFF ), true ) || ! is_array( $tags ) || count( $tags ) > 20
+			|| array_filter( $tags, static fn( $t ) => ! is_string( $t ) || mb_strlen( $t ) > 100 || ! mb_check_encoding( $t, 'UTF-8' ) ) ) {
+			throw new \InvalidArgumentException( 'website' );
+		}
+		$out['web']  = $show;
+		$out['tags'] = self::tags( implode( ',', $tags ) );
 		return $out;
+	}
+
+	/** Schlagwörter aus „Minis, Zeltlager“. Groß- und Kleinschreibung ist egal. @return string[] */
+	public static function tags( string $list ): array {
+		$tags = array_map( static fn( $t ) => trim( (string) preg_replace( '/[\p{Cc}\s]+/u', ' ', mb_strtolower( $t ) ) ), explode( ',', $list ) );
+		return array_values( array_unique( array_filter( $tags, static fn( $t ) => '' !== $t ) ) );
 	}
 
 	/** Bankkonto dieser Veranstaltung, statt des Kontos in den Einstellungen. */
@@ -230,36 +252,50 @@ final class Event {
 		return is_array( $f ) ? $f : array();
 	}
 
-	/** Nur veröffentlichte, nicht ausgeblendete Events mit vollständigen Daten. */
+	/** Nur veröffentlichte, nicht ausgeblendete Events mit vollständigen Daten. Die Seite ist dann erreichbar. */
 	public static function is_visible( ?array $event ): bool {
 		return null !== $event
 			&& 'published' === $event['status']
 			&& ! (int) $event['hidden']
+			&& self::WEB_OFF !== self::options( $event )['web']
 			&& '' !== $event['title']
 			&& '' !== $event['remote_id']
 			&& Input::is_date( $event['start_date'] )
 			&& is_array( json_decode( (string) $event['reg_fields'], true ) );
 	}
 
-	/** @return array{starts_at:?int,paused:bool,tickets:array,own_list:bool,groups:string[],age_min:?int,age_max:?int,manual:bool,mail:?array{subject:string,body:string},bank:?array{holder:string,iban:string,bic:string,bank:string}} */
+	/** Steht sie in den allgemeinen Listen, der Suche und der Sitemap? */
+	public static function is_listed( ?array $event ): bool {
+		return self::is_visible( $event ) && self::WEB_LIST === self::options( $event )['web'];
+	}
+
+	/** Trägt sie eines dieser Schlagwörter? Gilt auch für Veranstaltungen, die überall stehen. */
+	public static function has_tag( ?array $event, array $tags ): bool {
+		return self::is_visible( $event ) && array_intersect( self::options( $event )['tags'], $tags );
+	}
+
+	/** @return array{starts_at:?int,paused:bool,tickets:array,own_list:bool,groups:string[],age_min:?int,age_max:?int,manual:bool,mail:?array{subject:string,body:string},bank:?array{holder:string,iban:string,bic:string,bank:string},enabled:bool,web:string,tags:string[]} */
 	public static function options( array $event ): array {
 		$o = json_decode( (string) ( $event['options'] ?? '' ), true );
-		return ( is_array( $o ) ? $o : array() ) + array( 'starts_at' => null, 'paused' => false, 'tickets' => array(), 'own_list' => false, 'groups' => array(), 'age_min' => null, 'age_max' => null, 'manual' => false, 'mail' => null, 'bank' => null );
+		return ( is_array( $o ) ? $o : array() ) + array( 'starts_at' => null, 'paused' => false, 'tickets' => array(), 'own_list' => false, 'groups' => array(), 'age_min' => null, 'age_max' => null, 'manual' => false, 'mail' => null, 'bank' => null, 'enabled' => true, 'web' => self::WEB_LIST, 'tags' => array() );
 	}
 
 	/**
-	 * hidden | closed | paused | soon | open. Der Anmeldeschluss gilt einschließlich.
+	 * hidden | none | closed | paused | soon | open. „none“: ohne Anmeldung über die Website. Der Anmeldeschluss gilt einschließlich.
 	 */
 	public static function state( ?array $event, ?int $now = null ): string {
 		if ( ! self::is_visible( $event ) ) {
 			return 'hidden';
+		}
+		$o = self::options( $event );
+		if ( ! $o['enabled'] ) {
+			return 'none';
 		}
 		$now  = $now ?? time();
 		$last = '' !== $event['reg_deadline'] ? $event['reg_deadline'] : $event['start_date'];
 		if ( wp_date( 'Y-m-d', $now ) > $last ) {
 			return 'closed';
 		}
-		$o = self::options( $event );
 		if ( null !== $o['starts_at'] && $now < $o['starts_at'] ) {
 			return 'soon';
 		}

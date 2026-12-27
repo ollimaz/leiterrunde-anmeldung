@@ -95,6 +95,8 @@ final class Controller {
 	/** Meldung, warum gerade keine Anmeldung möglich ist. */
 	public static function closed_text( ?array $event ): string {
 		switch ( Event::state( $event ) ) {
+			case 'none':
+				return __( 'Für diese Veranstaltung gibt es keine Anmeldung über die Website.', 'leiterrunde-anmeldung' );
 			case 'soon':
 				return __( 'Die Anmeldung ist noch nicht geöffnet.', 'leiterrunde-anmeldung' );
 			case 'paused':

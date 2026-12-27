@@ -122,7 +122,7 @@ final class Form {
 	}
 
 	private static function listed(): array {
-		return array_values( array_filter( Db::events(), static fn( $e ) => in_array( Event::state( $e ), array( 'open', 'soon', 'paused' ), true ) ) );
+		return array_values( array_filter( Db::events(), static fn( $e ) => Event::is_listed( $e ) && in_array( Event::state( $e ), array( 'open', 'soon', 'paused' ), true ) ) );
 	}
 
 	/** Startansicht: ein Event oder die Auswahl. */
@@ -274,10 +274,10 @@ final class Form {
 			$html .= '</ul>';
 		}
 		$until = Event::presale_until( $e );
-		if ( Event::is_manual( $e ) && 'closed' !== $state ) {
+		if ( Event::is_manual( $e ) && ! in_array( $state, array( 'closed', 'none' ), true ) ) {
 			$html .= '<p class="lranm-note">' . esc_html__( 'Das Team bestätigt jede Anmeldung. Du bekommst dann eine E-Mail.', 'leiterrunde-anmeldung' ) . '</p>';
 		}
-		if ( $until && 'closed' !== $state ) {
+		if ( $until && ! in_array( $state, array( 'closed', 'none' ), true ) ) {
 			/* translators: %s: Datum */
 			$html .= '<p class="lranm-note">' . esc_html( sprintf( __( 'Bis %s sind Mitglieder zuerst dran. Alle anderen merken wir vor.', 'leiterrunde-anmeldung' ), Event::date_label( $until ) ) ) . '</p>';
 		}

@@ -47,11 +47,16 @@ final class Withdrawal {
 
 	/* -------------------------------------------------------------- Formular */
 
-	/** Veranstaltungen, die noch nicht vorbei sind. @return array<string,string> */
-	private static function events(): array {
+	/**
+	 * Veranstaltungen, die noch nicht vorbei sind. Eine nur mit Schlagwort gezeigte steht
+	 * bloß dabei, wenn der Aufruf von ihrer Seite kommt.
+	 *
+	 * @return array<string,string>
+	 */
+	private static function events( $from = '' ): array {
 		$out = array();
 		foreach ( Db::events() as $e ) {
-			if ( Event::is_visible( $e ) && ! Event::is_over( $e ) ) {
+			if ( ( Event::is_listed( $e ) || ( $from === $e['remote_id'] && Event::is_visible( $e ) ) ) && ! Event::is_over( $e ) ) {
 				$out[ $e['remote_id'] ] = $e['title'] . ' (' . Event::range_label( $e ) . ')';
 			}
 		}
@@ -63,7 +68,7 @@ final class Withdrawal {
 	}
 
 	private static function form_view( array $in, string $message = '', array $errors = array(), int $http = 200 ): array {
-		$events = self::events();
+		$events = self::events( $in['w_event'] ?? '' );
 		if ( 1 === count( $events ) && '' === ( $in['w_event'] ?? '' ) ) {
 			$in['w_event'] = (string) array_key_first( $events );
 		}
@@ -105,7 +110,7 @@ final class Withdrawal {
 		if ( ! is_email( $data['email'] ) ) {
 			$err['w_email'] = __( 'Bitte eine gültige E-Mail-Adresse angeben.', 'leiterrunde-anmeldung' );
 		}
-		$events = self::events();
+		$events = self::events( $in['w_event'] ?? '' );
 		$id     = is_string( $in['w_event'] ?? null ) ? $in['w_event'] : '';
 		if ( $events && ! isset( $events[ $id ] ) && self::OTHER !== $id ) {
 			$err['w_event'] = __( 'Bitte wählen.', 'leiterrunde-anmeldung' );
