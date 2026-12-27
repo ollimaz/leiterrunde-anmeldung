@@ -1970,12 +1970,14 @@ final class Lranm_Tests {
 			array( array(), false, 'Ausgeschaltet oder ältere App' ),
 			array( array( 'photo_upload' => 'javascript:alert(1)' ), false, 'Nur Webadressen' ),
 			array( array( 'photo_upload' => array( 'x' ) ), false, 'Falscher Typ' ),
+			array( array( 'photo_view' => $link, 'photo_upload' => null ), false, 'Nur ansehen' ),
 		) as $case ) {
 			self::family_nc( array(), $case[0] );
 			self::family_open();
 			$html = Family::get( array() )['html'];
 			self::same( $case[1], str_contains( $html, 'href="' . $link . '"' ) && str_contains( $html, 'Fotos hochladen' ), $case[2] );
 			self::ok( ! str_contains( $html, 'javascript:' ), 'Kein Skript im Link' );
+			self::same( isset( $case[0]['photo_view'] ), str_contains( $html, 'Fotos ansehen' ), 'Ansehen: ' . $case[2] );
 		}
 	}
 

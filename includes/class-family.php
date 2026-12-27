@@ -172,7 +172,10 @@ final class Family {
 							'price'      => is_numeric( $r['price'] ?? null ) ? (float) $r['price'] : 0.0,
 							'paid'       => $str( $r['payment_state'] ?? null ),
 							'reference'  => $str( $r['payment_ref'] ?? null ),
-							'photos'     => self::web_link( $r['photo_upload'] ?? null ),
+							'photos'     => array(
+								'view'   => self::web_link( $r['photo_view'] ?? null ),
+								'upload' => self::web_link( $r['photo_upload'] ?? null ),
+							),
 						),
 						array_values( $regs )
 					),
@@ -188,10 +191,18 @@ final class Family {
 		return is_string( $v ) && strlen( $v ) <= 500 && preg_match( '~^https?://[^\s"\'<>]+$~D', $v ) ? $v : '';
 	}
 
-	/** Link zum Hochladen von Fotos, wenn das Team ihn eingeschaltet hat. */
-	private static function photo_link( array $r ): string {
-		return 'active' !== $r['status'] || '' === $r['photos'] ? '' : '<a href="' . esc_url( $r['photos'] ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Fotos hochladen', 'leiterrunde-anmeldung' )
-			. '<span class="lranm-sr"> (' . esc_html( $r['title'] ) . ')</span></a>';
+	/** Links zu den Fotos, soweit das Team sie eingeschaltet hat. */
+	private static function photo_links( array $r ): string {
+		$html = '';
+		foreach ( array(
+			'view'   => __( 'Fotos ansehen', 'leiterrunde-anmeldung' ),
+			'upload' => __( 'Fotos hochladen', 'leiterrunde-anmeldung' ),
+		) as $kind => $label ) {
+			if ( 'active' === $r['status'] && '' !== $r['photos'][ $kind ] ) {
+				$html .= '<a href="' . esc_url( $r['photos'][ $kind ] ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( $label ) . '<span class="lranm-sr"> (' . esc_html( $r['title'] ) . ')</span></a> ';
+			}
+		}
+		return $html;
 	}
 
 	/* ------------------------------------------------------------ Absenden */
@@ -607,7 +618,7 @@ final class Family {
 				$lines[] = 'paid' === $r['paid'] ? __( 'Beitrag bezahlt', 'leiterrunde-anmeldung' ) : __( 'Beitrag erlassen', 'leiterrunde-anmeldung' );
 			}
 			$html .= '<li' . ( 'active' === $r['status'] ? ' class="is-ok"' : '' ) . '><div><strong>' . esc_html( $r['title'] ) . '</strong><span>' . implode( '</span><span>', array_map( 'esc_html', array_filter( $lines ) ) ) . '</span>'
-				. self::photo_link( $r )
+				. self::photo_links( $r )
 				. ( self::may_leave( $r ) ? '<a href="' . esc_url( self::url( array( 'aendern' => 'cancel', 'familie' => $family, 'anmeldung' => $r['ref'] ) ) ) . '">' . esc_html( $r['can_cancel'] ? __( 'Stornieren', 'leiterrunde-anmeldung' ) : __( 'Abmeldung anfragen', 'leiterrunde-anmeldung' ) ) . '<span class="lranm-sr"> (' . esc_html( $c['name'] . ', ' . $r['title'] ) . ')</span></a>' : '' )
 				. '</div></li>';
 		}
@@ -615,7 +626,7 @@ final class Family {
 		if ( $past ) {
 			$html .= '<details class="lranm-more"><summary>' . esc_html__( 'Vergangene Veranstaltungen', 'leiterrunde-anmeldung' ) . '</summary><ul class="lranm-list">';
 			foreach ( $past as $r ) {
-				$html .= '<li><div><strong>' . esc_html( $r['title'] ) . '</strong><span>' . esc_html( Event::long_label( $r ) ) . '</span>' . self::photo_link( $r ) . '</div></li>';
+				$html .= '<li><div><strong>' . esc_html( $r['title'] ) . '</strong><span>' . esc_html( Event::long_label( $r ) ) . '</span>' . self::photo_links( $r ) . '</div></li>';
 			}
 			$html .= '</ul></details>';
 		}

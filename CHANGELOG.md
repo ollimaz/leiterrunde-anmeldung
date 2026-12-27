@@ -1,10 +1,10 @@
 # Änderungen
 
-## 3.14.0
+## 3.15.0
 
 ### Neu
 
-- **Fotos hochladen:** Erlaubt das Team in Nextcloud das Hochladen von Fotos, finden angemeldete Familien den Link dazu auf ihrer Familienseite, auch noch nach der Veranstaltung. Dazu gehört die App „Leiterrunde Veranstaltungen“ ab 0.0.40.
+- **Fotos ansehen und hochladen:** Schaltet das Team die Links in Nextcloud ein, finden angemeldete Familien sie auf ihrer Familienseite, auch noch nach der Veranstaltung. Zu sehen sind nur die Fotos, die das Team ausgewählt hat. Dazu gehört die App „Leiterrunde Veranstaltungen“ ab 0.0.41.
 
 ## 3.13.0
 
