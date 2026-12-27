@@ -132,7 +132,7 @@ final class Rest {
 		Page::sync( $remote_id );
 		Flyer::schedule( $remote_id );
 		Live::purge();
-		return self::response( array( 'ok' => true, 'remote_id' => $remote_id, 'features' => array( 'confirmation_mail', 'bank_account', 'manual_registrations', 'event_visibility' ) ), 200 );
+		return self::response( array( 'ok' => true, 'remote_id' => $remote_id, 'features' => array( 'confirmation_mail', 'bank_account', 'manual_registrations', 'event_visibility', 'photo_upload' ) ), 200 );
 	}
 
 	/** Nextcloud meldet eine Löschung. Unbekannte Veranstaltungen sind kein Fehler: Sie sind schon weg. */

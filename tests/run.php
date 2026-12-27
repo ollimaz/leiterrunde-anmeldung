@@ -1961,6 +1961,24 @@ final class Lranm_Tests {
 		self::same( null, Flow::load( Flow::FAMILY_COOKIE ), 'Lokal auch' );
 	}
 
+	public static function test_25c_family_photos(): void {
+		$link = 'https://cloud.example.org/s/AbC123';
+		foreach ( array(
+			array( array( 'photo_upload' => $link ), true, 'Link sichtbar' ),
+			array( array( 'photo_upload' => $link, 'start_date' => '2020-07-24', 'end_date' => '2020-07-31' ), true, 'Auch nach der Veranstaltung' ),
+			array( array( 'photo_upload' => $link, 'status' => 'pending' ), false, 'Erst nach der Bestätigung' ),
+			array( array(), false, 'Ausgeschaltet oder ältere App' ),
+			array( array( 'photo_upload' => 'javascript:alert(1)' ), false, 'Nur Webadressen' ),
+			array( array( 'photo_upload' => array( 'x' ) ), false, 'Falscher Typ' ),
+		) as $case ) {
+			self::family_nc( array(), $case[0] );
+			self::family_open();
+			$html = Family::get( array() )['html'];
+			self::same( $case[1], str_contains( $html, 'href="' . $link . '"' ) && str_contains( $html, 'Fotos hochladen' ), $case[2] );
+			self::ok( ! str_contains( $html, 'javascript:' ), 'Kein Skript im Link' );
+		}
+	}
+
 	public static function test_25b_family_limits(): void {
 		Settings::set_nc_features( array( 'family_profile' ) );
 		add_filter( 'lranm_family_pad_us', '__return_zero' );

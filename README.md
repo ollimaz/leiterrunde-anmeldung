@@ -120,6 +120,7 @@ Das Formular funktioniert auch ohne JavaScript.
 
 - **Änderbar:** Telefonnummern, Adresse, Notfallkontakte.
 - **Nur sichtbar:** Name, E-Mail-Adresse, Kinder mit Geburtsdatum, Anmeldungen mit Stand und Beitrag. Von Notfallnummern sind nur die letzten beiden Ziffern zu sehen. Antworten aus dem Formular, zum Beispiel Allergien, stehen dort nicht.
+- **Fotos hochladen** (App ab 0.0.40): Hat das Team es für eine Veranstaltung erlaubt, steht dort der Link für angemeldete Familien. Er führt direkt zu Nextcloud, die Website speichert keine Fotos.
 - **Stornieren:** selbst bis zum Ende des 14. Tages nach der Anmeldung, solange die Veranstaltung nicht begonnen hat. Danach geht eine Anfrage an das Team.
 
 ### Widerruf
