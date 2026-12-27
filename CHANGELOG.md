@@ -4,19 +4,14 @@
 
 ### Neu
 
-- **Fotos ansehen und hochladen:** Schaltet das Team die Links in Nextcloud ein, finden angemeldete Familien sie auf ihrer Familienseite, auch noch nach der Veranstaltung. Zu sehen sind nur die Fotos, die das Team ausgewählt hat. Dazu gehört die App „Leiterrunde Veranstaltungen“ ab 0.0.41.
-
-## 3.13.0
-
-### Neu
-
 - **Veranstaltungen ohne Anmeldung:** Schaltet das Team die Anmeldung in Nextcloud aus, steht die Veranstaltung weiter auf der Website, aber ohne Formular und ohne Hinweis zur Anmeldung in der Liste.
 - **Nicht auf der Website zeigen:** Nextcloud kann eine Veranstaltung jetzt ausblenden. Sie verschwindet aus Listen und Suche, und ihre Seite ist nicht mehr erreichbar. Wer schon angemeldet ist, bekommt weiter seine E-Mails.
 - **Schlagwörter:** `[leiterrunde_veranstaltungen schlagwort="minis"]` zeigt nur Veranstaltungen mit diesem Schlagwort, im Block gibt es dafür ein eigenes Feld. Auf Wunsch steht eine Veranstaltung nur in solchen Listen.
+- **Fotos ansehen und hochladen:** Schaltet das Team die Links in Nextcloud ein, finden angemeldete Familien sie auf ihrer Familienseite, auch noch nach der Veranstaltung. Zu sehen sind nur die Fotos, die das Team ausgewählt hat.
 
 ### Nach dem Update
 
-- Dazu gehört die App „Leiterrunde Veranstaltungen“ ab 0.0.36. Bitte zuerst dieses Plugin aktualisieren, dann die App.
+- Dazu gehört die App „Leiterrunde Veranstaltungen“ ab 0.0.41. Bitte zuerst dieses Plugin aktualisieren, dann die App.
 
 ## 3.12.2
 
