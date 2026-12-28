@@ -1,5 +1,15 @@
 # Änderungen
 
+## 3.16.0
+
+### Neu
+
+- **Vorverkauf in der Liste:** Während des Vorverkaufs zeigt die Veranstaltungsliste „Vorverkauf für Mitglieder bis …“ statt „Anmeldung offen“. Danach wechselt der Text von selbst.
+
+### Geändert
+
+- **Laufende Veranstaltungen fallen mehr auf:** „Läuft gerade“ hat jetzt einen grünen, pulsierenden Punkt.
+
 ## 3.15.0
 
 ### Neu

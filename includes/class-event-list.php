@@ -131,6 +131,11 @@ final class EventList {
 			case 'waitlist':
 				return __( 'Ausgebucht, Warteliste offen', 'leiterrunde-anmeldung' );
 			case 'open':
+				$until = Event::presale_until( $e );
+				if ( null !== $until ) {
+					/* translators: %s: letzter Tag des Vorverkaufs, z. B. „5. Januar“ */
+					return sprintf( __( 'Vorverkauf für Mitglieder bis %s', 'leiterrunde-anmeldung' ), str_replace( ' ', "\u{00A0}", Event::short_day( $until ) ) );
+				}
 				return __( 'Anmeldung offen', 'leiterrunde-anmeldung' );
 			case 'soon':
 				$at = Event::options( $e )['starts_at'];

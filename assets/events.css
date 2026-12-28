@@ -3,6 +3,7 @@
 .lranm-list-events, .lranm-event {
 	--lranm-accent: #b4480a;
 	--lranm-button: var(--lranm-accent);
+	--lranm-running: #17702f;
 	--lranm-line: color-mix(in srgb, currentColor 22%, transparent);
 	--lranm-soft: color-mix(in srgb, currentColor 72%, transparent);
 	font-variant-numeric: tabular-nums;
@@ -12,7 +13,7 @@
 .lranm-list-events { container: lranm-list / inline-size; display: block !important; width: 100%; }
 .lranm-list-events > :is(ol, p, section) { display: block !important; float: none !important; box-sizing: border-box; flex: 0 0 100%; width: 100% !important; max-width: none !important; columns: auto; text-align: start; }
 .lranm-list-events > .lranm-next { display: grid !important; }
-[data-lranm-dark]:is(.lranm-list-events, .lranm-event) { --lranm-accent: #ff9a5a; --lranm-button: #c4540f; }
+[data-lranm-dark]:is(.lranm-list-events, .lranm-event) { --lranm-accent: #ff9a5a; --lranm-button: #c4540f; --lranm-running: #5fd38a; }
 /* Breite und Ränder selbst festlegen: Manche Themes lassen breite Inhalte bis an den Fensterrand laufen. */
 .lranm-page { box-sizing: border-box; padding: var(--lranm-top, clamp(4.5rem, 11vw, 9rem)) clamp(1.25rem, 5vw, 4rem) clamp(2rem, 6vw, 4.5rem) !important; }
 .lranm-page > *, .lranm-event { box-sizing: border-box; width: 100%; max-width: 66rem !important; margin-inline: auto !important; }
@@ -69,11 +70,12 @@
 .lranm-next .lranm-state { position: relative; grid-column: 2 / -1; padding-inline-start: 1.15rem; color: var(--lranm-soft); font-size: 1rem; line-height: 1.4; }
 .lranm-next .lranm-state::before { content: ""; position: absolute; inset-inline-start: 0; top: .38em; box-sizing: border-box; width: 10px; height: 10px; border: 2px solid; border-radius: 50%; }
 .lranm-next .lranm-state:is(.is-open, .is-running) { color: var(--lranm-accent); font-weight: 700; }
+.lranm-next .lranm-state.is-running { color: var(--lranm-running); }
 .lranm-next .lranm-state:is(.is-open, .is-running)::before { background: currentColor; }
-/* Offene Anmeldung: Der Punkt pulsiert langsam, außer das Gerät wünscht weniger Bewegung. */
+/* Offene Anmeldung und laufende Veranstaltung: Der Punkt pulsiert langsam, außer das Gerät wünscht weniger Bewegung. */
 @keyframes lranm-pulse { 50% { opacity: 0; } }
 @media (prefers-reduced-motion: no-preference) {
-	.lranm-next .lranm-state.is-open::before { animation: lranm-pulse 3s ease-in-out infinite; }
+	.lranm-next .lranm-state:is(.is-open, .is-running)::before { animation: lranm-pulse 3s ease-in-out infinite; }
 }
 .lranm-list-events .lranm-next img { grid-column: 3; grid-row: 1; width: 4rem !important; height: 4rem !important; margin: 0 !important; border-radius: 4px; object-fit: cover; }
 .lranm-none { padding: 1.35rem 1.5rem !important; border-radius: 6px; background: color-mix(in srgb, currentColor 6%, transparent); }

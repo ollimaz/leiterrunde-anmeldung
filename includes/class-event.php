@@ -412,6 +412,11 @@ final class Event {
 		return $out;
 	}
 
+	/** „2. Juli“ */
+	public static function short_day( string $date ): string {
+		return self::format( 'j. F', $date );
+	}
+
 	/** „Freitag, 2. Juli 2027“ */
 	public static function day_label( string $date ): string {
 		return self::format( 'l, j. F Y', $date );

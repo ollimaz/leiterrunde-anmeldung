@@ -1361,6 +1361,26 @@ final class Lranm_Tests {
 		self::same( 400, rest_do_request( $q )->get_status(), 'Ungültige Seite abgelehnt' );
 	}
 
+	public static function test_15b_presale_in_list(): void {
+		$start = gmdate( 'Y-m-d', time() + 50 * DAY_IN_SECONDS );
+		$list  = static function ( string $until ) use ( $start ): string {
+			self::event_on( 1, 'Zeltlager', $start, null, array( 'reg_deadline' => null, 'presale' => array( 'enabled' => true, 'until' => $until, 'verification_valid_days' => 30 ) ) );
+			return EventList::shortcode();
+		};
+		$text = static fn( string $until ): string => 'Vorverkauf für Mitglieder bis ' . str_replace( ' ', "\u{00A0}", Event::short_day( $until ) );
+		$day  = static fn( int $offset ): string => ( new DateTimeImmutable( Event::today() ) )->modify( "$offset days" )->format( 'Y-m-d' );
+		self::same( '5. Januar', Event::short_day( '2031-01-05' ), 'Tag und Monat, deutsch' );
+		$html = $list( $day( 10 ) );
+		self::ok( str_contains( $html, $text( $day( 10 ) ) ) && ! str_contains( $html, 'Anmeldung offen' ), 'Vorverkauf mit Enddatum' );
+		self::ok( str_contains( $list( $day( 0 ) ), $text( $day( 0 ) ) ), 'Letzter Tag zählt zum Vorverkauf' );
+		$html = $list( $day( -1 ) );
+		self::ok( str_contains( $html, 'Anmeldung offen' ) && ! str_contains( $html, 'Vorverkauf' ), 'Am Tag danach: Anmeldung offen' );
+		$e = self::event_on( 1, 'Zeltlager', $start, null, array( 'reg_deadline' => null ) );
+		Db::event_set_places( $e['remote_id'], array( 'places' => array( 'free' => 0, 'waitlist' => true ) ) );
+		$html = EventList::shortcode();
+		self::ok( str_contains( $html, 'Warteliste offen' ) && ! str_contains( $html, 'Vorverkauf' ), 'Ausgebucht: Warteliste statt Vorverkauf' );
+	}
+
 	public static function test_16_dates_and_page_content(): void {
 		$d = static fn( $a, $b ) => array( 'start_date' => $a, 'end_date' => $b );
 		self::same( array( '1.–5.', 'Juli 2031' ), Event::date_parts( $d( '2031-07-01', '2031-07-05' ) ), 'Im selben Monat' );
