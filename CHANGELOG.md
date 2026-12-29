@@ -1,5 +1,15 @@
 # Änderungen
 
+## 3.17.1
+
+### Neu
+
+- **Automatische Kurzlinks löschen und umbenennen:** Ein gelöschter bleibt gelöscht, auch wenn die nächste passende Veranstaltung kommt, und lässt sich wiederherstellen. Beim Umbenennen ziehen die Klicks mit um.
+
+### Entfernt
+
+- **Übernahme aus YOURLS:** Schon übernommene Links und Klicks bleiben.
+
 ## 3.17.0
 
 ### Neu

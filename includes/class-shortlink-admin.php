@@ -5,14 +5,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-/** Verwaltung der Kurzlinks: Liste, Bearbeiten, Statistik, Übernahme aus YOURLS. */
+/** Verwaltung der Kurzlinks: Liste, Bearbeiten, Statistik. */
 final class ShortlinkAdmin {
 
 	const PAGE = 'lranm-links';
 	const DAYS = 30;
 
 	public static function boot(): void {
-		foreach ( array( 'save', 'delete', 'import' ) as $action ) {
+		foreach ( array( 'save', 'delete', 'restore' ) as $action ) {
 			add_action( 'admin_post_lranm_link_' . $action, array( __CLASS__, $action ) );
 		}
 	}
@@ -41,13 +41,20 @@ final class ShortlinkAdmin {
 		exit;
 	}
 
-	/** Eingaben prüfen und speichern. @return string Fehlertext oder leer. */
-	public static function store( string $code, string $kind, string $topic, string $url, bool $new ): string {
+	/**
+	 * Eingaben prüfen und speichern.
+	 *
+	 * @param string $edit Bisheriger Name, leer für einen neuen Kurzlink.
+	 * @return string Fehlertext oder leer.
+	 */
+	public static function store( string $code, string $kind, string $topic, string $url, string $edit = '' ): string {
 		if ( '' === Shortlink::name( $code ) ) {
 			return __( 'Der Name darf nur Buchstaben ohne Umlaute, Ziffern, Binde- und Unterstriche enthalten.', 'leiterrunde-anmeldung' );
 		}
 		$code = Shortlink::name( $code );
-		if ( $new && Shortlink::get( $code ) ) {
+		$link = Shortlink::get( $code );
+		// Ein neuer Eintrag darf einen automatischen ersetzen, ein Umbenennen nicht: Dessen Klicks gäbe es doppelt.
+		if ( $code !== $edit && ( '' === $edit ? $link && Shortlink::OFF !== $link['kind'] : Shortlink::exists( $code ) ) ) {
 			return __( 'Diesen Kurzlink gibt es schon. Bitte in der Liste bearbeiten.', 'leiterrunde-anmeldung' );
 		}
 		if ( Shortlink::EVENT === $kind ) {
@@ -62,16 +69,19 @@ final class ShortlinkAdmin {
 				return __( 'Bitte eine vollständige Adresse mit https:// angeben, die nicht selbst ein Kurzlink ist.', 'leiterrunde-anmeldung' );
 			}
 		}
-		return Shortlink::save( $code, $kind, $target ) ? '' : __( 'Speichern hat nicht geklappt.', 'leiterrunde-anmeldung' );
+		$ok = '' === $edit || $code === $edit ? Shortlink::save( $code, $kind, $target ) : Shortlink::rename( $edit, $code, $kind, $target );
+		return $ok ? '' : __( 'Speichern hat nicht geklappt.', 'leiterrunde-anmeldung' );
 	}
 
 	public static function save(): void {
 		self::guard( 'lranm_link_save' );
-		$new   = '' === self::post( 'edit' );
-		$code  = $new ? self::post( 'code' ) : self::post( 'edit' );
-		$error = self::store( $code, self::post( 'kind' ), self::post( 'topic' ), self::post( 'url' ), $new );
+		$edit  = Shortlink::name( self::post( 'edit' ) );
+		$code  = self::post( 'code' );
+		$error = '' === $edit || Shortlink::exists( $edit )
+			? self::store( $code, self::post( 'kind' ), self::post( 'topic' ), self::post( 'url' ), $edit )
+			: __( 'Diesen Kurzlink gibt es nicht mehr.', 'leiterrunde-anmeldung' );
 		if ( '' !== $error ) {
-			self::back( 'error', $error, $new ? array() : array( 'edit' => $code ) );
+			self::back( 'error', $error, '' === $edit || ! Shortlink::exists( $edit ) ? array() : array( 'edit' => $edit ) );
 		}
 		/* translators: %s: Adresse des Kurzlinks */
 		self::back( 'success', sprintf( __( 'Gespeichert: %s', 'leiterrunde-anmeldung' ), Shortlink::url( Shortlink::name( $code ) ) ) );
@@ -85,25 +95,14 @@ final class ShortlinkAdmin {
 		self::back( 'success', sprintf( __( 'Kurzlink „%s“ gelöscht.', 'leiterrunde-anmeldung' ), $code ) );
 	}
 
-	public static function import(): void {
-		self::guard( 'lranm_link_import' );
-		$res = Shortlink::import( self::post( 'data' ), '' !== self::post( 'follow' ) );
-		/* translators: %d: Anzahl */
-		$text = array( sprintf( _n( '%d Kurzlink übernommen.', '%d Kurzlinks übernommen.', $res['added'], 'leiterrunde-anmeldung' ), $res['added'] ) );
-		foreach ( array(
-			/* translators: %s: Namen von Kurzlinks */
-			'follow' => __( 'Führen ab jetzt zur nächsten Veranstaltung: %s.', 'leiterrunde-anmeldung' ),
-			/* translators: %s: Namen von Kurzlinks */
-			'exists' => __( 'Gab es schon, unverändert: %s.', 'leiterrunde-anmeldung' ),
-			/* translators: %s: Namen von Kurzlinks */
-			'bad'    => __( 'Nicht übernommen, Name oder Adresse geht nicht: %s.', 'leiterrunde-anmeldung' ),
-		) as $key => $label ) {
-			if ( $res[ $key ] ) {
-				$more   = count( $res[ $key ] ) - 30;
-				$text[] = sprintf( $label, implode( ', ', array_slice( $res[ $key ], 0, 30 ) ) . ( $more > 0 ? " (+$more)" : '' ) );
-			}
+	public static function restore(): void {
+		self::guard( 'lranm_link_restore' );
+		$code = Shortlink::name( self::post( 'code' ) );
+		if ( Shortlink::OFF === ( Shortlink::get( $code )['kind'] ?? '' ) ) {
+			Shortlink::restore( $code );
 		}
-		self::back( $res['bad'] || ! $res['added'] ? 'warning' : 'success', implode( ' ', $text ) );
+		/* translators: %s: Name des Kurzlinks */
+		self::back( 'success', sprintf( __( 'Kurzlink „%s“ ist wieder da.', 'leiterrunde-anmeldung' ), $code ) );
 	}
 
 	/* ---------------------------------------------------------------- Ansicht */
@@ -155,6 +154,8 @@ final class ShortlinkAdmin {
 		$topics = Shortlink::topics();
 		$rows   = $links + array_fill_keys( $topics, null );
 		ksort( $rows, SORT_STRING );
+		$off  = array_filter( $links, static fn( $l ) => Shortlink::OFF === $l['kind'] );
+		$rows = array_diff_key( $rows, $off );
 		$totals = Shortlink::totals( self::day( self::DAYS - 1 ) );
 		if ( $rows ) {
 			echo '<table class="widefat striped"><thead><tr><th scope="col">' . esc_html__( 'Kurzlink', 'leiterrunde-anmeldung' ) . '</th><th scope="col">' . esc_html__( 'Führt gerade zu', 'leiterrunde-anmeldung' ) . '</th><th scope="col" class="num">' . esc_html__( 'Klicks, 30 Tage', 'leiterrunde-anmeldung' ) . '</th><th scope="col" class="num">' . esc_html__( 'Klicks gesamt', 'leiterrunde-anmeldung' ) . '</th><th scope="col"></th></tr></thead><tbody>';
@@ -165,20 +166,27 @@ final class ShortlinkAdmin {
 					. '<td class="num">' . esc_html( number_format_i18n( $n['recent'] ) ) . '</td><td class="num">' . esc_html( number_format_i18n( $n['total'] + (int) ( $link['clicks_before'] ?? 0 ) ) ) . '</td><td>'
 					. '<a class="button button-small" href="' . esc_url( self::page_url( array( 'stats' => $code ) ) ) . '">' . esc_html__( 'Statistik', 'leiterrunde-anmeldung' ) . '</a> '
 					. '<a class="button button-small" href="' . esc_url( self::page_url( array( 'edit' => $code ) ) . '#bearbeiten' ) . '">' . esc_html__( 'Bearbeiten', 'leiterrunde-anmeldung' ) . '</a>';
-				if ( $link ) {
-					echo ' <form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" onsubmit="return confirm(this.dataset.ask)" data-ask="' . esc_attr__( 'Kurzlink und seine Statistik löschen?', 'leiterrunde-anmeldung' ) . '"><input type="hidden" name="action" value="lranm_link_delete"><input type="hidden" name="code" value="' . esc_attr( $code ) . '">';
-					wp_nonce_field( 'lranm_link_delete_' . $code, '_wpnonce', false );
-					echo '<button class="button button-small button-link-delete">' . esc_html__( 'Löschen', 'leiterrunde-anmeldung' ) . '</button></form>';
-				}
+				echo ' <form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" onsubmit="return confirm(this.dataset.ask)" data-ask="' . esc_attr__( 'Kurzlink und seine Statistik löschen? Gedruckte Links und QR-Codes mit diesem Namen gehen dann nicht mehr.', 'leiterrunde-anmeldung' ) . '"><input type="hidden" name="action" value="lranm_link_delete"><input type="hidden" name="code" value="' . esc_attr( $code ) . '">';
+				wp_nonce_field( 'lranm_link_delete_' . $code, '_wpnonce', false );
+				echo '<button class="button button-small button-link-delete">' . esc_html__( 'Löschen', 'leiterrunde-anmeldung' ) . '</button></form>';
 				echo '</td></tr>';
 			}
 			echo '</tbody></table>';
 		}
 		echo '<p class="description">' . esc_html__( 'Gezählt wird nur, wie oft ein Link je Tag geöffnet wurde, ohne IP-Adressen und Cookies. Erkannte Suchmaschinen und Vorschau-Abrufe zählen nicht.', 'leiterrunde-anmeldung' ) . '</p>';
 
+		if ( $off ) {
+			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="lranm_link_restore">' . esc_html__( 'Gelöschte automatische Kurzlinks wiederherstellen:', 'leiterrunde-anmeldung' );
+			wp_nonce_field( 'lranm_link_restore', '_wpnonce', false );
+			foreach ( $off as $code => $link ) {
+				echo ' <button class="button button-small" name="code" value="' . esc_attr( (string) $code ) . '">' . esc_html( (string) $code ) . '</button>';
+			}
+			echo '</form>';
+		}
+
 		$edit = Shortlink::name( wp_unslash( $_GET['edit'] ?? '' ) ); // phpcs:ignore WordPress.Security
+		$edit = array_key_exists( $edit, $rows ) ? $edit : '';
 		self::form( $edit, $links[ $edit ] ?? null, $topics );
-		self::import_form();
 		self::domain();
 	}
 
@@ -190,9 +198,8 @@ final class ShortlinkAdmin {
 			. '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="lranm_link_save"><input type="hidden" name="edit" value="' . esc_attr( $edit ) . '">';
 		wp_nonce_field( 'lranm_link_save' );
 		echo '<table class="form-table" role="presentation">';
-		if ( '' === $edit ) {
-			echo '<tr><th scope="row"><label for="lranm-code">' . esc_html__( 'Name', 'leiterrunde-anmeldung' ) . '</label></th><td><code>' . esc_html( Shortlink::url( '' ) ) . '</code> <input type="text" id="lranm-code" name="code" class="regular-text" required pattern="[A-Za-z0-9_\-]+" maxlength="100"></td></tr>';
-		}
+		echo '<tr><th scope="row"><label for="lranm-code">' . esc_html__( 'Name', 'leiterrunde-anmeldung' ) . '</label></th><td><code>' . esc_html( Shortlink::url( '' ) ) . '</code> <input type="text" id="lranm-code" name="code" class="regular-text" required pattern="[A-Za-z0-9_\-]+" maxlength="100" value="' . esc_attr( $edit ) . '">'
+			. ( '' !== $edit ? '<p class="description">' . esc_html__( 'Nach dem Umbenennen führt der alte Name nirgends mehr hin. Die Klicks ziehen mit um.', 'leiterrunde-anmeldung' ) . '</p>' : '' ) . '</td></tr>';
 		echo '<tr><th scope="row">' . esc_html__( 'Führt zu', 'leiterrunde-anmeldung' ) . '</th><td><fieldset>'
 			. '<p><label><input type="radio" name="kind" value="event"' . checked( $kind, Shortlink::EVENT, false ) . '> ' . esc_html__( 'Nächste Veranstaltung mit Schlagwort oder Vorlage', 'leiterrunde-anmeldung' ) . '</label><br>'
 			. '<input type="text" name="topic" list="lranm-topics" class="regular-text" aria-label="' . esc_attr__( 'Schlagwort oder Vorlage', 'leiterrunde-anmeldung' ) . '" value="' . esc_attr( Shortlink::EVENT === $kind ? $to : '' ) . '"><datalist id="lranm-topics">';
@@ -216,22 +223,8 @@ final class ShortlinkAdmin {
 			return;
 		}
 		/* translators: %s: Kurzdomain */
-		echo '<p>' . esc_html( sprintf( __( 'Im Ordner von %s reicht eine einzige Datei namens .htaccess mit diesem Inhalt (für Apache oder LiteSpeed). Übernimm vorher deine Links aus YOURLS, danach ist es nicht mehr erreichbar. Die Datei bleibt immer gleich.', 'leiterrunde-anmeldung' ), $domain ) ) . '</p>'
+		echo '<p>' . esc_html( sprintf( __( 'Im Ordner von %s reicht eine einzige Datei namens .htaccess mit diesem Inhalt (für Apache oder LiteSpeed). Die Datei bleibt immer gleich.', 'leiterrunde-anmeldung' ), $domain ) ) . '</p>'
 			. '<textarea class="large-text code" rows="6" readonly onfocus="this.select()" aria-label=".htaccess">' . esc_textarea( Shortlink::htaccess() ) . '</textarea>';
-	}
-
-	private static function import_form(): void {
-		$domain = (string) Settings::get( 'link_domain' );
-		echo '<h2>' . esc_html__( 'Aus YOURLS übernehmen', 'leiterrunde-anmeldung' ) . '</h2><p>'
-			. esc_html__( 'Öffne diese Adresse mit deiner Signatur (in YOURLS unter „Tools“) und füge den ganzen Text hier ein. Namen, Ziele und bisherige Klickzahlen kommen mit.', 'leiterrunde-anmeldung' )
-			. '<br><code>' . esc_html( ( '' !== $domain ? $domain : 'https://link.example.org' ) . '/yourls-api.php?action=stats&filter=last&limit=5000&format=json&signature=…' ) . '</code></p><p>'
-			. esc_html__( 'Es gehen auch einfache Zeilen: Name, Adresse, Klicks.', 'leiterrunde-anmeldung' ) . '</p>'
-			. '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="lranm_link_import">';
-		wp_nonce_field( 'lranm_link_import', '_wpnonce', false );
-		echo '<textarea name="data" class="large-text code" rows="6" required aria-label="' . esc_attr__( 'Daten aus YOURLS', 'leiterrunde-anmeldung' ) . '"></textarea>'
-			. '<p><label><input type="checkbox" name="follow" value="1" checked> ' . esc_html__( 'Heißt ein Kurzlink wie ein Schlagwort oder eine Vorlage, führt er künftig zur nächsten Veranstaltung', 'leiterrunde-anmeldung' ) . '</label></p>';
-		submit_button( __( 'Übernehmen', 'leiterrunde-anmeldung' ), 'secondary', 'lranm-import', false );
-		echo '</form>';
 	}
 
 	/* --------------------------------------------------------------- Statistik */

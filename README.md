@@ -85,13 +85,13 @@ Die Adressen brauchen „sprechende“ Permalinks (Einstellungen → Permalinks,
 
 `/link/monatsaktion` führt immer zur laufenden oder nächsten Veranstaltung aus der Vorlage „Monatsaktion“, `/link/minis` zur nächsten mit dem Schlagwort „minis“. Diese Links gibt es von selbst. Ist nichts geplant, öffnet sich die Liste aller Veranstaltungen. Bei Vorlagen für Kinder und Jugendliche gilt auch der gemeinsame Name, zum Beispiel `/link/ferienfreizeit`. Veranstaltungen, die nur mit Schlagwort auf der Website stehen, erreicht nur der Link mit diesem Schlagwort.
 
-Unter **Anmeldungen → Kurzlinks** lassen sich weitere anlegen, auch zu festen Adressen. Dort stehen auch die Klicks je Tag, Monat und Veranstaltung.
+Unter **Anmeldungen → Kurzlinks** lassen sich weitere anlegen, auch zu festen Adressen. Alle lassen sich umbenennen und löschen, auch die automatischen; gelöschte automatische kommen nicht von selbst wieder, lassen sich dort aber wiederherstellen. Dort stehen auch die Klicks je Tag, Monat und Veranstaltung.
 
-Umstieg von YOURLS auf einer eigenen Kurzdomain:
+Eigene Kurzdomain, zum Beispiel als Ersatz für YOURLS:
 
 1. Unter **Einstellungen → Kurzlinks** die Kurzdomain eintragen, zum Beispiel `link.example.org`.
-2. Unter **Kurzlinks → Aus YOURLS übernehmen** die Ausgabe der YOURLS-API einfügen. Namen, Ziele und Klickzahlen kommen mit.
-3. Im Ordner der Kurzdomain YOURLS sichern und entfernen und dort nur die angezeigte `.htaccess` ablegen (Apache oder LiteSpeed). Bei nginx: `location ~ ^/([A-Za-z0-9_-]+)/?$ { return 302 https://www.example.org/link/$1; }`
+2. Weitere Links, die es dort schon gab, unter **Kurzlinks** anlegen.
+3. Im Ordner der Kurzdomain die alte Software sichern und entfernen und dort nur die angezeigte `.htaccess` ablegen (Apache oder LiteSpeed). Bei nginx: `location ~ ^/([A-Za-z0-9_-]+)/?$ { return 302 https://www.example.org/link/$1; }`
 
 ### Umstieg von Version 1.x
 

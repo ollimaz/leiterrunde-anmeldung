@@ -23,6 +23,7 @@ final class Shortlink {
 	const NAME  = '/^[a-z0-9_-]{1,100}$/D';
 	const EVENT = 'event';
 	const URL   = 'url';
+	const OFF   = 'off'; // Gelöschter automatischer Link. Ohne diese Notiz käme er sofort wieder.
 
 	/** Vorschau-Abrufe und Suchmaschinen zählen nicht. „CUBOT“ ist ein Handy. */
 	const BOTS = '/(?<!cu)bot|crawl|spider|slurp|preview|facebookexternalhit|facebookcatalog|whatsapp|curl|wget|python|okhttp|go-http|java\/|headless|monitor|lighthouse/i';
@@ -126,6 +127,9 @@ final class Shortlink {
 			return null;
 		}
 		$link = self::get( $code );
+		if ( $link && self::OFF === $link['kind'] ) {
+			return null;
+		}
 		if ( $link && self::URL === $link['kind'] ) {
 			return array( 'url' => $link['target'], 'event' => null );
 		}
@@ -202,20 +206,54 @@ final class Shortlink {
 		return array_column( (array) $wpdb->get_results( 'SELECT * FROM ' . Db::table( 'links' ) . ' ORDER BY code', ARRAY_A ), null, 'code' );
 	}
 
+	/** Gibt es ihn, von Hand angelegt oder automatisch? */
+	public static function exists( string $code ): bool {
+		$link = self::get( $code );
+		return $link ? self::OFF !== $link['kind'] : in_array( $code, self::topics(), true );
+	}
+
 	/** Anlegen oder ändern. Name und Ziel müssen geprüft sein. */
 	public static function save( string $code, string $kind, string $target, int $before = 0 ): bool {
 		global $wpdb;
 		$row = array( 'kind' => $kind, 'target' => $target );
-		if ( self::get( $code ) ) {
+		$old = self::get( $code );
+		if ( $old ) {
+			$row += self::OFF === $old['kind'] || self::OFF === $kind ? array( 'clicks_before' => $before ) : array();
 			return false !== $wpdb->update( Db::table( 'links' ), $row, array( 'code' => $code ) );
 		}
 		return (bool) $wpdb->insert( Db::table( 'links' ), $row + array( 'code' => $code, 'clicks_before' => $before, 'created_at' => time() ) );
 	}
 
+	/** Samt Statistik löschen. Automatische bleiben gelöscht, auch wenn die nächste passende Veranstaltung kommt. */
 	public static function delete( string $code ): void {
 		global $wpdb;
-		$wpdb->delete( Db::table( 'links' ), array( 'code' => $code ) );
 		$wpdb->delete( Db::table( 'link_clicks' ), array( 'code' => $code ) );
+		self::drop( $code );
+	}
+
+	private static function drop( string $code ): void {
+		if ( in_array( $code, self::topics(), true ) ) {
+			self::save( $code, self::OFF, '' );
+		} else {
+			self::restore( $code );
+		}
+	}
+
+	/** Eintrag entfernen: Ein automatischer Link ist danach wieder da. */
+	public static function restore( string $code ): void {
+		global $wpdb;
+		$wpdb->delete( Db::table( 'links' ), array( 'code' => $code ) );
+	}
+
+	/** Umbenennen samt Klicks. Der neue Name muss frei sein, der alte führt danach nirgends mehr hin. */
+	public static function rename( string $from, string $to, string $kind, string $target ): bool {
+		global $wpdb;
+		if ( ! self::save( $to, $kind, $target, (int) ( self::get( $from )['clicks_before'] ?? 0 ) ) ) {
+			return false;
+		}
+		$wpdb->update( Db::table( 'link_clicks' ), array( 'code' => $to ), array( 'code' => $from ) );
+		self::drop( $from );
+		return true;
 	}
 
 	public static function count( string $code, int $event_id, ?string $day = null ): void {
@@ -253,62 +291,6 @@ final class Shortlink {
 			$out['events'][ (int) $r['event_id'] ] = ( $out['events'][ (int) $r['event_id'] ] ?? 0 ) + (int) $r['clicks'];
 		}
 		return $out;
-	}
-
-	/* ---------------------------------------------------------------- Import */
-
-	/**
-	 * Kurzlinks aus YOURLS: die JSON-Ausgabe der API (action=stats) oder Zeilen
-	 * „name adresse klicks“, getrennt durch Leerzeichen, Tab, Komma oder Semikolon.
-	 *
-	 * @return array<int,array{0:string,1:string,2:int}> Name, Ziel und bisherige Klicks, noch ungeprüft.
-	 */
-	public static function parse( string $text ): array {
-		$out  = array();
-		$json = json_decode( trim( $text ), true );
-		if ( is_array( $json ) ) {
-			foreach ( is_array( $json['links'] ?? null ) ? $json['links'] : array() as $l ) {
-				if ( is_array( $l ) && is_string( $l['shorturl'] ?? null ) && is_string( $l['url'] ?? null ) ) {
-					$out[] = array( basename( (string) wp_parse_url( $l['shorturl'], PHP_URL_PATH ) ), $l['url'], max( 0, (int) ( $l['clicks'] ?? 0 ) ) );
-				}
-			}
-			return $out;
-		}
-		foreach ( preg_split( '/\R/', $text ) as $line ) {
-			if ( preg_match( '~^["\s]*([^\s,;"]+)["\s,;]+(https?://[^\s;"]+?)(?:["\s,;]+(\d+))?["\s,;]*$~i', $line, $m ) ) {
-				$out[] = array( $m[1], $m[2], (int) ( $m[3] ?? 0 ) );
-			} elseif ( '' !== trim( $line ) ) {
-				$out[] = array( trim( $line ), '', 0 );
-			}
-		}
-		return $out;
-	}
-
-	/**
-	 * @param bool $follow Heißt ein Kurzlink wie ein Schlagwort oder eine Vorlage, folgt er künftig den Veranstaltungen.
-	 * @return array{added:int,follow:string[],exists:string[],bad:string[]}
-	 */
-	public static function import( string $text, bool $follow ): array {
-		$res    = array( 'added' => 0, 'follow' => array(), 'exists' => array(), 'bad' => array() );
-		$topics = $follow ? self::topics() : array();
-		foreach ( self::parse( $text ) as list( $raw, $url, $clicks ) ) {
-			$code   = self::name( $raw );
-			$target = self::target_url( $url );
-			$topic  = in_array( self::slug( $code ), $topics, true );
-			if ( '' === $code || ( '' === $target && ! $topic ) ) {
-				$res['bad'][] = mb_substr( $raw, 0, 60 );
-			} elseif ( self::get( $code ) ) {
-				$res['exists'][] = $code;
-			} elseif ( self::save( $code, $topic ? self::EVENT : self::URL, $topic ? self::slug( $code ) : $target, $clicks ) ) {
-				++$res['added'];
-				if ( $topic ) {
-					$res['follow'][] = $code;
-				}
-			} else {
-				$res['bad'][] = $code;
-			}
-		}
-		return $res;
 	}
 
 	/* -------------------------------------------------------- Statische Datei */

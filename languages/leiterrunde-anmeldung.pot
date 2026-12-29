@@ -2,14 +2,14 @@
 # This file is distributed under the GPL-2.0-or-later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Leiterrunde Anmeldung 3.17.0\n"
+"Project-Id-Version: Leiterrunde Anmeldung 3.17.1\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/leiterrunde-anmeldung\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-29T07:50:00+00:00\n"
+"POT-Creation-Date: 2026-12-29T08:07:45+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: leiterrunde-anmeldung\n"
@@ -44,7 +44,7 @@ msgstr ""
 
 #: includes/class-admin.php:24
 #: includes/class-admin.php:71
-#: includes/class-shortlink-admin.php:146
+#: includes/class-shortlink-admin.php:145
 msgid "Kurzlinks"
 msgstr ""
 
@@ -296,7 +296,7 @@ msgid "Die Verbindung zu Nextcloud ist noch nicht eingerichtet."
 msgstr ""
 
 #: includes/class-admin.php:234
-#: includes/class-shortlink-admin.php:215
+#: includes/class-shortlink-admin.php:222
 msgid "Zu den Einstellungen"
 msgstr ""
 
@@ -343,7 +343,7 @@ msgstr ""
 #: includes/class-page.php:35
 #: includes/class-page.php:57
 #: includes/class-privacy.php:36
-#: includes/class-shortlink-admin.php:293
+#: includes/class-shortlink-admin.php:286
 #: includes/class-withdrawal.php:87
 msgid "Veranstaltung"
 msgstr ""
@@ -479,7 +479,7 @@ msgstr ""
 #: includes/class-family.php:510
 #: includes/class-form.php:500
 #: includes/class-privacy.php:37
-#: includes/class-shortlink-admin.php:194
+#: includes/class-shortlink-admin.php:201
 msgid "Name"
 msgstr ""
 
@@ -968,12 +968,12 @@ msgid "Telefon"
 msgstr ""
 
 #: includes/class-family.php:515
-#: includes/class-shortlink-admin.php:204
+#: includes/class-shortlink-admin.php:211
 msgid "Speichern"
 msgstr ""
 
 #: includes/class-family.php:516
-#: includes/class-shortlink-admin.php:206
+#: includes/class-shortlink-admin.php:213
 msgid "Abbrechen"
 msgstr ""
 
@@ -2036,207 +2036,175 @@ msgstr ""
 msgid "Ein Eintrag bei „Vertrauenswürdige Proxys“ ist keine gültige IP-Adresse und wurde entfernt."
 msgstr ""
 
-#: includes/class-shortlink-admin.php:47
+#: includes/class-shortlink-admin.php:52
 msgid "Der Name darf nur Buchstaben ohne Umlaute, Ziffern, Binde- und Unterstriche enthalten."
 msgstr ""
 
-#: includes/class-shortlink-admin.php:51
+#: includes/class-shortlink-admin.php:58
 msgid "Diesen Kurzlink gibt es schon. Bitte in der Liste bearbeiten."
 msgstr ""
 
-#: includes/class-shortlink-admin.php:56
+#: includes/class-shortlink-admin.php:63
 msgid "Bitte ein Schlagwort oder eine Vorlage angeben."
 msgstr ""
 
-#: includes/class-shortlink-admin.php:62
+#: includes/class-shortlink-admin.php:69
 msgid "Bitte eine vollständige Adresse mit https:// angeben, die nicht selbst ein Kurzlink ist."
 msgstr ""
 
-#: includes/class-shortlink-admin.php:65
+#: includes/class-shortlink-admin.php:73
 msgid "Speichern hat nicht geklappt."
 msgstr ""
 
+#: includes/class-shortlink-admin.php:82
+msgid "Diesen Kurzlink gibt es nicht mehr."
+msgstr ""
+
 #. translators: %s: Adresse des Kurzlinks
-#: includes/class-shortlink-admin.php:77
+#: includes/class-shortlink-admin.php:87
 #, php-format
 msgid "Gespeichert: %s"
 msgstr ""
 
 #. translators: %s: Name des Kurzlinks
-#: includes/class-shortlink-admin.php:85
+#: includes/class-shortlink-admin.php:95
 #, php-format
 msgid "Kurzlink „%s“ gelöscht."
 msgstr ""
 
-#. translators: %d: Anzahl
-#: includes/class-shortlink-admin.php:92
+#. translators: %s: Name des Kurzlinks
+#: includes/class-shortlink-admin.php:105
 #, php-format
-msgid "%d Kurzlink übernommen."
-msgid_plural "%d Kurzlinks übernommen."
-msgstr[0] ""
-msgstr[1] ""
-
-#. translators: %s: Namen von Kurzlinks
-#: includes/class-shortlink-admin.php:95
-#, php-format
-msgid "Führen ab jetzt zur nächsten Veranstaltung: %s."
+msgid "Kurzlink „%s“ ist wieder da."
 msgstr ""
 
-#. translators: %s: Namen von Kurzlinks
-#: includes/class-shortlink-admin.php:97
-#, php-format
-msgid "Gab es schon, unverändert: %s."
-msgstr ""
-
-#. translators: %s: Namen von Kurzlinks
-#: includes/class-shortlink-admin.php:99
-#, php-format
-msgid "Nicht übernommen, Name oder Adresse geht nicht: %s."
-msgstr ""
-
-#: includes/class-shortlink-admin.php:140
+#: includes/class-shortlink-admin.php:139
 msgid "Gerade nichts geplant, führt zur Liste aller Veranstaltungen"
 msgstr ""
 
 #. translators: %s: Schlagwort oder Vorlage
-#: includes/class-shortlink-admin.php:142
+#: includes/class-shortlink-admin.php:141
 #, php-format
 msgid "Folgt „%s“"
 msgstr ""
 
 #. translators: %s: Schlagwort oder Vorlage
-#: includes/class-shortlink-admin.php:142
+#: includes/class-shortlink-admin.php:141
 msgid "automatisch"
 msgstr ""
 
-#: includes/class-shortlink-admin.php:152
+#: includes/class-shortlink-admin.php:151
 msgid "Jedes Schlagwort und jede Vorlage aus Nextcloud hat von selbst einen Kurzlink. Er führt immer zur laufenden oder nächsten Veranstaltung."
 msgstr ""
 
-#: includes/class-shortlink-admin.php:160
+#: includes/class-shortlink-admin.php:161
 msgid "Kurzlink"
 msgstr ""
 
-#: includes/class-shortlink-admin.php:160
+#: includes/class-shortlink-admin.php:161
 msgid "Führt gerade zu"
 msgstr ""
 
-#: includes/class-shortlink-admin.php:160
+#: includes/class-shortlink-admin.php:161
 msgid "Klicks, 30 Tage"
 msgstr ""
 
-#: includes/class-shortlink-admin.php:160
+#: includes/class-shortlink-admin.php:161
 msgid "Klicks gesamt"
 msgstr ""
 
-#: includes/class-shortlink-admin.php:166
+#: includes/class-shortlink-admin.php:167
 msgid "Statistik"
 msgstr ""
 
-#: includes/class-shortlink-admin.php:167
+#: includes/class-shortlink-admin.php:168
 msgid "Bearbeiten"
 msgstr ""
 
 #: includes/class-shortlink-admin.php:169
-msgid "Kurzlink und seine Statistik löschen?"
+msgid "Kurzlink und seine Statistik löschen? Gedruckte Links und QR-Codes mit diesem Namen gehen dann nicht mehr."
 msgstr ""
 
 #: includes/class-shortlink-admin.php:171
 msgid "Löschen"
 msgstr ""
 
-#: includes/class-shortlink-admin.php:177
+#: includes/class-shortlink-admin.php:176
 msgid "Gezählt wird nur, wie oft ein Link je Tag geöffnet wurde, ohne IP-Adressen und Cookies. Erkannte Suchmaschinen und Vorschau-Abrufe zählen nicht."
 msgstr ""
 
+#: includes/class-shortlink-admin.php:179
+msgid "Gelöschte automatische Kurzlinks wiederherstellen:"
+msgstr ""
+
 #. translators: %s: Name des Kurzlinks
-#: includes/class-shortlink-admin.php:189
+#: includes/class-shortlink-admin.php:197
 #, php-format
 msgid "„%s“ bearbeiten"
 msgstr ""
 
 #. translators: %s: Name des Kurzlinks
-#: includes/class-shortlink-admin.php:189
+#: includes/class-shortlink-admin.php:197
 msgid "Neuer Kurzlink"
 msgstr ""
 
-#: includes/class-shortlink-admin.php:196
+#: includes/class-shortlink-admin.php:202
+msgid "Nach dem Umbenennen führt der alte Name nirgends mehr hin. Die Klicks ziehen mit um."
+msgstr ""
+
+#: includes/class-shortlink-admin.php:203
 msgid "Führt zu"
 msgstr ""
 
-#: includes/class-shortlink-admin.php:197
+#: includes/class-shortlink-admin.php:204
 msgid "Nächste Veranstaltung mit Schlagwort oder Vorlage"
 msgstr ""
 
-#: includes/class-shortlink-admin.php:198
+#: includes/class-shortlink-admin.php:205
 msgid "Schlagwort oder Vorlage"
 msgstr ""
 
-#: includes/class-shortlink-admin.php:202
-#: includes/class-shortlink-admin.php:203
+#: includes/class-shortlink-admin.php:209
+#: includes/class-shortlink-admin.php:210
 msgid "Feste Adresse"
 msgstr ""
 
-#: includes/class-shortlink-admin.php:213
+#: includes/class-shortlink-admin.php:220
 msgid "Eigene Kurzdomain"
 msgstr ""
 
-#: includes/class-shortlink-admin.php:215
+#: includes/class-shortlink-admin.php:222
 msgid "Trage deine Kurzdomain in den Einstellungen ein, dann steht hier die Datei dafür."
 msgstr ""
 
 #. translators: %s: Kurzdomain
-#: includes/class-shortlink-admin.php:219
-#, php-format
-msgid "Im Ordner von %s reicht eine einzige Datei namens .htaccess mit diesem Inhalt (für Apache oder LiteSpeed). Übernimm vorher deine Links aus YOURLS, danach ist es nicht mehr erreichbar. Die Datei bleibt immer gleich."
-msgstr ""
-
-#: includes/class-shortlink-admin.php:225
-msgid "Aus YOURLS übernehmen"
-msgstr ""
-
 #: includes/class-shortlink-admin.php:226
-msgid "Öffne diese Adresse mit deiner Signatur (in YOURLS unter „Tools“) und füge den ganzen Text hier ein. Namen, Ziele und bisherige Klickzahlen kommen mit."
+#, php-format
+msgid "Im Ordner von %s reicht eine einzige Datei namens .htaccess mit diesem Inhalt (für Apache oder LiteSpeed). Die Datei bleibt immer gleich."
 msgstr ""
 
-#: includes/class-shortlink-admin.php:228
-msgid "Es gehen auch einfache Zeilen: Name, Adresse, Klicks."
-msgstr ""
-
-#: includes/class-shortlink-admin.php:231
-msgid "Daten aus YOURLS"
-msgstr ""
-
-#: includes/class-shortlink-admin.php:232
-msgid "Heißt ein Kurzlink wie ein Schlagwort oder eine Vorlage, führt er künftig zur nächsten Veranstaltung"
-msgstr ""
-
-#: includes/class-shortlink-admin.php:233
-msgid "Übernehmen"
-msgstr ""
-
-#: includes/class-shortlink-admin.php:252
+#: includes/class-shortlink-admin.php:245
 msgid "Alle Kurzlinks"
 msgstr ""
 
 #. translators: 1: Klicks in 30 Tagen, 2: Klicks insgesamt
-#: includes/class-shortlink-admin.php:254
+#: includes/class-shortlink-admin.php:247
 #, php-format
 msgid "<strong>%1$s</strong> Klicks in den letzten 30 Tagen, <strong>%2$s</strong> insgesamt"
 msgstr ""
 
 #. translators: %s: Klicks aus YOURLS
-#: includes/class-shortlink-admin.php:256
+#: includes/class-shortlink-admin.php:249
 #, php-format
 msgid "davon %s aus YOURLS"
 msgstr ""
 
-#: includes/class-shortlink-admin.php:258
+#: includes/class-shortlink-admin.php:251
 msgid "Klicks je Tag"
 msgstr ""
 
 #. translators: 1: Datum, 2: Anzahl Klicks
-#: includes/class-shortlink-admin.php:264
+#: includes/class-shortlink-admin.php:257
 #, php-format
 msgid "%1$s: %2$d Klick"
 msgid_plural "%1$s: %2$d Klicks"
@@ -2244,37 +2212,37 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s: höchste Zahl an einem Tag
-#: includes/class-shortlink-admin.php:269
+#: includes/class-shortlink-admin.php:262
 #, php-format
 msgid "Höchster Tag: %s"
 msgstr ""
 
 #. translators: %s: höchste Zahl an einem Tag
-#: includes/class-shortlink-admin.php:269
+#: includes/class-shortlink-admin.php:262
 msgid "Heute"
 msgstr ""
 
-#: includes/class-shortlink-admin.php:271
+#: includes/class-shortlink-admin.php:264
 msgid "In den letzten 30 Tagen hat niemand diesen Link geöffnet."
 msgstr ""
 
-#: includes/class-shortlink-admin.php:283
+#: includes/class-shortlink-admin.php:276
 msgid "Klicks je Monat"
 msgstr ""
 
-#: includes/class-shortlink-admin.php:283
+#: includes/class-shortlink-admin.php:276
 msgid "Monat"
 msgstr ""
 
-#: includes/class-shortlink-admin.php:290
+#: includes/class-shortlink-admin.php:283
 msgid "Andere Ziele oder Liste aller Veranstaltungen"
 msgstr ""
 
-#: includes/class-shortlink-admin.php:293
+#: includes/class-shortlink-admin.php:286
 msgid "Klicks je Veranstaltung"
 msgstr ""
 
-#: includes/class-shortlink-admin.php:301
+#: includes/class-shortlink-admin.php:294
 msgid "Klicks"
 msgstr ""
 

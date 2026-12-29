@@ -2320,17 +2320,17 @@ final class Lranm_Tests {
 		self::same( null, $url( 'custom' ), 'Leere Vorlage hat keinen Link' );
 		self::same( null, $url( '../x' ), 'Ungültiger Name' );
 
-		self::same( '', ShortlinkAdmin::store( 'Insta', 'url', '', 'https://instagram.com/x?a=1&b=2', true ), 'Feste Adresse' );
+		self::same( '', ShortlinkAdmin::store( 'Insta', 'url', '', 'https://instagram.com/x?a=1&b=2' ), 'Feste Adresse' );
 		self::same( 'https://instagram.com/x?a=1&b=2', $url( 'insta' ), 'Führt dorthin' );
-		self::ok( '' !== ShortlinkAdmin::store( 'insta', 'url', '', 'https://example.org', true ), 'Doppelter Name abgelehnt' );
-		self::same( '', ShortlinkAdmin::store( 'insta', 'event', 'Monatsaktion', '', false ), 'Umgestellt' );
+		self::ok( '' !== ShortlinkAdmin::store( 'insta', 'url', '', 'https://example.org' ), 'Doppelter Name abgelehnt' );
+		self::same( '', ShortlinkAdmin::store( 'insta', 'event', 'Monatsaktion', '', 'insta' ), 'Umgestellt' );
 		self::same( Page::url( $a ), $url( 'insta' ), 'Folgt jetzt der Vorlage' );
-		self::same( '', ShortlinkAdmin::store( 'monatsaktion', 'url', '', 'https://example.org/', true ), 'Automatischen überschreiben' );
+		self::same( '', ShortlinkAdmin::store( 'monatsaktion', 'url', '', 'https://example.org/' ), 'Automatischen überschreiben' );
 		self::same( 'https://example.org/', $url( 'monatsaktion' ), 'Eintrag hat Vorrang' );
-		self::ok( '' !== ShortlinkAdmin::store( 'käse', 'url', '', 'https://example.org', true ), 'Umlaut im Namen' );
-		self::ok( '' !== ShortlinkAdmin::store( 'x', 'event', ' ', '', true ), 'Ohne Schlagwort' );
+		self::ok( '' !== ShortlinkAdmin::store( 'käse', 'url', '', 'https://example.org' ), 'Umlaut im Namen' );
+		self::ok( '' !== ShortlinkAdmin::store( 'x', 'event', ' ', '' ), 'Ohne Schlagwort' );
 		foreach ( array( '', 'javascript:alert(1)', 'example', home_url( '/link/insta' ), home_url( '/?lranm_link=insta' ) ) as $bad ) {
-			self::ok( '' !== ShortlinkAdmin::store( 'x', 'url', '', $bad, true ), 'Ziel abgelehnt: ' . $bad );
+			self::ok( '' !== ShortlinkAdmin::store( 'x', 'url', '', $bad ), 'Ziel abgelehnt: ' . $bad );
 		}
 		self::same( Page::url( $a ), Shortlink::target_url( Page::url( $a ) ), 'Eigene Seiten sind erlaubt' );
 
@@ -2349,20 +2349,22 @@ final class Lranm_Tests {
 		Shortlink::delete( 'insta' );
 		self::ok( null === $url( 'insta' ) && ! Shortlink::stats( 'insta' )['days'], 'Gelöscht samt Statistik' );
 
-		// YOURLS
-		$json = wp_json_encode( array( 'links' => array(
-			'link_1' => array( 'shorturl' => 'https://link.example.org/Ferienfreizeit', 'url' => 'https://example.org/alt', 'ip' => '203.0.113.9', 'clicks' => '512' ),
-			'link_2' => array( 'shorturl' => 'https://link.example.org/2027', 'url' => 'https://example.org/a?b=1&c=ü', 'clicks' => '7' ),
-			'link_3' => array( 'shorturl' => 'https://link.example.org/mail', 'url' => 'mailto:x@example.org', 'clicks' => '0' ),
-			'link_4' => array( 'shorturl' => 'https://link.example.org/monatsaktion', 'url' => 'https://example.org/m', 'clicks' => '1' ),
-		), 'statusCode' => '200' ) );
-		$res = Shortlink::import( $json, true );
-		self::same( array( 'added' => 2, 'follow' => array( 'ferienfreizeit' ), 'exists' => array( 'monatsaktion' ), 'bad' => array( 'mail' ) ), $res, 'Übernahme aus YOURLS' );
-		self::same( Page::url( $run ), $url( 'ferienfreizeit' ), 'Gleichnamiger Link folgt den Veranstaltungen' );
-		self::same( '512', (string) Shortlink::get( 'ferienfreizeit' )['clicks_before'], 'Alte Klicks bleiben' );
-		self::ok( str_starts_with( (string) $url( '2027' ), 'https://example.org/a?b=1&c=' ), 'Zahl als Name' );
-		self::same( 0, Shortlink::import( $json, true )['added'], 'Zweimal übernehmen ändert nichts' );
-		self::same( array( array( 'a', 'https://example.org/1', 5 ), array( 'b-c', 'https://example.org/2', 0 ), array( 'd', 'https://example.org/4', 12 ), array( 'kaputt', '', 0 ) ), Shortlink::parse( "a https://example.org/1 5\nb-c;https://example.org/2\n\"d\",\"https://example.org/4\",\"12\"\n\nkaputt" ), 'Einfache Zeilen' );
+		// Automatische Kurzlinks löschen, wiederherstellen, umbenennen
+		Shortlink::count( 'grosse-minis', (int) $a['id'] );
+		Shortlink::delete( 'grosse-minis' );
+		self::ok( null === $url( 'grosse-minis' ) && ! Shortlink::exists( 'grosse-minis' ), 'Automatischer gelöscht' );
+		self::event_on( 9, 'Neue', $day( 70 ), null, $tag( 'custom', array( 'Große Minis' ) ) );
+		self::same( null, $url( 'grosse-minis' ), 'Bleibt gelöscht, wenn die nächste Veranstaltung kommt' );
+		Shortlink::restore( 'grosse-minis' );
+		self::ok( Page::url( $a ) === $url( 'grosse-minis' ) && ! Shortlink::stats( 'grosse-minis' )['days'], 'Wiederhergestellt ohne alte Klicks' );
+		Shortlink::delete( 'grosse-minis' );
+		self::same( '', ShortlinkAdmin::store( 'grosse-minis', 'url', '', 'https://example.org/neu' ), 'Gelöschter Name ist wieder frei' );
+		self::same( 'https://example.org/neu', $url( 'grosse-minis' ), 'Neu angelegt' );
+		Shortlink::count( 'ferienfreizeit-kids', (int) $run['id'] );
+		self::ok( '' !== ShortlinkAdmin::store( 'ferienfreizeit', 'event', 'ferienfreizeit-kids', '', 'ferienfreizeit-kids' ), 'Nicht auf einen automatischen umbenennen' );
+		self::same( '', ShortlinkAdmin::store( 'kids', 'event', 'ferienfreizeit-kids', '', 'ferienfreizeit-kids' ), 'Umbenannt' );
+		self::ok( Page::url( $run ) === $url( 'kids' ) && null === $url( 'ferienfreizeit-kids' ), 'Neuer Name geht, alter nicht' );
+		self::same( 1, array_sum( Shortlink::stats( 'kids' )['days'] ), 'Klicks ziehen um' );
 
 		// Kurzdomain
 		self::same( home_url( '/link/abc' ), Shortlink::url( 'abc' ), 'Ohne Kurzdomain' );
