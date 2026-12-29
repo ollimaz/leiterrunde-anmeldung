@@ -204,7 +204,7 @@ final class Page {
 		if ( ! self::pretty() || ! is_array( $rules ) || ! $rules ) {
 			return; // Leer: WordPress baut sie selbst auf.
 		}
-		$ours = array( '^' . self::BASE . '/([0-9]{4})/([^/]+)/?$', '^' . self::LIST_BASE . '/?$' );
+		$ours = array( '^' . self::BASE . '/([0-9]{4})/([^/]+)/?$', '^' . self::LIST_BASE . '/?$', Shortlink::RULE );
 		// Nach jedem Update einmal, weil auch veraltete Regeln anderer im Weg stehen können.
 		$new = get_option( self::RULES ) !== LRANM_VERSION;
 		if ( ! $new && ( ! array_diff( $ours, array_keys( $rules ) ) || get_transient( 'lranm_rules_tried' ) ) ) {

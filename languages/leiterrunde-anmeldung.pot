@@ -2,14 +2,14 @@
 # This file is distributed under the GPL-2.0-or-later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Leiterrunde Anmeldung 3.16.0\n"
+"Project-Id-Version: Leiterrunde Anmeldung 3.17.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/leiterrunde-anmeldung\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-27T22:33:12+00:00\n"
+"POT-Creation-Date: 2026-12-29T07:50:00+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: leiterrunde-anmeldung\n"
@@ -33,7 +33,7 @@ msgid "Kolpingjugend Christ-König"
 msgstr ""
 
 #: includes/class-admin.php:22
-#: includes/class-admin.php:225
+#: includes/class-admin.php:232
 #: includes/class-privacy.php:33
 msgid "Anmeldungen"
 msgstr ""
@@ -43,228 +43,243 @@ msgid "Übersicht"
 msgstr ""
 
 #: includes/class-admin.php:24
+#: includes/class-admin.php:71
+#: includes/class-shortlink-admin.php:146
+msgid "Kurzlinks"
+msgstr ""
+
+#: includes/class-admin.php:25
 msgid "Einstellungen"
 msgstr ""
 
-#: includes/class-admin.php:33
+#: includes/class-admin.php:34
 msgid "Verbindung zu Nextcloud"
 msgstr ""
 
-#: includes/class-admin.php:35
+#: includes/class-admin.php:36
 msgid "Sync-Adresse"
 msgstr ""
 
-#: includes/class-admin.php:36
+#: includes/class-admin.php:37
 msgid "Shared Secret"
 msgstr ""
 
-#: includes/class-admin.php:36
+#: includes/class-admin.php:37
 msgid "Dasselbe Secret wie in der Nextcloud-App. Besser in wp-config.php als LR_SHARED_SECRET hinterlegen."
 msgstr ""
 
-#: includes/class-admin.php:37
+#: includes/class-admin.php:38
 msgid "Lokale Entwicklung"
 msgstr ""
 
-#: includes/class-admin.php:37
+#: includes/class-admin.php:38
 msgid "HTTP zu lokalen Adressen erlauben. Nie auf der echten Website aktivieren."
 msgstr ""
 
-#: includes/class-admin.php:41
+#: includes/class-admin.php:42
 msgid "E-Mails"
 msgstr ""
 
-#: includes/class-admin.php:43
+#: includes/class-admin.php:44
 msgid "Absendername"
 msgstr ""
 
-#: includes/class-admin.php:44
+#: includes/class-admin.php:45
 msgid "Absenderadresse"
 msgstr ""
 
-#: includes/class-admin.php:44
+#: includes/class-admin.php:45
 msgid "Muss zur Domain der Website passen, sonst landen Mails im Spam."
 msgstr ""
 
-#: includes/class-admin.php:45
+#: includes/class-admin.php:46
 msgid "Kontakt für Familien"
 msgstr ""
 
-#: includes/class-admin.php:45
+#: includes/class-admin.php:46
 msgid "Wird im Formular und in E-Mails gezeigt. Leer: Absenderadresse."
 msgstr ""
 
-#: includes/class-admin.php:46
+#: includes/class-admin.php:47
 msgid "Störungsmeldungen an"
 msgstr ""
 
-#: includes/class-admin.php:46
+#: includes/class-admin.php:47
 msgid "Leer: Administrator-Adresse der Website."
 msgstr ""
 
-#: includes/class-admin.php:47
+#: includes/class-admin.php:48
 msgid "Storno"
 msgstr ""
 
-#: includes/class-admin.php:47
+#: includes/class-admin.php:48
 msgid "Familie informieren, wenn eine Anmeldung in Nextcloud storniert oder abgelehnt wird."
 msgstr ""
 
-#: includes/class-admin.php:48
+#: includes/class-admin.php:49
 msgid "Zahlung"
 msgstr ""
 
-#: includes/class-admin.php:48
+#: includes/class-admin.php:49
 msgid "Familie informieren, wenn eine Anmeldung in Nextcloud als bezahlt markiert wird."
 msgstr ""
 
-#: includes/class-admin.php:49
+#: includes/class-admin.php:50
 msgid "Änderungen"
 msgstr ""
 
-#: includes/class-admin.php:49
+#: includes/class-admin.php:50
 msgid "Familie informieren, wenn sich Zeitraum, Ort, Ticket oder Beitrag ändern. Die Mail geht 10 bis 45 Minuten später raus, damit ihr Tippfehler noch korrigieren könnt."
 msgstr ""
 
-#: includes/class-admin.php:50
+#: includes/class-admin.php:51
 msgid "Daten prüfen (Tage vorher)"
 msgstr ""
 
-#: includes/class-admin.php:50
+#: includes/class-admin.php:51
 msgid "So viele Tage vor dem Start bitten wir bestätigte Familien, ihre Daten auf der Familienseite zu prüfen. 0 schaltet die E-Mail ab."
 msgstr ""
 
-#: includes/class-admin.php:54
+#: includes/class-admin.php:55
 msgid "Widerruf"
 msgstr ""
 
-#: includes/class-admin.php:56
+#: includes/class-admin.php:57
 msgid "Beschriftung des Links"
 msgstr ""
 
-#: includes/class-admin.php:56
+#: includes/class-admin.php:57
 msgid "Steht bei jeder Veranstaltung, auf der Familienseite und in E-Mails. Das Gesetz (§ 356a BGB) nennt „Vertrag widerrufen“. Leer: Link und Seite sind aus."
 msgstr ""
 
-#: includes/class-admin.php:57
+#: includes/class-admin.php:58
 msgid "Beschriftung des Knopfs"
 msgstr ""
 
-#: includes/class-admin.php:57
+#: includes/class-admin.php:58
 msgid "Schickt den Widerruf ab. Das Gesetz nennt „Widerruf bestätigen“."
 msgstr ""
 
-#: includes/class-admin.php:61
+#: includes/class-admin.php:62
 msgid "Bankverbindung für Zahlungshinweise"
 msgstr ""
 
-#: includes/class-admin.php:63
+#: includes/class-admin.php:64
 #: includes/class-mailer.php:335
 msgid "Empfänger"
 msgstr ""
 
-#: includes/class-admin.php:64
+#: includes/class-admin.php:65
 #: includes/class-mailer.php:336
 msgid "IBAN"
 msgstr ""
 
-#: includes/class-admin.php:65
+#: includes/class-admin.php:66
 #: includes/class-mailer.php:337
 msgid "BIC"
 msgstr ""
 
-#: includes/class-admin.php:66
+#: includes/class-admin.php:67
 #: includes/class-mailer.php:338
 msgid "Bank"
 msgstr ""
 
-#: includes/class-admin.php:70
+#: includes/class-admin.php:73
+msgid "Kurzdomain"
+msgstr ""
+
+#: includes/class-admin.php:73
+msgid "Zum Beispiel link.example.org. Die Datei dafür steht danach unter „Kurzlinks“. Leer: Kurzlinks laufen direkt über diese Website unter /link/."
+msgstr ""
+
+#: includes/class-admin.php:77
 msgid "Datenschutz und Schutz vor Missbrauch"
 msgstr ""
 
-#: includes/class-admin.php:72
+#: includes/class-admin.php:79
 msgid "Aufbewahrung (Tage)"
 msgstr ""
 
-#: includes/class-admin.php:72
+#: includes/class-admin.php:79
 msgid "So lange nach Veranstaltungsende bleiben Name, E-Mail und Status in WordPress. Danach werden sie gelöscht."
 msgstr ""
 
-#: includes/class-admin.php:73
+#: includes/class-admin.php:80
 msgid "Vertrauenswürdige Proxys"
 msgstr ""
 
-#: includes/class-admin.php:73
+#: includes/class-admin.php:80
 msgid "Nur ausfüllen, wenn die Website hinter einem Reverse Proxy läuft. Eine IP oder ein Netz pro Zeile, zum Beispiel 10.0.0.0/8."
 msgstr ""
 
 #. translators: %s: Name der Konstante
-#: includes/class-admin.php:93
+#: includes/class-admin.php:100
 #, php-format
 msgid "In wp-config.php über %s festgelegt."
 msgstr ""
 
-#: includes/class-admin.php:99
+#: includes/class-admin.php:106
 msgid "gespeichert, leer lassen zum Behalten"
 msgstr ""
 
-#: includes/class-admin.php:101
+#: includes/class-admin.php:108
 msgid "Secret löschen"
 msgstr ""
 
-#: includes/class-admin.php:122
+#: includes/class-admin.php:129
 msgid "Einstellungen: Anmeldung"
 msgstr ""
 
-#: includes/class-admin.php:133
-#: includes/class-admin.php:137
+#: includes/class-admin.php:140
+#: includes/class-admin.php:144
 msgid "Verbindung testen"
 msgstr ""
 
-#: includes/class-admin.php:134
+#: includes/class-admin.php:141
 msgid "Fragt Nextcloud nach einer erfundenen Anmeldung. Es werden keine Daten angelegt und keine E-Mails verschickt."
 msgstr ""
 
-#: includes/class-admin.php:144
+#: includes/class-admin.php:151
 msgid "Sync-Adresse oder Secret fehlt."
 msgstr ""
 
-#: includes/class-admin.php:147
+#: includes/class-admin.php:154
 msgid "Nextcloud lehnt die Signatur ab. Bitte das Secret und die Uhrzeit beider Server prüfen."
 msgstr ""
 
-#: includes/class-admin.php:150
+#: includes/class-admin.php:157
 msgid "Verbindung und Secret stimmen, aber diese Nextcloud-App kennt die Statusabfrage noch nicht. Bitte leiterrunde_veranstaltungen aktualisieren, sonst bleiben Anmeldungen vorgemerkt."
 msgstr ""
 
-#: includes/class-admin.php:153
+#: includes/class-admin.php:160
 msgid "Verbindung und Secret stimmen."
 msgstr ""
 
 #. translators: 1: HTTP-Code, 2: Fehlerkennung
-#: includes/class-admin.php:156
+#: includes/class-admin.php:163
 #, php-format
 msgid "Keine gültige Antwort von Nextcloud (HTTP %1$d, %2$s). Bitte die Adresse prüfen."
 msgstr ""
 
-#: includes/class-admin.php:169
+#: includes/class-admin.php:176
+#: includes/class-shortlink-admin.php:33
 msgid "Keine Berechtigung."
 msgstr ""
 
-#: includes/class-admin.php:195
+#: includes/class-admin.php:202
 msgid "Diese Nextcloud-App kann noch keine Flyer weitergeben."
 msgstr ""
 
-#: includes/class-admin.php:197
+#: includes/class-admin.php:204
 msgid "Der Abgleich hat nicht geklappt. Bitte „Verbindung testen“ in den Einstellungen."
 msgstr ""
 
-#: includes/class-admin.php:199
+#: includes/class-admin.php:206
 msgid "Flyer und gelöschte Veranstaltungen sind auf dem Stand von Nextcloud."
 msgstr ""
 
 #. translators: %d: Seitenzahl
-#: includes/class-admin.php:214
+#: includes/class-admin.php:221
 #, php-format
 msgid "%d Seite"
 msgid_plural "%d Seiten"
@@ -272,121 +287,123 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: Seitenzahl
-#: includes/class-admin.php:214
+#: includes/class-admin.php:221
 msgid "vorhanden, Seiten zeichnet der Browser"
 msgstr ""
 
-#: includes/class-admin.php:227
+#: includes/class-admin.php:234
 msgid "Die Verbindung zu Nextcloud ist noch nicht eingerichtet."
 msgstr ""
 
-#: includes/class-admin.php:227
+#: includes/class-admin.php:234
+#: includes/class-shortlink-admin.php:215
 msgid "Zu den Einstellungen"
 msgstr ""
 
-#: includes/class-admin.php:234
+#: includes/class-admin.php:241
 msgid "Kommende Veranstaltungen auf einer Seite zeigen:"
 msgstr ""
 
-#: includes/class-admin.php:234
+#: includes/class-admin.php:241
 msgid "Mit vergangenen:"
 msgstr ""
 
-#: includes/class-admin.php:235
+#: includes/class-admin.php:242
 msgid "Übersicht ansehen"
 msgstr ""
 
-#: includes/class-admin.php:237
+#: includes/class-admin.php:244
 msgid "Familien sehen und ändern ihre Daten hier:"
 msgstr ""
 
-#: includes/class-admin.php:240
+#: includes/class-admin.php:247
 msgid "Seite für den Widerruf, zum Beispiel für das Menü im Fuß der Website:"
 msgstr ""
 
 #. translators: %s: IP-Adresse
-#: includes/class-admin.php:245
+#: includes/class-admin.php:252
 #, php-format
 msgid "Die Website läuft offenbar hinter einem Proxy (%s). Dann sehen alle Familien wie ein einziger Anschluss aus und sperren sich gegenseitig aus. Trage diese Adresse in den Einstellungen unter „Vertrauenswürdige Proxys“ ein."
 msgstr ""
 
-#: includes/class-admin.php:248
+#: includes/class-admin.php:255
 #: includes/class-page.php:34
 #: includes/class-page.php:58
 #: includes/template-event.php:23
 msgid "Veranstaltungen"
 msgstr ""
 
-#: includes/class-admin.php:251
+#: includes/class-admin.php:258
 msgid "Noch nichts empfangen. Veröffentliche eine Veranstaltung in Nextcloud, dann erscheint sie hier."
 msgstr ""
 
-#: includes/class-admin.php:253
-#: includes/class-admin.php:308
-#: includes/class-family.php:509
+#: includes/class-admin.php:260
+#: includes/class-admin.php:315
+#: includes/class-family.php:532
 #: includes/class-page.php:35
 #: includes/class-page.php:57
 #: includes/class-privacy.php:36
+#: includes/class-shortlink-admin.php:293
 #: includes/class-withdrawal.php:87
 msgid "Veranstaltung"
 msgstr ""
 
-#: includes/class-admin.php:253
+#: includes/class-admin.php:260
 #: includes/class-changes.php:149
 msgid "Zeitraum"
 msgstr ""
 
-#: includes/class-admin.php:253
+#: includes/class-admin.php:260
 msgid "Formular"
 msgstr ""
 
-#: includes/class-admin.php:253
+#: includes/class-admin.php:260
 msgid "Shortcode"
 msgstr ""
 
-#: includes/class-admin.php:253
+#: includes/class-admin.php:260
 msgid "Flyer"
 msgstr ""
 
-#: includes/class-admin.php:253
+#: includes/class-admin.php:260
 msgid "Empfangen"
 msgstr ""
 
-#: includes/class-admin.php:255
+#: includes/class-admin.php:262
 msgid "offen"
 msgstr ""
 
-#: includes/class-admin.php:256
+#: includes/class-admin.php:263
 msgid "startet noch"
 msgstr ""
 
-#: includes/class-admin.php:257
+#: includes/class-admin.php:264
 msgid "pausiert"
 msgstr ""
 
-#: includes/class-admin.php:258
+#: includes/class-admin.php:265
 msgid "ohne Anmeldung"
 msgstr ""
 
-#: includes/class-admin.php:259
+#: includes/class-admin.php:266
 msgid "geschlossen"
 msgstr ""
 
-#: includes/class-admin.php:260
+#: includes/class-admin.php:267
 msgid "nicht sichtbar"
 msgstr ""
 
-#: includes/class-admin.php:265
+#: includes/class-admin.php:272
 msgid "in Nextcloud gelöscht"
 msgstr ""
 
-#: includes/class-admin.php:267
-#: includes/class-admin.php:310
+#: includes/class-admin.php:274
+#: includes/class-admin.php:317
 msgid "Warteliste"
 msgstr ""
 
 #. translators: %d: Anzahl freier Plätze
-#: includes/class-admin.php:270
+#: includes/class-admin.php:277
 #, php-format
 msgid "%d Platz frei"
 msgid_plural "%d Plätze frei"
@@ -394,155 +411,156 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s: Schlagwörter
-#: includes/class-admin.php:276
+#: includes/class-admin.php:283
 #, php-format
 msgid "Schlagwort: %s"
 msgstr ""
 
 #. translators: %s: Schlagwörter
-#: includes/class-admin.php:278
+#: includes/class-admin.php:285
 #, php-format
 msgid "Nur in Listen mit Schlagwort: %s"
 msgstr ""
 
-#: includes/class-admin.php:281
+#: includes/class-admin.php:288
 #: includes/class-page.php:39
 msgid "Seite ansehen"
 msgstr ""
 
-#: includes/class-admin.php:288
+#: includes/class-admin.php:295
 msgid "Einblenden"
 msgstr ""
 
-#: includes/class-admin.php:288
+#: includes/class-admin.php:295
 msgid "Ausblenden"
 msgstr ""
 
-#: includes/class-admin.php:292
+#: includes/class-admin.php:299
 msgid "Jetzt mit Nextcloud abgleichen"
 msgstr ""
 
-#: includes/class-admin.php:295
+#: includes/class-admin.php:302
 msgid "Lokaler Anmeldestatus"
 msgstr ""
 
-#: includes/class-admin.php:295
+#: includes/class-admin.php:302
 msgid "Die vollständigen Anmeldungen liegen in Nextcloud. Hier steht nur, was für E-Mails und Statusabfrage nötig ist."
 msgstr ""
 
-#: includes/class-admin.php:297
+#: includes/class-admin.php:304
 msgid "wird übertragen"
 msgstr ""
 
-#: includes/class-admin.php:298
+#: includes/class-admin.php:305
 msgid "wartet auf Übertragung"
 msgstr ""
 
-#: includes/class-admin.php:299
+#: includes/class-admin.php:306
 msgid "vorgemerkt"
 msgstr ""
 
-#: includes/class-admin.php:300
+#: includes/class-admin.php:307
 msgid "bestätigt"
 msgstr ""
 
-#: includes/class-admin.php:301
+#: includes/class-admin.php:308
 msgid "storniert"
 msgstr ""
 
-#: includes/class-admin.php:302
+#: includes/class-admin.php:309
 msgid "fehlgeschlagen, bitte Familie kontaktieren"
 msgstr ""
 
-#: includes/class-admin.php:306
+#: includes/class-admin.php:313
 msgid "Keine lokalen Einträge."
 msgstr ""
 
-#: includes/class-admin.php:308
-#: includes/class-family.php:487
+#: includes/class-admin.php:315
+#: includes/class-family.php:510
 #: includes/class-form.php:500
 #: includes/class-privacy.php:37
+#: includes/class-shortlink-admin.php:194
 msgid "Name"
 msgstr ""
 
-#: includes/class-admin.php:308
+#: includes/class-admin.php:315
 #: includes/class-form.php:449
 #: includes/class-privacy.php:38
 msgid "E-Mail"
 msgstr ""
 
-#: includes/class-admin.php:308
+#: includes/class-admin.php:315
 #: includes/class-privacy.php:39
 msgid "Status"
 msgstr ""
 
-#: includes/class-admin.php:308
+#: includes/class-admin.php:315
 msgid "Bestätigungsmail"
 msgstr ""
 
-#: includes/class-admin.php:308
+#: includes/class-admin.php:315
 msgid "Eingang"
 msgstr ""
 
-#: includes/class-admin.php:308
-#: includes/class-admin.php:322
+#: includes/class-admin.php:315
+#: includes/class-admin.php:329
 msgid "Referenz"
 msgstr ""
 
-#: includes/class-admin.php:310
+#: includes/class-admin.php:317
 msgid "abgelehnt"
 msgstr ""
 
-#: includes/class-admin.php:310
+#: includes/class-admin.php:317
 msgid "versendet"
 msgstr ""
 
-#: includes/class-admin.php:310
+#: includes/class-admin.php:317
 msgid "ausstehend"
 msgstr ""
 
 #. translators: %s: Zeitpunkt
-#: includes/class-admin.php:317
+#: includes/class-admin.php:324
 msgid "Diagnose"
 msgstr ""
 
 #. translators: %s: Zeitpunkt
-#: includes/class-admin.php:317
+#: includes/class-admin.php:324
 #, php-format
 msgid "Nächste Statusabfrage: %s"
 msgstr ""
 
 #. translators: %s: Zeitpunkt
-#: includes/class-admin.php:317
+#: includes/class-admin.php:324
 msgid "nicht geplant"
 msgstr ""
 
-#: includes/class-admin.php:320
+#: includes/class-admin.php:327
 msgid "Keine Fehler aufgezeichnet."
 msgstr ""
 
-#: includes/class-admin.php:322
+#: includes/class-admin.php:329
 msgid "Zeit"
 msgstr ""
 
-#: includes/class-admin.php:322
+#: includes/class-admin.php:329
 msgid "Bereich"
 msgstr ""
 
-#: includes/class-admin.php:322
+#: includes/class-admin.php:329
 msgid "Aktion"
 msgstr ""
 
-#: includes/class-admin.php:322
+#: includes/class-admin.php:329
 msgid "HTTP"
 msgstr ""
 
-#: includes/class-admin.php:322
+#: includes/class-admin.php:329
 msgid "Fehler"
 msgstr ""
 
 #: includes/class-changes.php:152
-#: includes/class-family.php:485
+#: includes/class-family.php:508
 #: includes/class-form.php:454
 msgid "Ort"
 msgstr ""
@@ -590,8 +608,8 @@ msgid "Referenz: %s"
 msgstr ""
 
 #: includes/class-controller.php:39
-#: includes/class-family.php:231
-#: includes/class-family.php:298
+#: includes/class-family.php:254
+#: includes/class-family.php:321
 msgid "Zu viele Versuche. Bitte warte eine Weile und versuche es dann noch einmal."
 msgstr ""
 
@@ -602,7 +620,7 @@ msgstr ""
 #: includes/class-controller.php:92
 #: includes/class-controller.php:194
 #: includes/class-controller.php:276
-#: includes/class-family.php:323
+#: includes/class-family.php:346
 #: includes/class-withdrawal.php:119
 msgid "Bitte prüfe die markierten Felder."
 msgstr ""
@@ -632,12 +650,12 @@ msgid "Die Sitzung ist abgelaufen. Bitte beginne noch einmal."
 msgstr ""
 
 #: includes/class-controller.php:276
-#: includes/class-family.php:262
+#: includes/class-family.php:285
 msgid "Der Code besteht aus 8 Buchstaben und Ziffern."
 msgstr ""
 
 #: includes/class-controller.php:301
-#: includes/class-family.php:280
+#: includes/class-family.php:303
 msgid "Der Code ist ungültig oder abgelaufen."
 msgstr ""
 
@@ -650,7 +668,7 @@ msgid "Die Angaben sind insgesamt zu lang. Bitte kürzen."
 msgstr ""
 
 #: includes/class-controller.php:432
-#: includes/class-family.php:355
+#: includes/class-family.php:378
 msgid "Eine Person brauchen wir für den Notfall. Bitte trage zuerst jemand anderen ein."
 msgstr ""
 
@@ -791,103 +809,111 @@ msgstr ""
 msgid "Eure Daten lassen sich gerade nicht laden. Es ist nichts verloren gegangen. Bitte versuche es in ein paar Minuten noch einmal."
 msgstr ""
 
-#: includes/class-family.php:193
+#: includes/class-family.php:198
+msgid "Fotos ansehen"
+msgstr ""
+
+#: includes/class-family.php:199
+msgid "Fotos hochladen"
+msgstr ""
+
+#: includes/class-family.php:216
 #: includes/class-form.php:57
 #: includes/class-rest.php:177
 #: includes/class-withdrawal.php:96
 msgid "Ungültige Anfrage."
 msgstr ""
 
-#: includes/class-family.php:211
+#: includes/class-family.php:234
 msgid "Zugang beendet"
 msgstr ""
 
-#: includes/class-family.php:211
+#: includes/class-family.php:234
 msgid "Eure Daten sind in diesem Browser nicht mehr zu sehen."
 msgstr ""
 
-#: includes/class-family.php:223
+#: includes/class-family.php:246
 #: includes/class-input.php:169
 #: includes/class-withdrawal.php:111
 msgid "Bitte eine gültige E-Mail-Adresse angeben."
 msgstr ""
 
-#: includes/class-family.php:267
+#: includes/class-family.php:290
 msgid "Zu viele Versuche. Bitte lass dir einen neuen Code schicken."
 msgstr ""
 
-#: includes/class-family.php:339
+#: includes/class-family.php:362
 msgid "Die Telefonnummern sind gespeichert, die Adresse noch nicht. Bitte trage sie noch einmal ein."
 msgstr ""
 
-#: includes/class-family.php:344
+#: includes/class-family.php:367
 msgid "Gespeichert. Danke!"
 msgstr ""
 
-#: includes/class-family.php:358
+#: includes/class-family.php:381
 msgid "Diese Angabe konnten wir nicht speichern. Bitte prüfe sie oder wende dich an das Team."
 msgstr ""
 
 #. translators: %s: Name des Kindes
-#: includes/class-family.php:410
+#: includes/class-family.php:433
 #, php-format
 msgid "Die Anmeldung für %s ist storniert. Eine Bestätigung kommt per E-Mail."
 msgstr ""
 
-#: includes/class-family.php:411
+#: includes/class-family.php:434
 msgid "Deine Anfrage ist beim Team. Wir melden uns bei dir."
 msgstr ""
 
-#: includes/class-family.php:417
+#: includes/class-family.php:440
 msgid "Eure Daten haben sich in der Zwischenzeit geändert. Deine Eingabe wurde nicht gespeichert. Bitte schau noch einmal nach."
 msgstr ""
 
 #. translators: %s: maskierte E-Mail-Adresse
-#: includes/class-family.php:441
+#: includes/class-family.php:464
 #, php-format
 msgid "Damit nur ihr eure Daten seht, schicken wir einen Code an %s."
 msgstr ""
 
-#: includes/class-family.php:442
-#: includes/class-family.php:449
+#: includes/class-family.php:465
+#: includes/class-family.php:472
 msgid "Code schicken"
 msgstr ""
 
-#: includes/class-family.php:443
+#: includes/class-family.php:466
 msgid "Andere E-Mail-Adresse"
 msgstr ""
 
-#: includes/class-family.php:446
+#: includes/class-family.php:469
 msgid "Hier könnt ihr eure Kontaktdaten, Notfallkontakte und Anmeldungen ansehen und Änderungen eintragen. Ein Passwort brauchst du nicht: Wir schicken dir einen Code per E-Mail."
 msgstr ""
 
-#: includes/class-family.php:448
+#: includes/class-family.php:471
 #: includes/class-withdrawal.php:86
 msgid "E-Mail-Adresse, mit der ihr angemeldet seid"
 msgstr ""
 
-#: includes/class-family.php:451
+#: includes/class-family.php:474
 msgid "Eure Daten"
 msgstr ""
 
-#: includes/class-family.php:458
+#: includes/class-family.php:481
 msgid "Schau in dein Postfach"
 msgstr ""
 
-#: includes/class-family.php:459
+#: includes/class-family.php:482
 msgid "Wenn wir die E-Mail-Adresse kennen, ist ein Code unterwegs. Er gilt 15 Minuten."
 msgstr ""
 
-#: includes/class-family.php:461
+#: includes/class-family.php:484
 #: includes/class-form.php:362
 msgid "Code (8 Zeichen)"
 msgstr ""
 
-#: includes/class-family.php:461
+#: includes/class-family.php:484
 msgid "Nichts da? Schau auch im Spam-Ordner nach. Vielleicht seid ihr auch mit einer anderen Adresse angemeldet."
 msgstr ""
 
-#: includes/class-family.php:462
+#: includes/class-family.php:485
 #: includes/class-form.php:335
 #: includes/class-form.php:342
 #: includes/class-form.php:363
@@ -897,222 +923,224 @@ msgstr ""
 msgid "Weiter"
 msgstr ""
 
-#: includes/class-family.php:463
+#: includes/class-family.php:486
 msgid "Neuen Code anfordern"
 msgstr ""
 
-#: includes/class-family.php:470
-#: includes/class-family.php:533
+#: includes/class-family.php:493
+#: includes/class-family.php:556
 msgid "Kontakt und Adresse"
 msgstr ""
 
-#: includes/class-family.php:471
+#: includes/class-family.php:494
 #: includes/class-form.php:460
 msgid "Wen rufen wir im Notfall an?"
 msgstr ""
 
-#: includes/class-family.php:480
+#: includes/class-family.php:503
 msgid "Handynummer"
 msgstr ""
 
-#: includes/class-family.php:481
+#: includes/class-family.php:504
 msgid "Weitere Nummer"
 msgstr ""
 
-#: includes/class-family.php:482
+#: includes/class-family.php:505
 #: includes/class-form.php:451
 msgid "Straße"
 msgstr ""
 
-#: includes/class-family.php:483
+#: includes/class-family.php:506
 #: includes/class-form.php:452
 msgid "Hausnummer"
 msgstr ""
 
-#: includes/class-family.php:484
+#: includes/class-family.php:507
 #: includes/class-form.php:453
 msgid "Postleitzahl"
 msgstr ""
 
-#: includes/class-family.php:488
+#: includes/class-family.php:511
 #: includes/class-form.php:450
 #: includes/class-form.php:472
 #: includes/class-form.php:501
 msgid "Telefon"
 msgstr ""
 
-#: includes/class-family.php:492
+#: includes/class-family.php:515
+#: includes/class-shortlink-admin.php:204
 msgid "Speichern"
 msgstr ""
 
-#: includes/class-family.php:493
+#: includes/class-family.php:516
+#: includes/class-shortlink-admin.php:206
 msgid "Abbrechen"
 msgstr ""
 
-#: includes/class-family.php:501
+#: includes/class-family.php:524
 msgid "Die Anmeldung wird sofort storniert und der Platz wird frei. Zurücknehmen kannst du das nicht, nur neu anmelden, solange es Plätze gibt."
 msgstr ""
 
 #. translators: %s: Datum
-#: includes/class-family.php:503
+#: includes/class-family.php:526
 #, php-format
 msgid "Selbst stornieren ging bis %s. Wir geben deine Anfrage an das Team weiter, das sich bei dir meldet. Bis dahin bleibt die Anmeldung bestehen."
 msgstr ""
 
-#: includes/class-family.php:505
+#: includes/class-family.php:528
 msgid "Wegen des bezahlten Beitrags meldet sich das Team."
 msgstr ""
 
-#: includes/class-family.php:508
+#: includes/class-family.php:531
 msgid "Anmeldung stornieren?"
 msgstr ""
 
-#: includes/class-family.php:508
+#: includes/class-family.php:531
 msgid "Abmeldung anfragen?"
 msgstr ""
 
-#: includes/class-family.php:509
+#: includes/class-family.php:532
 msgid "Kind"
 msgstr ""
 
-#: includes/class-family.php:509
+#: includes/class-family.php:532
 #: includes/class-page.php:302
 msgid "Wann"
 msgstr ""
 
-#: includes/class-family.php:512
+#: includes/class-family.php:535
 msgid "Anmeldung stornieren"
 msgstr ""
 
-#: includes/class-family.php:512
+#: includes/class-family.php:535
 msgid "Anfrage senden"
 msgstr ""
 
-#: includes/class-family.php:513
+#: includes/class-family.php:536
 msgid "Angemeldet bleiben"
 msgstr ""
 
-#: includes/class-family.php:522
+#: includes/class-family.php:545
 msgid "Stimmt noch alles? Dann musst du nichts tun."
 msgstr ""
 
-#: includes/class-family.php:523
+#: includes/class-family.php:546
 msgid "Zugang beenden"
 msgstr ""
 
-#: includes/class-family.php:534
+#: includes/class-family.php:557
 #: includes/class-form.php:527
 #: includes/class-form.php:579
 msgid "Ändern"
 msgstr ""
 
-#: includes/class-family.php:536
+#: includes/class-family.php:559
 msgid "Im Notfall erreichbar"
 msgstr ""
 
-#: includes/class-family.php:537
+#: includes/class-family.php:560
 msgid "Person hinzufügen"
 msgstr ""
 
-#: includes/class-family.php:539
+#: includes/class-family.php:562
 msgid "Hier fehlt noch jemand. Bitte trage eine Person ein, die wir im Notfall erreichen."
 msgstr ""
 
-#: includes/class-family.php:542
+#: includes/class-family.php:565
 #: includes/class-form.php:488
 msgid "Ohne Namen"
 msgstr ""
 
 #. translators: %s: die letzten beiden Ziffern
-#: includes/class-family.php:544
+#: includes/class-family.php:567
 #, php-format
 msgid "Telefon endet auf %s"
 msgstr ""
 
-#: includes/class-family.php:547
+#: includes/class-family.php:570
 #: includes/class-form.php:489
 #: includes/class-form.php:528
 msgid "Entfernen"
 msgstr ""
 
-#: includes/class-family.php:551
+#: includes/class-family.php:574
 msgid "Hat sich eine Nummer geändert? Trage die Person neu ein und entferne dann den alten Eintrag."
 msgstr ""
 
-#: includes/class-family.php:554
+#: includes/class-family.php:577
 msgid "Name, Geburtsdatum und E-Mail-Adresse kann nur das Team ändern. Auch wenn sich etwas an der Gesundheit oder an Allergien geändert hat, schreib uns bitte."
 msgstr ""
 
-#: includes/class-family.php:557
+#: includes/class-family.php:580
 msgid "Eure Familie"
 msgstr ""
 
 #. translators: 1: Kind, 2: Veranstaltung
-#: includes/class-family.php:570
+#: includes/class-family.php:593
 #, php-format
 msgid "für %1$s, %2$s"
 msgstr ""
 
-#: includes/class-family.php:571
+#: includes/class-family.php:594
 #: includes/class-mailer.php:303
 msgid "Verwendungszweck: "
 msgstr ""
 
-#: includes/class-family.php:574
+#: includes/class-family.php:597
 msgid "Noch offen"
 msgstr ""
 
 #. translators: %s: Datum
-#: includes/class-family.php:580
+#: includes/class-family.php:603
 #, php-format
 msgid "geboren am %s"
 msgstr ""
 
-#: includes/class-family.php:584
+#: includes/class-family.php:607
 msgid "Zurzeit nirgends angemeldet."
 msgstr ""
 
-#: includes/class-family.php:589
+#: includes/class-family.php:612
 #: includes/class-form.php:614
 msgid "Bestätigt"
 msgstr ""
 
-#: includes/class-family.php:590
+#: includes/class-family.php:613
 msgid "Auf der Warteliste"
 msgstr ""
 
-#: includes/class-family.php:590
+#: includes/class-family.php:613
 #: includes/class-form.php:614
 msgid "Eingegangen, noch nicht bestätigt"
 msgstr ""
 
-#: includes/class-family.php:591
+#: includes/class-family.php:614
 #: includes/class-form.php:614
 msgid "Abgelehnt"
 msgstr ""
 
-#: includes/class-family.php:591
+#: includes/class-family.php:614
 #: includes/class-form.php:614
 msgid "Storniert"
 msgstr ""
 
-#: includes/class-family.php:595
+#: includes/class-family.php:618
 msgid "Beitrag bezahlt"
 msgstr ""
 
-#: includes/class-family.php:595
+#: includes/class-family.php:618
 msgid "Beitrag erlassen"
 msgstr ""
 
-#: includes/class-family.php:598
+#: includes/class-family.php:622
 msgid "Stornieren"
 msgstr ""
 
-#: includes/class-family.php:598
+#: includes/class-family.php:622
 msgid "Abmeldung anfragen"
 msgstr ""
 
-#: includes/class-family.php:603
+#: includes/class-family.php:627
 msgid "Vergangene Veranstaltungen"
 msgstr ""
 
@@ -1996,12 +2024,258 @@ msgstr ""
 msgid "Lokale Anmeldedaten gelöscht. Die eigentlichen Anmeldungen liegen in Nextcloud und müssen dort gelöscht werden."
 msgstr ""
 
-#: includes/class-settings.php:138
+#: includes/class-settings.php:139
 msgid "Die Sync-Adresse muss mit https:// beginnen. HTTP ist nur mit der Entwicklungs-Einstellung und nur für lokale Adressen erlaubt."
 msgstr ""
 
 #: includes/class-settings.php:149
+msgid "Die Kurzdomain muss eine eigene Domain ohne Pfad sein, zum Beispiel link.example.org."
+msgstr ""
+
+#: includes/class-settings.php:161
 msgid "Ein Eintrag bei „Vertrauenswürdige Proxys“ ist keine gültige IP-Adresse und wurde entfernt."
+msgstr ""
+
+#: includes/class-shortlink-admin.php:47
+msgid "Der Name darf nur Buchstaben ohne Umlaute, Ziffern, Binde- und Unterstriche enthalten."
+msgstr ""
+
+#: includes/class-shortlink-admin.php:51
+msgid "Diesen Kurzlink gibt es schon. Bitte in der Liste bearbeiten."
+msgstr ""
+
+#: includes/class-shortlink-admin.php:56
+msgid "Bitte ein Schlagwort oder eine Vorlage angeben."
+msgstr ""
+
+#: includes/class-shortlink-admin.php:62
+msgid "Bitte eine vollständige Adresse mit https:// angeben, die nicht selbst ein Kurzlink ist."
+msgstr ""
+
+#: includes/class-shortlink-admin.php:65
+msgid "Speichern hat nicht geklappt."
+msgstr ""
+
+#. translators: %s: Adresse des Kurzlinks
+#: includes/class-shortlink-admin.php:77
+#, php-format
+msgid "Gespeichert: %s"
+msgstr ""
+
+#. translators: %s: Name des Kurzlinks
+#: includes/class-shortlink-admin.php:85
+#, php-format
+msgid "Kurzlink „%s“ gelöscht."
+msgstr ""
+
+#. translators: %d: Anzahl
+#: includes/class-shortlink-admin.php:92
+#, php-format
+msgid "%d Kurzlink übernommen."
+msgid_plural "%d Kurzlinks übernommen."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: Namen von Kurzlinks
+#: includes/class-shortlink-admin.php:95
+#, php-format
+msgid "Führen ab jetzt zur nächsten Veranstaltung: %s."
+msgstr ""
+
+#. translators: %s: Namen von Kurzlinks
+#: includes/class-shortlink-admin.php:97
+#, php-format
+msgid "Gab es schon, unverändert: %s."
+msgstr ""
+
+#. translators: %s: Namen von Kurzlinks
+#: includes/class-shortlink-admin.php:99
+#, php-format
+msgid "Nicht übernommen, Name oder Adresse geht nicht: %s."
+msgstr ""
+
+#: includes/class-shortlink-admin.php:140
+msgid "Gerade nichts geplant, führt zur Liste aller Veranstaltungen"
+msgstr ""
+
+#. translators: %s: Schlagwort oder Vorlage
+#: includes/class-shortlink-admin.php:142
+#, php-format
+msgid "Folgt „%s“"
+msgstr ""
+
+#. translators: %s: Schlagwort oder Vorlage
+#: includes/class-shortlink-admin.php:142
+msgid "automatisch"
+msgstr ""
+
+#: includes/class-shortlink-admin.php:152
+msgid "Jedes Schlagwort und jede Vorlage aus Nextcloud hat von selbst einen Kurzlink. Er führt immer zur laufenden oder nächsten Veranstaltung."
+msgstr ""
+
+#: includes/class-shortlink-admin.php:160
+msgid "Kurzlink"
+msgstr ""
+
+#: includes/class-shortlink-admin.php:160
+msgid "Führt gerade zu"
+msgstr ""
+
+#: includes/class-shortlink-admin.php:160
+msgid "Klicks, 30 Tage"
+msgstr ""
+
+#: includes/class-shortlink-admin.php:160
+msgid "Klicks gesamt"
+msgstr ""
+
+#: includes/class-shortlink-admin.php:166
+msgid "Statistik"
+msgstr ""
+
+#: includes/class-shortlink-admin.php:167
+msgid "Bearbeiten"
+msgstr ""
+
+#: includes/class-shortlink-admin.php:169
+msgid "Kurzlink und seine Statistik löschen?"
+msgstr ""
+
+#: includes/class-shortlink-admin.php:171
+msgid "Löschen"
+msgstr ""
+
+#: includes/class-shortlink-admin.php:177
+msgid "Gezählt wird nur, wie oft ein Link je Tag geöffnet wurde, ohne IP-Adressen und Cookies. Erkannte Suchmaschinen und Vorschau-Abrufe zählen nicht."
+msgstr ""
+
+#. translators: %s: Name des Kurzlinks
+#: includes/class-shortlink-admin.php:189
+#, php-format
+msgid "„%s“ bearbeiten"
+msgstr ""
+
+#. translators: %s: Name des Kurzlinks
+#: includes/class-shortlink-admin.php:189
+msgid "Neuer Kurzlink"
+msgstr ""
+
+#: includes/class-shortlink-admin.php:196
+msgid "Führt zu"
+msgstr ""
+
+#: includes/class-shortlink-admin.php:197
+msgid "Nächste Veranstaltung mit Schlagwort oder Vorlage"
+msgstr ""
+
+#: includes/class-shortlink-admin.php:198
+msgid "Schlagwort oder Vorlage"
+msgstr ""
+
+#: includes/class-shortlink-admin.php:202
+#: includes/class-shortlink-admin.php:203
+msgid "Feste Adresse"
+msgstr ""
+
+#: includes/class-shortlink-admin.php:213
+msgid "Eigene Kurzdomain"
+msgstr ""
+
+#: includes/class-shortlink-admin.php:215
+msgid "Trage deine Kurzdomain in den Einstellungen ein, dann steht hier die Datei dafür."
+msgstr ""
+
+#. translators: %s: Kurzdomain
+#: includes/class-shortlink-admin.php:219
+#, php-format
+msgid "Im Ordner von %s reicht eine einzige Datei namens .htaccess mit diesem Inhalt (für Apache oder LiteSpeed). Übernimm vorher deine Links aus YOURLS, danach ist es nicht mehr erreichbar. Die Datei bleibt immer gleich."
+msgstr ""
+
+#: includes/class-shortlink-admin.php:225
+msgid "Aus YOURLS übernehmen"
+msgstr ""
+
+#: includes/class-shortlink-admin.php:226
+msgid "Öffne diese Adresse mit deiner Signatur (in YOURLS unter „Tools“) und füge den ganzen Text hier ein. Namen, Ziele und bisherige Klickzahlen kommen mit."
+msgstr ""
+
+#: includes/class-shortlink-admin.php:228
+msgid "Es gehen auch einfache Zeilen: Name, Adresse, Klicks."
+msgstr ""
+
+#: includes/class-shortlink-admin.php:231
+msgid "Daten aus YOURLS"
+msgstr ""
+
+#: includes/class-shortlink-admin.php:232
+msgid "Heißt ein Kurzlink wie ein Schlagwort oder eine Vorlage, führt er künftig zur nächsten Veranstaltung"
+msgstr ""
+
+#: includes/class-shortlink-admin.php:233
+msgid "Übernehmen"
+msgstr ""
+
+#: includes/class-shortlink-admin.php:252
+msgid "Alle Kurzlinks"
+msgstr ""
+
+#. translators: 1: Klicks in 30 Tagen, 2: Klicks insgesamt
+#: includes/class-shortlink-admin.php:254
+#, php-format
+msgid "<strong>%1$s</strong> Klicks in den letzten 30 Tagen, <strong>%2$s</strong> insgesamt"
+msgstr ""
+
+#. translators: %s: Klicks aus YOURLS
+#: includes/class-shortlink-admin.php:256
+#, php-format
+msgid "davon %s aus YOURLS"
+msgstr ""
+
+#: includes/class-shortlink-admin.php:258
+msgid "Klicks je Tag"
+msgstr ""
+
+#. translators: 1: Datum, 2: Anzahl Klicks
+#: includes/class-shortlink-admin.php:264
+#, php-format
+msgid "%1$s: %2$d Klick"
+msgid_plural "%1$s: %2$d Klicks"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: höchste Zahl an einem Tag
+#: includes/class-shortlink-admin.php:269
+#, php-format
+msgid "Höchster Tag: %s"
+msgstr ""
+
+#. translators: %s: höchste Zahl an einem Tag
+#: includes/class-shortlink-admin.php:269
+msgid "Heute"
+msgstr ""
+
+#: includes/class-shortlink-admin.php:271
+msgid "In den letzten 30 Tagen hat niemand diesen Link geöffnet."
+msgstr ""
+
+#: includes/class-shortlink-admin.php:283
+msgid "Klicks je Monat"
+msgstr ""
+
+#: includes/class-shortlink-admin.php:283
+msgid "Monat"
+msgstr ""
+
+#: includes/class-shortlink-admin.php:290
+msgid "Andere Ziele oder Liste aller Veranstaltungen"
+msgstr ""
+
+#: includes/class-shortlink-admin.php:293
+msgid "Klicks je Veranstaltung"
+msgstr ""
+
+#: includes/class-shortlink-admin.php:301
+msgid "Klicks"
 msgstr ""
 
 #: includes/class-ticket.php:20

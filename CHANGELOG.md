@@ -1,5 +1,14 @@
 # Änderungen
 
+## 3.17.0
+
+### Neu
+
+- **Kurzlinks, die sich selbst aktualisieren:** Jede Vorlage und jedes Schlagwort aus Nextcloud hat einen festen Link wie `/link/monatsaktion`. Er führt immer zur laufenden oder nächsten Veranstaltung. Ist nichts geplant, öffnet er die Liste aller Veranstaltungen.
+- **Eigene Kurzlinks:** Unter „Anmeldungen → Kurzlinks“ legt ihr weitere an, auch zu festen Adressen.
+- **Statistik:** Klicks je Tag, Monat und Veranstaltung, ohne IP-Adressen und Cookies.
+- **Eigene Kurzdomain ohne YOURLS:** Dafür reicht eine einzige Datei, das Plugin zeigt den Inhalt an. Links und Klickzahlen aus YOURLS lassen sich übernehmen.
+
 ## 3.16.0
 
 ### Neu

@@ -12,7 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 final class Db {
 
-	const VERSION = '3.12.1';
+	const VERSION = '3.17.0';
 	const OPTION  = 'lranm_db_version';
 
 	/** Zusatz für isolierte Testtabellen. */
@@ -136,6 +136,7 @@ final class Db {
 			KEY bucket (bucket,hit_at)
 			) {$c};"
 		);
+		Shortlink::install( $c );
 	}
 
 	/* ------------------------------------------------- Widerrufe und Abmeldungen */

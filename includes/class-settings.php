@@ -32,6 +32,7 @@ final class Settings {
 			'bank_iban'       => '',
 			'bank_bic'        => '',
 			'bank_name'       => '',
+			'link_domain'     => '',
 		);
 	}
 
@@ -139,6 +140,17 @@ final class Settings {
 			$url = $old['sync_url'];
 		}
 		$new['sync_url'] = $url;
+
+		$domain = rtrim( $text( 'link_domain' ), '/' );
+		if ( '' !== $domain ) {
+			$domain = preg_match( '~^https?://~i', $domain ) ? strtolower( $domain ) : 'https://' . strtolower( $domain );
+			$home   = strtolower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
+			if ( ! preg_match( '~^https?://([a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9-]+)*(:\d{1,5})?)$~D', $domain ) || wp_parse_url( $domain, PHP_URL_HOST ) === $home ) {
+				self::error( 'link_domain', __( 'Die Kurzdomain muss eine eigene Domain ohne Pfad sein, zum Beispiel link.example.org.', 'leiterrunde-anmeldung' ) );
+				$domain = $old['link_domain'];
+			}
+		}
+		$new['link_domain'] = $domain;
 
 		$proxies = array();
 		$raw     = is_scalar( $input['trusted_proxies'] ?? null ) ? (string) $input['trusted_proxies'] : '';

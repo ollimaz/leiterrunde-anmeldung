@@ -11,7 +11,7 @@
  * @package LeiterrundeAnmeldung
  */
 
-use LeiterrundeAnmeldung\{Admin, Changes, ClientIp, EventList, Family, Mailer, Page, Client, Controller, Crypto, Db, Diagnostics, Event, Flow, Flyer, Form, Input, Live, Merge, Poller, Redactor, RateLimiter, Registrar, Settings, Ticket, Withdrawal};
+use LeiterrundeAnmeldung\{Admin, Changes, ClientIp, EventList, Family, Mailer, Page, Client, Controller, Crypto, Db, Diagnostics, Event, Flow, Flyer, Form, Input, Live, Merge, Poller, Redactor, RateLimiter, Registrar, Settings, Shortlink, ShortlinkAdmin, Ticket, Withdrawal};
 
 if ( ! defined( 'WP_CLI' ) || ! WP_CLI ) {
 	exit;
@@ -97,7 +97,7 @@ final class Lranm_Tests {
 	public static function reset(): void {
 		global $wpdb;
 		self::delete_pages();
-		foreach ( array( 'events', 'registrations', 'limits', 'notices' ) as $t ) {
+		foreach ( array( 'events', 'registrations', 'limits', 'notices', 'links', 'link_clicks' ) as $t ) {
 			$wpdb->query( 'DROP TABLE IF EXISTS ' . Db::table( $t ) );
 		}
 		Db::install();
@@ -125,7 +125,7 @@ final class Lranm_Tests {
 	public static function teardown(): void {
 		global $wpdb;
 		self::delete_pages();
-		foreach ( array( 'events', 'registrations', 'limits', 'notices' ) as $t ) {
+		foreach ( array( 'events', 'registrations', 'limits', 'notices', 'links', 'link_clicks' ) as $t ) {
 			$wpdb->query( 'DROP TABLE IF EXISTS ' . Db::table( $t ) );
 		}
 		self::clear_flyers();
@@ -2290,6 +2290,91 @@ final class Lranm_Tests {
 		self::ok( null !== self::only_reg(), 'Anmeldung geht' );
 		self::ok( str_contains( Page::html( self::event_on( 1, 'Gottesdienst', $day, null, $reg( false ) ) ), 'Schon angemeldet' ), 'Angemeldete behalten ihre Links' );
 		self::same( 422, self::push( self::event_payload( array( 'registration' => array( 'enabled' => 'ja' ) ) ) )->get_status(), 'Kein Wahrheitswert abgelehnt' );
+	}
+
+	/* ========================================================== Kurzlinks */
+
+	public static function test_31_shortlinks(): void {
+		add_filter( 'pre_option_permalink_structure', $pretty = static fn() => '/%postname%/' );
+		$day  = static fn( int $n ) => gmdate( 'Y-m-d', time() + $n * DAY_IN_SECONDS );
+		$tag  = static fn( string $type, array $tags = array(), string $show = 'list' ) => array( 'event_type' => $type, 'website' => array( 'visibility' => $show, 'tags' => $tags ) );
+		$url  = static fn( string $code ) => Shortlink::resolve( $code )['url'] ?? null;
+		$old  = self::event_on( 1, 'Alte Aktion', '2020-01-01', null, $tag( 'monatsaktion' ) );
+		self::same( Page::list_url(), $url( 'monatsaktion' ), 'Nichts geplant: Liste' );
+		$b = self::event_on( 2, 'Übernächste', $day( 60 ), null, $tag( 'monatsaktion' ) );
+		self::same( Page::url( $b ), $url( 'monatsaktion' ), 'Folgt der Vorlage ohne Eintrag' );
+		$a = self::event_on( 3, 'Nächste', $day( 30 ), null, $tag( 'monatsaktion', array( 'Große Minis' ) ) );
+		self::same( Page::url( $a ), $url( 'MonatsAktion' ), 'Die nächste zuerst, Schreibweise egal' );
+		self::same( Page::url( $a ), $url( 'grosse-minis' ), 'Folgt dem Schlagwort' );
+		$run = self::event_on( 4, 'Läuft', $day( -2 ), $day( 0 ), $tag( 'ferienfreizeit_kids' ) );
+		self::same( Page::url( $run ), $url( 'ferienfreizeit' ), 'Laufende zählt, ohne Zielgruppe' );
+		self::same( Page::url( $run ), $url( 'ferienfreizeit-kids' ), 'Mit Zielgruppe' );
+		$in = self::event_on( 5, 'Intern', $day( 1 ), null, $tag( 'monatsaktion', array( 'leiter' ), 'tag' ) );
+		self::same( Page::url( $a ), $url( 'monatsaktion' ), 'Vorlage führt nicht zu versteckten Veranstaltungen' );
+		self::same( Page::url( $in ), $url( 'leiter' ), 'Ihr Schlagwort schon' );
+		self::event_on( 6, 'Aus', $day( 1 ), null, $tag( 'monatsaktion', array( 'leiter', 'weg' ), 'off' ) );
+		self::same( Page::list_url(), $url( 'weg' ), 'Nicht gezeigte nie' );
+		Db::event_set_deleted( $in['remote_id'] );
+		self::same( Page::list_url(), $url( 'leiter' ), 'Nach dem Löschen: Liste statt Fehler' );
+		self::same( null, $url( 'gibtsnicht' ), 'Unbekannt' );
+		self::same( null, $url( 'custom' ), 'Leere Vorlage hat keinen Link' );
+		self::same( null, $url( '../x' ), 'Ungültiger Name' );
+
+		self::same( '', ShortlinkAdmin::store( 'Insta', 'url', '', 'https://instagram.com/x?a=1&b=2', true ), 'Feste Adresse' );
+		self::same( 'https://instagram.com/x?a=1&b=2', $url( 'insta' ), 'Führt dorthin' );
+		self::ok( '' !== ShortlinkAdmin::store( 'insta', 'url', '', 'https://example.org', true ), 'Doppelter Name abgelehnt' );
+		self::same( '', ShortlinkAdmin::store( 'insta', 'event', 'Monatsaktion', '', false ), 'Umgestellt' );
+		self::same( Page::url( $a ), $url( 'insta' ), 'Folgt jetzt der Vorlage' );
+		self::same( '', ShortlinkAdmin::store( 'monatsaktion', 'url', '', 'https://example.org/', true ), 'Automatischen überschreiben' );
+		self::same( 'https://example.org/', $url( 'monatsaktion' ), 'Eintrag hat Vorrang' );
+		self::ok( '' !== ShortlinkAdmin::store( 'käse', 'url', '', 'https://example.org', true ), 'Umlaut im Namen' );
+		self::ok( '' !== ShortlinkAdmin::store( 'x', 'event', ' ', '', true ), 'Ohne Schlagwort' );
+		foreach ( array( '', 'javascript:alert(1)', 'example', home_url( '/link/insta' ), home_url( '/?lranm_link=insta' ) ) as $bad ) {
+			self::ok( '' !== ShortlinkAdmin::store( 'x', 'url', '', $bad, true ), 'Ziel abgelehnt: ' . $bad );
+		}
+		self::same( Page::url( $a ), Shortlink::target_url( Page::url( $a ) ), 'Eigene Seiten sind erlaubt' );
+
+		// Klicks
+		Shortlink::count( 'insta', (int) $a['id'] );
+		Shortlink::count( 'insta', (int) $a['id'] );
+		Shortlink::count( 'insta', (int) $b['id'] );
+		Shortlink::count( 'insta', 0, '2026-01-02' );
+		self::same( array( 'total' => 4, 'recent' => 3 ), Shortlink::totals( $day( -29 ) )['insta'], 'Summen' );
+		$stats = Shortlink::stats( 'insta' );
+		self::same( 3, $stats['days'][ Event::today() ], 'Klicks heute' );
+		self::same( 2, $stats['events'][ (int) $a['id'] ], 'Klicks je Veranstaltung' );
+		$visit = static fn( string $agent, array $more = array() ) => Shortlink::is_visit( $more + array( 'REQUEST_METHOD' => 'GET', 'HTTP_USER_AGENT' => $agent ) );
+		self::ok( $visit( 'Mozilla/5.0 (Linux; Android 14; CUBOT X70) Chrome/120' ) && $visit( 'Mozilla/5.0 (iPhone) Instagram 300' ), 'Menschen zählen' );
+		self::ok( ! $visit( '' ) && ! $visit( 'WhatsApp/2.23' ) && ! $visit( 'Mozilla/5.0 (compatible; Googlebot/2.1)' ) && ! $visit( 'Mozilla/5.0', array( 'REQUEST_METHOD' => 'HEAD' ) ) && ! $visit( 'Mozilla/5.0', array( 'HTTP_SEC_PURPOSE' => 'prefetch;prerender' ) ), 'Vorschau und Suchmaschinen nicht' );
+		Shortlink::delete( 'insta' );
+		self::ok( null === $url( 'insta' ) && ! Shortlink::stats( 'insta' )['days'], 'Gelöscht samt Statistik' );
+
+		// YOURLS
+		$json = wp_json_encode( array( 'links' => array(
+			'link_1' => array( 'shorturl' => 'https://link.example.org/Ferienfreizeit', 'url' => 'https://example.org/alt', 'ip' => '203.0.113.9', 'clicks' => '512' ),
+			'link_2' => array( 'shorturl' => 'https://link.example.org/2027', 'url' => 'https://example.org/a?b=1&c=ü', 'clicks' => '7' ),
+			'link_3' => array( 'shorturl' => 'https://link.example.org/mail', 'url' => 'mailto:x@example.org', 'clicks' => '0' ),
+			'link_4' => array( 'shorturl' => 'https://link.example.org/monatsaktion', 'url' => 'https://example.org/m', 'clicks' => '1' ),
+		), 'statusCode' => '200' ) );
+		$res = Shortlink::import( $json, true );
+		self::same( array( 'added' => 2, 'follow' => array( 'ferienfreizeit' ), 'exists' => array( 'monatsaktion' ), 'bad' => array( 'mail' ) ), $res, 'Übernahme aus YOURLS' );
+		self::same( Page::url( $run ), $url( 'ferienfreizeit' ), 'Gleichnamiger Link folgt den Veranstaltungen' );
+		self::same( '512', (string) Shortlink::get( 'ferienfreizeit' )['clicks_before'], 'Alte Klicks bleiben' );
+		self::ok( str_starts_with( (string) $url( '2027' ), 'https://example.org/a?b=1&c=' ), 'Zahl als Name' );
+		self::same( 0, Shortlink::import( $json, true )['added'], 'Zweimal übernehmen ändert nichts' );
+		self::same( array( array( 'a', 'https://example.org/1', 5 ), array( 'b-c', 'https://example.org/2', 0 ), array( 'd', 'https://example.org/4', 12 ), array( 'kaputt', '', 0 ) ), Shortlink::parse( "a https://example.org/1 5\nb-c;https://example.org/2\n\"d\",\"https://example.org/4\",\"12\"\n\nkaputt" ), 'Einfache Zeilen' );
+
+		// Kurzdomain
+		self::same( home_url( '/link/abc' ), Shortlink::url( 'abc' ), 'Ohne Kurzdomain' );
+		self::same( 'https://link.example.org', Settings::sanitize( array( 'link_domain' => 'Link.example.org/' ) )['link_domain'], 'Domain bereinigt' );
+		foreach ( array( 'link.example.org/pfad', 'x y', home_url(), 'https://a"b.de' ) as $bad ) {
+			self::same( '', Settings::sanitize( array( 'link_domain' => $bad ) )['link_domain'], 'Domain abgelehnt: ' . $bad );
+		}
+		self::$opts[ Settings::OPTION ]['link_domain'] = 'https://link.example.org';
+		self::same( 'https://link.example.org/abc', Shortlink::url( 'abc' ), 'Mit Kurzdomain' );
+		self::same( '', Shortlink::target_url( 'https://link.example.org/abc' ), 'Kurzdomain als Ziel wäre ein Kreis' );
+		self::ok( str_contains( Shortlink::htaccess(), 'RewriteRule ^([A-Za-z0-9_-]+)/?$ ' . home_url( '/link/$1' ) . ' [R=302,L]' ), 'Statische Datei' );
+		remove_filter( 'pre_option_permalink_structure', $pretty );
 	}
 
 	public static function test_21_age(): void {

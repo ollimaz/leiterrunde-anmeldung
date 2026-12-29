@@ -24,8 +24,10 @@ final class Plugin {
 		add_filter( 'wp_privacy_personal_data_exporters', array( Privacy::class, 'exporters' ) );
 		add_filter( 'wp_privacy_personal_data_erasers', array( Privacy::class, 'erasers' ) );
 		Page::boot();
+		Shortlink::boot();
 		if ( is_admin() ) {
 			Admin::boot();
+			ShortlinkAdmin::boot();
 		}
 	}
 
@@ -34,6 +36,7 @@ final class Plugin {
 		Form::register();
 		EventList::register();
 		Page::register();
+		Shortlink::register();
 		if ( get_option( Db::OPTION ) !== Db::VERSION ) {
 			self::install();
 		}
@@ -49,12 +52,13 @@ final class Plugin {
 		// Cron der abgelösten Version 1.x; ihre Tabellen bleiben unangetastet.
 		wp_clear_scheduled_hook( 'lra_sync_retry' );
 		Page::sync_all();
-		flush_rewrite_rules( false ); // Neue Adressen /veranstaltung/ und /veranstaltungen/.
+		flush_rewrite_rules( false ); // Neue Adressen /veranstaltung/, /veranstaltungen/ und /link/.
 		update_option( Db::OPTION, Db::VERSION );
 	}
 
 	public static function activate(): void {
 		Page::register();
+		Shortlink::register();
 		self::install();
 		Poller::ensure_scheduled();
 	}

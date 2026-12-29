@@ -81,6 +81,18 @@ Wird eine Veranstaltung in Nextcloud gelöscht, verschwindet sie samt Seite und 
 
 Die Adressen brauchen „sprechende“ Permalinks (Einstellungen → Permalinks, nicht „Einfach“). Block-Themes können die beiden Vorlagen im Website-Editor anpassen, klassische Themes mit `single-lranm_event.php` und `archive-lranm_event.php`. Die Akzentfarbe lässt sich über `--lranm-accent` setzen, der Abstand über den Seiten mit `.lranm-page { --lranm-top: 8rem; }`.
 
+### Kurzlinks (seit 3.17.0)
+
+`/link/monatsaktion` führt immer zur laufenden oder nächsten Veranstaltung aus der Vorlage „Monatsaktion“, `/link/minis` zur nächsten mit dem Schlagwort „minis“. Diese Links gibt es von selbst. Ist nichts geplant, öffnet sich die Liste aller Veranstaltungen. Bei Vorlagen für Kinder und Jugendliche gilt auch der gemeinsame Name, zum Beispiel `/link/ferienfreizeit`. Veranstaltungen, die nur mit Schlagwort auf der Website stehen, erreicht nur der Link mit diesem Schlagwort.
+
+Unter **Anmeldungen → Kurzlinks** lassen sich weitere anlegen, auch zu festen Adressen. Dort stehen auch die Klicks je Tag, Monat und Veranstaltung.
+
+Umstieg von YOURLS auf einer eigenen Kurzdomain:
+
+1. Unter **Einstellungen → Kurzlinks** die Kurzdomain eintragen, zum Beispiel `link.example.org`.
+2. Unter **Kurzlinks → Aus YOURLS übernehmen** die Ausgabe der YOURLS-API einfügen. Namen, Ziele und Klickzahlen kommen mit.
+3. Im Ordner der Kurzdomain YOURLS sichern und entfernen und dort nur die angezeigte `.htaccess` ablegen (Apache oder LiteSpeed). Bei nginx: `location ~ ^/([A-Za-z0-9_-]+)/?$ { return 302 https://www.example.org/link/$1; }`
+
 ### Umstieg von Version 1.x
 
 Version 1.x sprach mit dem internen WordPress-Plugin. Version 2 spricht nur mit Nextcloud. Die Tabellen `*_lra_events` und `*_lra_registrations` bleiben unverändert in der Datenbank, werden aber nicht mehr angezeigt. Der alte Shortcode `[lr_anmeldung]` muss ersetzt werden. Beide Versionen können nicht gleichzeitig aktiv sein; Version 2 schaltet sich dann mit einem Hinweis ab.
@@ -95,6 +107,7 @@ Version 1.x sprach mit dem internen WordPress-Plugin. Version 2 spricht nur mit 
 | Störungsmeldungen an | Empfänger für Betriebsfehler. |
 | Bankverbindung | Erscheint in Zahlungshinweisen. Ohne IBAN werden nur Betrag und Verwendungszweck genannt. |
 | Aufbewahrung | Tage nach Veranstaltungsende bis zur Löschung (Standard 30). |
+| Kurzdomain | Eigene Domain für Kurzlinks. Leer: Sie laufen über die Website unter `/link/`. |
 | Vertrauenswürdige Proxys | Nur dann wird `X-Forwarded-For` für Rate-Limits ausgewertet. |
 
 Die Akzentfarbe lässt sich per CSS ändern: `.lranm { --lranm-accent: #005a9c; }`
@@ -210,6 +223,7 @@ Eigene Tabellen statt Custom Post Type: Veranstaltungen werden nicht in WordPres
 | `lranm_registrations` | Anmelde-ID, Veranstaltung, Nextcloud-ID, Name, E-Mail, Status, Ticket, Preis, Zahlungsreferenz, Mail-Status, Gründe des Teams für Storno, Ablehnung oder abgelehnte Mitgliedschaft |
 | `lranm_notices` | Widerrufe und Abmeldungen, verschlüsselt, nur bis die E-Mails verschickt sind |
 | `lranm_limits` | Rate-Limits, nur Hashes |
+| `lranm_links`, `lranm_link_clicks` | Kurzlinks und ihre Klicks als Summe je Tag und Veranstaltung |
 
 ## Datenschutz
 
@@ -219,6 +233,7 @@ Eigene Tabellen statt Custom Post Type: Veranstaltungen werden nicht in WordPres
 - **Familienseite:** Die Daten kommen bei jedem Aufruf aus Nextcloud und werden in WordPress nicht gespeichert. Der Link in den E-Mails enthält die Anmelde-ID und zeigt ohne Code nur eine verdeckte E-Mail-Adresse.
 - **Auskunft und Löschung:** Die WordPress-Werkzeuge „Personenbezogene Daten exportieren/löschen“ erfassen die lokalen Daten. Die eigentlichen Daten müssen in Nextcloud gelöscht werden.
 - **Zugriffsprotokoll:** Der Link zur Zusammenführung enthält einen Token und steht deshalb einmal im Zugriffsprotokoll des Webservers. Das Protokoll kurz aufbewahren oder den Parameter `lranm_merge` dort ausschließen.
+- **Kurzlinks:** Gespeichert wird nur die Zahl der Klicks je Tag, keine IP-Adresse, kein Gerät und keine Herkunft.
 - **Deinstallation:** Beim Löschen des Plugins werden Tabellen und Einstellungen entfernt.
 
 ## Zusätzlicher Bot-Schutz

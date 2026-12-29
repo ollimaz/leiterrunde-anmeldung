@@ -21,6 +21,7 @@ final class Admin {
 	public static function menu(): void {
 		add_menu_page( __( 'Anmeldungen', 'leiterrunde-anmeldung' ), __( 'Anmeldungen', 'leiterrunde-anmeldung' ), self::CAP, 'lranm', array( __CLASS__, 'overview' ), 'dashicons-clipboard', 56 );
 		add_submenu_page( 'lranm', __( 'Übersicht', 'leiterrunde-anmeldung' ), __( 'Übersicht', 'leiterrunde-anmeldung' ), self::CAP, 'lranm', array( __CLASS__, 'overview' ) );
+		add_submenu_page( 'lranm', __( 'Kurzlinks', 'leiterrunde-anmeldung' ), __( 'Kurzlinks', 'leiterrunde-anmeldung' ), self::CAP, ShortlinkAdmin::PAGE, array( ShortlinkAdmin::class, 'page' ) );
 		add_submenu_page( 'lranm', __( 'Einstellungen', 'leiterrunde-anmeldung' ), __( 'Einstellungen', 'leiterrunde-anmeldung' ), self::CAP, 'lranm-settings', array( __CLASS__, 'settings_page' ) );
 	}
 
@@ -64,6 +65,12 @@ final class Admin {
 					'bank_iban'   => array( __( 'IBAN', 'leiterrunde-anmeldung' ), 'text', '' ),
 					'bank_bic'    => array( __( 'BIC', 'leiterrunde-anmeldung' ), 'text', '' ),
 					'bank_name'   => array( __( 'Bank', 'leiterrunde-anmeldung' ), 'text', '' ),
+				),
+			),
+			'links'   => array(
+				__( 'Kurzlinks', 'leiterrunde-anmeldung' ),
+				array(
+					'link_domain' => array( __( 'Kurzdomain', 'leiterrunde-anmeldung' ), 'text', __( 'Zum Beispiel link.example.org. Die Datei dafür steht danach unter „Kurzlinks“. Leer: Kurzlinks laufen direkt über diese Website unter /link/.', 'leiterrunde-anmeldung' ) ),
 				),
 			),
 			'privacy' => array(
