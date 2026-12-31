@@ -2,14 +2,14 @@
 # This file is distributed under the GPL-2.0-or-later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Leiterrunde Anmeldung 3.17.1\n"
+"Project-Id-Version: Leiterrunde Anmeldung 3.18.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/leiterrunde-anmeldung\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-29T08:07:45+00:00\n"
+"POT-Creation-Date: 2026-12-31T17:16:11+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: leiterrunde-anmeldung\n"
@@ -301,44 +301,48 @@ msgid "Zu den Einstellungen"
 msgstr ""
 
 #: includes/class-admin.php:241
-msgid "Kommende Veranstaltungen auf einer Seite zeigen:"
-msgstr ""
-
-#: includes/class-admin.php:241
-msgid "Mit vergangenen:"
+msgid "Teilnahmebedingungen aus Nextcloud auf einer Seite zeigen:"
 msgstr ""
 
 #: includes/class-admin.php:242
+msgid "Kommende Veranstaltungen auf einer Seite zeigen:"
+msgstr ""
+
+#: includes/class-admin.php:242
+msgid "Mit vergangenen:"
+msgstr ""
+
+#: includes/class-admin.php:243
 msgid "Übersicht ansehen"
 msgstr ""
 
-#: includes/class-admin.php:244
+#: includes/class-admin.php:245
 msgid "Familien sehen und ändern ihre Daten hier:"
 msgstr ""
 
-#: includes/class-admin.php:247
+#: includes/class-admin.php:248
 msgid "Seite für den Widerruf, zum Beispiel für das Menü im Fuß der Website:"
 msgstr ""
 
 #. translators: %s: IP-Adresse
-#: includes/class-admin.php:252
+#: includes/class-admin.php:253
 #, php-format
 msgid "Die Website läuft offenbar hinter einem Proxy (%s). Dann sehen alle Familien wie ein einziger Anschluss aus und sperren sich gegenseitig aus. Trage diese Adresse in den Einstellungen unter „Vertrauenswürdige Proxys“ ein."
 msgstr ""
 
-#: includes/class-admin.php:255
+#: includes/class-admin.php:256
 #: includes/class-page.php:34
 #: includes/class-page.php:58
 #: includes/template-event.php:23
 msgid "Veranstaltungen"
 msgstr ""
 
-#: includes/class-admin.php:258
+#: includes/class-admin.php:259
 msgid "Noch nichts empfangen. Veröffentliche eine Veranstaltung in Nextcloud, dann erscheint sie hier."
 msgstr ""
 
-#: includes/class-admin.php:260
-#: includes/class-admin.php:315
+#: includes/class-admin.php:261
+#: includes/class-admin.php:316
 #: includes/class-family.php:532
 #: includes/class-page.php:35
 #: includes/class-page.php:57
@@ -348,62 +352,62 @@ msgstr ""
 msgid "Veranstaltung"
 msgstr ""
 
-#: includes/class-admin.php:260
+#: includes/class-admin.php:261
 #: includes/class-changes.php:149
 msgid "Zeitraum"
 msgstr ""
 
-#: includes/class-admin.php:260
+#: includes/class-admin.php:261
 msgid "Formular"
 msgstr ""
 
-#: includes/class-admin.php:260
+#: includes/class-admin.php:261
 msgid "Shortcode"
 msgstr ""
 
-#: includes/class-admin.php:260
+#: includes/class-admin.php:261
 msgid "Flyer"
 msgstr ""
 
-#: includes/class-admin.php:260
+#: includes/class-admin.php:261
 msgid "Empfangen"
 msgstr ""
 
-#: includes/class-admin.php:262
+#: includes/class-admin.php:263
 msgid "offen"
 msgstr ""
 
-#: includes/class-admin.php:263
+#: includes/class-admin.php:264
 msgid "startet noch"
 msgstr ""
 
-#: includes/class-admin.php:264
+#: includes/class-admin.php:265
 msgid "pausiert"
 msgstr ""
 
-#: includes/class-admin.php:265
+#: includes/class-admin.php:266
 msgid "ohne Anmeldung"
 msgstr ""
 
-#: includes/class-admin.php:266
+#: includes/class-admin.php:267
 msgid "geschlossen"
 msgstr ""
 
-#: includes/class-admin.php:267
+#: includes/class-admin.php:268
 msgid "nicht sichtbar"
 msgstr ""
 
-#: includes/class-admin.php:272
+#: includes/class-admin.php:273
 msgid "in Nextcloud gelöscht"
 msgstr ""
 
-#: includes/class-admin.php:274
-#: includes/class-admin.php:317
+#: includes/class-admin.php:275
+#: includes/class-admin.php:318
 msgid "Warteliste"
 msgstr ""
 
 #. translators: %d: Anzahl freier Plätze
-#: includes/class-admin.php:277
+#: includes/class-admin.php:278
 #, php-format
 msgid "%d Platz frei"
 msgid_plural "%d Plätze frei"
@@ -411,71 +415,71 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s: Schlagwörter
-#: includes/class-admin.php:283
+#: includes/class-admin.php:284
 #, php-format
 msgid "Schlagwort: %s"
 msgstr ""
 
 #. translators: %s: Schlagwörter
-#: includes/class-admin.php:285
+#: includes/class-admin.php:286
 #, php-format
 msgid "Nur in Listen mit Schlagwort: %s"
 msgstr ""
 
-#: includes/class-admin.php:288
+#: includes/class-admin.php:289
 #: includes/class-page.php:39
 msgid "Seite ansehen"
 msgstr ""
 
-#: includes/class-admin.php:295
+#: includes/class-admin.php:296
 msgid "Einblenden"
 msgstr ""
 
-#: includes/class-admin.php:295
+#: includes/class-admin.php:296
 msgid "Ausblenden"
 msgstr ""
 
-#: includes/class-admin.php:299
+#: includes/class-admin.php:300
 msgid "Jetzt mit Nextcloud abgleichen"
 msgstr ""
 
-#: includes/class-admin.php:302
+#: includes/class-admin.php:303
 msgid "Lokaler Anmeldestatus"
 msgstr ""
 
-#: includes/class-admin.php:302
+#: includes/class-admin.php:303
 msgid "Die vollständigen Anmeldungen liegen in Nextcloud. Hier steht nur, was für E-Mails und Statusabfrage nötig ist."
 msgstr ""
 
-#: includes/class-admin.php:304
+#: includes/class-admin.php:305
 msgid "wird übertragen"
 msgstr ""
 
-#: includes/class-admin.php:305
+#: includes/class-admin.php:306
 msgid "wartet auf Übertragung"
 msgstr ""
 
-#: includes/class-admin.php:306
+#: includes/class-admin.php:307
 msgid "vorgemerkt"
 msgstr ""
 
-#: includes/class-admin.php:307
+#: includes/class-admin.php:308
 msgid "bestätigt"
 msgstr ""
 
-#: includes/class-admin.php:308
+#: includes/class-admin.php:309
 msgid "storniert"
 msgstr ""
 
-#: includes/class-admin.php:309
+#: includes/class-admin.php:310
 msgid "fehlgeschlagen, bitte Familie kontaktieren"
 msgstr ""
 
-#: includes/class-admin.php:313
+#: includes/class-admin.php:314
 msgid "Keine lokalen Einträge."
 msgstr ""
 
-#: includes/class-admin.php:315
+#: includes/class-admin.php:316
 #: includes/class-family.php:510
 #: includes/class-form.php:500
 #: includes/class-privacy.php:37
@@ -483,79 +487,79 @@ msgstr ""
 msgid "Name"
 msgstr ""
 
-#: includes/class-admin.php:315
+#: includes/class-admin.php:316
 #: includes/class-form.php:449
 #: includes/class-privacy.php:38
 msgid "E-Mail"
 msgstr ""
 
-#: includes/class-admin.php:315
+#: includes/class-admin.php:316
 #: includes/class-privacy.php:39
 msgid "Status"
 msgstr ""
 
-#: includes/class-admin.php:315
+#: includes/class-admin.php:316
 msgid "Bestätigungsmail"
 msgstr ""
 
-#: includes/class-admin.php:315
+#: includes/class-admin.php:316
 msgid "Eingang"
 msgstr ""
 
-#: includes/class-admin.php:315
-#: includes/class-admin.php:329
+#: includes/class-admin.php:316
+#: includes/class-admin.php:330
 msgid "Referenz"
 msgstr ""
 
-#: includes/class-admin.php:317
+#: includes/class-admin.php:318
 msgid "abgelehnt"
 msgstr ""
 
-#: includes/class-admin.php:317
+#: includes/class-admin.php:318
 msgid "versendet"
 msgstr ""
 
-#: includes/class-admin.php:317
+#: includes/class-admin.php:318
 msgid "ausstehend"
 msgstr ""
 
 #. translators: %s: Zeitpunkt
-#: includes/class-admin.php:324
+#: includes/class-admin.php:325
 msgid "Diagnose"
 msgstr ""
 
 #. translators: %s: Zeitpunkt
-#: includes/class-admin.php:324
+#: includes/class-admin.php:325
 #, php-format
 msgid "Nächste Statusabfrage: %s"
 msgstr ""
 
 #. translators: %s: Zeitpunkt
-#: includes/class-admin.php:324
+#: includes/class-admin.php:325
 msgid "nicht geplant"
 msgstr ""
 
-#: includes/class-admin.php:327
+#: includes/class-admin.php:328
 msgid "Keine Fehler aufgezeichnet."
 msgstr ""
 
-#: includes/class-admin.php:329
+#: includes/class-admin.php:330
 msgid "Zeit"
 msgstr ""
 
-#: includes/class-admin.php:329
+#: includes/class-admin.php:330
 msgid "Bereich"
 msgstr ""
 
-#: includes/class-admin.php:329
+#: includes/class-admin.php:330
 msgid "Aktion"
 msgstr ""
 
-#: includes/class-admin.php:329
+#: includes/class-admin.php:330
 msgid "HTTP"
 msgstr ""
 
-#: includes/class-admin.php:329
+#: includes/class-admin.php:330
 msgid "Fehler"
 msgstr ""
 
@@ -595,13 +599,21 @@ msgstr ""
 msgid "%1$s: %2$s (bisher %3$s)"
 msgstr ""
 
+#: includes/class-consents.php:101
+msgid "Bitte setze dieses Häkchen, damit wir die Anmeldung annehmen können."
+msgstr ""
+
+#: includes/class-consents.php:112
+msgid "Bitte wähle eine Antwort. Auch „Nein“ ist in Ordnung."
+msgstr ""
+
 #: includes/class-controller.php:33
 msgid "Das hat leider nicht geklappt. Bitte versuche es später noch einmal oder wende dich an das Team."
 msgstr ""
 
 #. translators: %s: Referenz
 #: includes/class-controller.php:35
-#: includes/class-controller.php:683
+#: includes/class-controller.php:694
 #: includes/class-family.php:136
 #, php-format
 msgid "Referenz: %s"
@@ -681,24 +693,24 @@ msgid "Diese Person steht schon auf der Liste."
 msgstr ""
 
 #. translators: %s: Name
-#: includes/class-controller.php:612
+#: includes/class-controller.php:623
 #, php-format
 msgid "Die Anmeldung für %s liegt uns schon vor. Wenn du etwas ändern möchtest, wende dich bitte an das Team."
 msgstr ""
 
-#: includes/class-controller.php:633
+#: includes/class-controller.php:644
 msgid "Deine Anmeldung wird gerade verarbeitet. Bitte warte einen Moment."
 msgstr ""
 
-#: includes/class-controller.php:677
+#: includes/class-controller.php:688
 msgid "Die Anmeldung ist gerade nicht geöffnet. Bitte versuche es später noch einmal."
 msgstr ""
 
-#: includes/class-controller.php:680
+#: includes/class-controller.php:691
 msgid "Die Mitgliedsnummer konnte nicht bestätigt werden. Bitte prüfe sie noch einmal."
 msgstr ""
 
-#: includes/class-controller.php:684
+#: includes/class-controller.php:695
 msgid "Die Anmeldung wurde nicht angenommen. Bitte prüfe deine Angaben oder wende dich an das Team."
 msgstr ""
 
@@ -757,31 +769,31 @@ msgid "Anmeldung beendet"
 msgstr ""
 
 #. translators: %d: Mindestalter
-#: includes/class-event.php:315
+#: includes/class-event.php:327
 #, php-format
 msgid "ab %d Jahren"
 msgstr ""
 
 #. translators: %d: Höchstalter
-#: includes/class-event.php:319
+#: includes/class-event.php:331
 #, php-format
 msgid "bis %d Jahre"
 msgstr ""
 
 #. translators: 1: Mindestalter, 2: Höchstalter
-#: includes/class-event.php:322
+#: includes/class-event.php:334
 #, php-format
 msgid "%d Jahre"
 msgstr ""
 
 #. translators: 1: Mindestalter, 2: Höchstalter
-#: includes/class-event.php:322
+#: includes/class-event.php:334
 #, php-format
 msgid "%1$d bis %2$d Jahre"
 msgstr ""
 
 #. translators: 1: erster Tag, 2: letzter Tag
-#: includes/class-event.php:451
+#: includes/class-event.php:463
 #, php-format
 msgid "%1$s bis %2$s"
 msgstr ""
@@ -819,7 +831,7 @@ msgstr ""
 
 #: includes/class-family.php:216
 #: includes/class-form.php:57
-#: includes/class-rest.php:177
+#: includes/class-rest.php:184
 #: includes/class-withdrawal.php:96
 msgid "Ungültige Anfrage."
 msgstr ""
@@ -1030,7 +1042,7 @@ msgstr ""
 
 #: includes/class-family.php:557
 #: includes/class-form.php:527
-#: includes/class-form.php:579
+#: includes/class-form.php:616
 msgid "Ändern"
 msgstr ""
 
@@ -1101,7 +1113,7 @@ msgid "Zurzeit nirgends angemeldet."
 msgstr ""
 
 #: includes/class-family.php:612
-#: includes/class-form.php:614
+#: includes/class-form.php:651
 msgid "Bestätigt"
 msgstr ""
 
@@ -1110,17 +1122,17 @@ msgid "Auf der Warteliste"
 msgstr ""
 
 #: includes/class-family.php:613
-#: includes/class-form.php:614
+#: includes/class-form.php:651
 msgid "Eingegangen, noch nicht bestätigt"
 msgstr ""
 
 #: includes/class-family.php:614
-#: includes/class-form.php:614
+#: includes/class-form.php:651
 msgid "Abgelehnt"
 msgstr ""
 
 #: includes/class-family.php:614
-#: includes/class-form.php:614
+#: includes/class-form.php:651
 msgid "Storniert"
 msgstr ""
 
@@ -1283,7 +1295,7 @@ msgid "Wir können diese Angaben nicht eindeutig zuordnen. Das Team hilft dir di
 msgstr ""
 
 #: includes/class-form.php:351
-#: includes/class-form.php:650
+#: includes/class-form.php:687
 msgid "Zurück"
 msgstr ""
 
@@ -1490,127 +1502,139 @@ msgid_plural "Es sind nur noch %d Plätze frei. Wer keinen Platz mehr bekommt, k
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/class-form.php:572
+#: includes/class-form.php:573
 msgid "Merkt euch unsere Daten für die nächste Anmeldung"
 msgstr ""
 
-#: includes/class-form.php:573
+#: includes/class-form.php:574
 msgid "Freiwillig und jederzeit widerrufbar. Sonst löschen wir sie nach der Veranstaltung."
 msgstr ""
 
-#: includes/class-form.php:574
+#: includes/class-form.php:575
 msgid "Datenschutzerklärung"
 msgstr ""
 
-#: includes/class-form.php:575
+#: includes/class-form.php:576
 msgid "Auf die Warteliste setzen"
 msgstr ""
 
-#: includes/class-form.php:575
+#: includes/class-form.php:576
 msgid "Anmeldung abschicken"
 msgstr ""
 
-#: includes/class-form.php:585
+#: includes/class-form.php:581
+msgid "Einverständnis"
+msgstr ""
+
+#: includes/class-form.php:582
+msgid "Diese Texte haben sich gerade geändert. Bitte prüfe sie noch einmal und schicke die Anmeldung dann ab."
+msgstr ""
+
+#: includes/class-form.php:609
+msgid "Teilnahmebedingungen lesen"
+msgstr ""
+
+#: includes/class-form.php:622
 msgid "Weitere Anmeldung"
 msgstr ""
 
-#: includes/class-form.php:587
+#: includes/class-form.php:624
 msgid "Bitte wende dich an das Team"
 msgstr ""
 
-#: includes/class-form.php:587
+#: includes/class-form.php:624
 msgid "Zu dieser Anmeldung können wir hier keinen Status anzeigen."
 msgstr ""
 
 #. translators: %s: Vornamen
-#: includes/class-form.php:592
+#: includes/class-form.php:629
 #, php-format
 msgid "Nicht geklappt hat es für: %s. Bitte wende dich dafür an das Team."
 msgstr ""
 
 #. translators: 1: Vornamen der neu Angemeldeten, 2: Vornamen der schon Angemeldeten
-#: includes/class-form.php:596
+#: includes/class-form.php:633
 #, php-format
 msgid "Diese Anmeldung gilt für: %1$s. Schon vorher angemeldet: %2$s. Daran haben wir nichts geändert."
 msgstr ""
 
-#: includes/class-form.php:599
+#: includes/class-form.php:636
 msgid "Wir haben deine Angaben"
 msgstr ""
 
-#: includes/class-form.php:599
+#: includes/class-form.php:636
 msgid "Die Übertragung dauert gerade etwas länger und läuft von selbst weiter. Bitte melde dich nicht noch einmal an."
 msgstr ""
 
 #. translators: %s: Referenz
-#: includes/class-form.php:601
+#: includes/class-form.php:638
 #, php-format
 msgid "Bis morgen keine E-Mail? Dann melde dich mit dieser Referenz beim Team: %s"
 msgstr ""
 
-#: includes/class-form.php:605
+#: includes/class-form.php:642
 msgid "Geschafft, ihr seid dabei!"
 msgstr ""
 
-#: includes/class-form.php:605
+#: includes/class-form.php:642
 msgid "Alles Weitere kommt per E-Mail."
 msgstr ""
 
-#: includes/class-form.php:607
+#: includes/class-form.php:644
 msgid "Ihr steht auf der Warteliste"
 msgstr ""
 
-#: includes/class-form.php:607
+#: includes/class-form.php:644
 msgid "Alle Plätze sind vergeben. Wird einer frei, bekommst du eine E-Mail. Bis dahin ist nichts zu bezahlen."
 msgstr ""
 
-#: includes/class-form.php:609
+#: includes/class-form.php:646
 msgid "Anmeldung ist eingegangen"
 msgstr ""
 
-#: includes/class-form.php:609
+#: includes/class-form.php:646
 msgid "Das Team prüft sie und bestätigt sie per E-Mail. Bis dahin ist nichts zu bezahlen."
 msgstr ""
 
-#: includes/class-form.php:609
+#: includes/class-form.php:646
 msgid "Du bekommst eine E-Mail, sobald sich etwas ändert."
 msgstr ""
 
-#: includes/class-form.php:614
+#: includes/class-form.php:651
 msgid "Auf der Warteliste, noch kein Platz"
 msgstr ""
 
-#: includes/class-form.php:614
+#: includes/class-form.php:651
 msgid "Mitgliedschaft wird geprüft, noch nicht bestätigt"
 msgstr ""
 
-#: includes/class-form.php:614
+#: includes/class-form.php:651
 msgid "Vorgemerkt, noch nicht bestätigt"
 msgstr ""
 
 #. translators: %s: Zahlungsreferenz
-#: includes/class-form.php:621
+#: includes/class-form.php:658
 #, php-format
 msgid "Verwendungszweck: %s"
 msgstr ""
 
-#: includes/class-form.php:629
+#: includes/class-form.php:666
 msgid "Bitte für jede Person einzeln überweisen"
 msgstr ""
 
-#: includes/class-form.php:629
+#: includes/class-form.php:666
 msgid "Teilnahmebeitrag überweisen"
 msgstr ""
 
-#: includes/class-form.php:640
+#: includes/class-form.php:677
 msgid "Das Team prüft gerade die Mitgliedschaft. Wird sie nicht bestätigt, gilt der normale Preis."
 msgstr ""
 
-#: includes/class-form.php:682
+#: includes/class-form.php:719
 msgid "(freiwillig)"
 msgstr ""
 
-#: includes/class-form.php:690
+#: includes/class-form.php:727
 msgid "Bitte wählen"
 msgstr ""
 
@@ -2244,6 +2268,20 @@ msgstr ""
 
 #: includes/class-shortlink-admin.php:294
 msgid "Klicks"
+msgstr ""
+
+#: includes/class-terms.php:27
+msgid "Teilnahmebedingungen"
+msgstr ""
+
+#: includes/class-terms.php:80
+msgid "Hier erscheinen die Teilnahmebedingungen, sobald sie in Nextcloud unter „Einstellungen → Einverständnis“ stehen. Diesen Hinweis sieht nur das Team."
+msgstr ""
+
+#. translators: %s: Datum
+#: includes/class-terms.php:86
+#, php-format
+msgid "Stand: %s"
 msgstr ""
 
 #: includes/class-ticket.php:20

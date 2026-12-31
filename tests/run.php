@@ -2379,6 +2379,101 @@ final class Lranm_Tests {
 		remove_filter( 'pre_option_permalink_structure', $pretty );
 	}
 
+	/** Push von einer App ab 0.0.48. */
+	private static function consents( array $over = array() ): array {
+		return $over + array(
+			'version' => str_repeat( 'a', 32 ),
+			'terms'   => array( 'label' => 'Ich akzeptiere die [Teilnahmebedingungen].', 'url' => '', 'text' => "Regel <1>\n\nRegel 2" ),
+			'privacy' => array( 'label' => 'Ich habe die [Datenschutzhinweise] gelesen.', 'url' => 'https://example.org/datenschutz' ),
+			'health'  => array( 'label' => 'Ich willige ein.', 'fields' => array( 'allergies' ) ),
+			'photos'  => array( 'label' => 'Fotos von %s?', 'hint' => 'Freiwillig', 'options' => array( array( 'id' => 'public', 'label' => 'Ja' ), array( 'id' => 'internal', 'label' => 'Nur intern' ), array( 'id' => 'no', 'label' => 'Nein' ) ) ),
+		);
+	}
+
+	public static function test_29_consents(): void {
+		$fields = array(
+			array( 'key' => 'allergies', 'label' => 'Allergien', 'type' => 'text', 'required' => false ),
+			array( 'key' => 'photo_consent', 'label' => 'Fotoerlaubnis', 'type' => 'select', 'required' => true, 'options' => array( 'Ja', 'Nein' ) ),
+		);
+		$keys = static fn( string $id ) => array_column( Event::reg_fields( Db::event( $id ) ), 'key' );
+		$e    = self::make_event( array( 'reg_fields' => $fields, 'presale' => null ) );
+		self::same( array( 'allergies', 'photo_consent' ), $keys( $e ), 'Ältere App: Fotofrage bleibt ein Feld' );
+		$e = self::make_event( array( 'reg_fields' => $fields, 'presale' => null, 'consents' => self::consents() ) );
+		self::same( array( 'allergies' ), $keys( $e ), 'Neue App: nicht doppelt fragen' );
+
+		self::nc( array( 'family_lookup' => array( 200, array( 'ok' => true, 'found' => false ) ), 'registration' => self::created() ) );
+		self::browser( 'lookup', self::start_input( $e ) );
+		self::fill( array( 'fields' => array() ) );
+		$html = self::add_child( 'Tom', array( 'fields' => array( 'allergies' => 'Nüsse' ) ) )->get_data()['html'];
+		foreach ( array( 'Fotos von Emma?', 'Fotos von Tom?', 'name="photos_1"', 'Regel &lt;1&gt;', '<a href="https://example.org/datenschutz" target="_blank" rel="noopener">Datenschutzhinweise</a>', 'name="agree_health"' ) as $part ) {
+			self::ok( str_contains( $html, $part ), 'Übersicht zeigt: ' . $part );
+		}
+		self::ok( ! str_contains( $html, 'checked' ), 'Nichts ist vorausgewählt' );
+		self::ok( ! str_contains( $html, '[' ), 'Keine Klammern im Text' );
+
+		self::age_flow();
+		$version = array( 'consent_version' => str_repeat( 'a', 32 ) );
+		$r       = self::browser( 'register', $version );
+		self::same( 422, $r->get_status(), 'Ohne Antworten geht es nicht weiter' );
+		self::same( array( 'photos_1', 'photos_0', 'agree_terms', 'agree_privacy', 'agree_health' ), array_keys( (array) $r->get_data()['errors'] ), 'Alle fehlenden Antworten' );
+		$all = $version + array( 'photos_0' => 'public', 'photos_1' => 'no', 'agree_terms' => '1', 'agree_privacy' => '1', 'agree_health' => '1' );
+		self::same( array( 'photos_0' ), array_keys( (array) self::browser( 'register', array( 'photos_0' => 'egal' ) + $all )->get_data()['errors'] ), 'Unbekannte Antwort' );
+		self::same( 0, count( self::calls( 'registration' ) ), 'Bis dahin nichts gesendet' );
+
+		// Das Team ändert den Text, während jemand die Seite offen hat.
+		self::make_event( array( 'reg_fields' => $fields, 'presale' => null, 'consents' => self::consents( array( 'version' => str_repeat( 'b', 32 ) ) ) ) );
+		$r = self::browser( 'register', $all )->get_data();
+		self::same( 'summary', $r['step'], 'Neuer Text: Übersicht noch einmal' );
+		self::ok( str_contains( $r['html'], 'haben sich gerade geändert' ) && str_contains( $r['html'], str_repeat( 'b', 32 ) ), 'Hinweis und neue Fassung' );
+		self::age_flow();
+		self::same( 'done', self::browser( 'register', array( 'consent_version' => str_repeat( 'b', 32 ) ) + $all )->get_data()['step'], 'Mit allen Antworten abgeschickt' );
+		$c = array_map( static fn( $h ) => $h['body']['registration']['consents'], self::calls( 'registration' ) );
+		self::ok( abs( time() - $c[0]['at'] ) < 5, 'Zeitpunkt' );
+		unset( $c[0]['at'], $c[1]['at'] );
+		$same = array( 'version' => str_repeat( 'b', 32 ), 'terms' => true, 'privacy' => true );
+		self::same( array( 'photos' => 'public' ) + $same + array( 'privacy_url' => 'https://example.org/datenschutz' ), $c[0], 'Emma: Fotos ja, keine Gesundheitsangaben' );
+		self::same( array( 'photos' => 'no' ) + $same + array( 'health' => true, 'privacy_url' => 'https://example.org/datenschutz' ), $c[1], 'Tom: Fotos nein, Einwilligung zur Gesundheit' );
+	}
+
+	public static function test_29b_consents_optional_and_invalid(): void {
+		$c = self::consents( array( 'terms' => null, 'privacy' => array( 'label' => 'Datenschutz', 'url' => '' ) ) );
+		$p = array( array( 'data' => array( 'allergies' => '' ) ) );
+		add_filter( 'privacy_policy_url', '__return_empty_string', 99 );
+		self::same( array(), array_keys( LeiterrundeAnmeldung\Consents::boxes( LeiterrundeAnmeldung\Consents::parse( $c ), $p ) ), 'Ohne Texte keine Häkchen' );
+		remove_filter( 'privacy_policy_url', '__return_empty_string', 99 );
+		add_filter( 'privacy_policy_url', $url = static fn() => 'https://example.org/wp' );
+		self::same( 'https://example.org/wp', LeiterrundeAnmeldung\Consents::boxes( LeiterrundeAnmeldung\Consents::parse( $c ), $p )['privacy']['url'], 'Datenschutzseite von WordPress' );
+		remove_filter( 'privacy_policy_url', $url );
+		foreach ( array( 'x', array( 'version' => '1' ) + $c, array( 'photos' => array() ) + $c, array( 'privacy' => array( 'label' => 'x', 'url' => 'javascript:alert(1)' ) ) + $c, array( 'health' => array( 'label' => 'x', 'fields' => array( '<b>' ) ) ) + $c ) as $n => $bad ) {
+			self::same( 422, self::push( self::event_payload( array( 'consents' => $bad ) ) )->get_status(), 'Ungültig ' . $n );
+		}
+	}
+
+	public static function test_30_terms_page(): void {
+		$real = get_option( 'lranm_terms' );
+		$site = LeiterrundeAnmeldung\Terms::url(); // Hat die Website schon so eine Seite, bleibt sie die erste.
+		$push = static fn( $t ) => self::push( array( 'terms_page' => $t ) );
+		foreach ( array( 'x', array( 'text' => 1, 'changed_at' => 1 ), array( 'text' => 'x' ) ) as $n => $bad ) {
+			self::same( 422, $push( $bad )->get_status(), 'Ungültig ' . $n );
+		}
+		$text = "Vorwort <script>\nZeile 2\n\n## I) Anmeldung\n- eins\n- zwei\nEnde";
+		$r    = $push( array( 'text' => $text, 'changed_at' => 1798000000 ) );
+		self::same( array( 'ok' => true, 'terms_url' => $site ), $r->get_data(), 'Noch keine Seite' );
+		$page = wp_insert_post( array( 'post_type' => 'page', 'post_status' => 'draft', 'post_title' => 'TB', 'post_content' => '[leiterrunde_teilnahmebedingungen]' ) );
+		self::same( $site, LeiterrundeAnmeldung\Terms::url(), 'Entwurf zählt nicht' );
+		wp_update_post( array( 'ID' => $page, 'post_status' => 'publish' ) );
+		self::same( $site ?: get_permalink( $page ), $push( array( 'text' => $text, 'changed_at' => 1798000000 ) )->get_data()['terms_url'], 'Seite mit Shortcode' );
+		$html = do_shortcode( '[leiterrunde_teilnahmebedingungen]' );
+		self::ok( str_contains( $html, '<p>Vorwort &lt;script&gt;<br>Zeile 2</p><h2>I) Anmeldung</h2><ul><li>eins</li><li>zwei</li></ul><p>Ende</p>' ), 'Text als HTML' );
+		self::ok( str_contains( $html, 'Stand: ' ), 'Datum' );
+		wp_update_post( array( 'ID' => $page, 'post_content' => '<!-- wp:leiterrunde-anmeldung/teilnahmebedingungen /-->' ) );
+		self::same( $site ?: get_permalink( $page ), LeiterrundeAnmeldung\Terms::url(), 'Seite mit Block' );
+		$push( array( 'text' => '', 'changed_at' => 0 ) );
+		self::same( '', do_shortcode( '[leiterrunde_teilnahmebedingungen]' ), 'Ohne Text nichts für Besucher' );
+		wp_delete_post( $page, true );
+		$real ? update_option( 'lranm_terms', $real, false ) : delete_option( 'lranm_terms' );
+	}
+
 	public static function test_21_age(): void {
 		$push = array( 'id' => 77, 'title' => 'Zeltlager', 'start_date' => '2027-07-24', 'reg_fields' => array() );
 		$row  = static fn( $age ) => Event::from_push( null === $age ? $push : $push + array( 'age' => $age ) );

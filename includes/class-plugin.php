@@ -35,6 +35,7 @@ final class Plugin {
 		load_plugin_textdomain( 'leiterrunde-anmeldung', false, dirname( plugin_basename( LRANM_FILE ) ) . '/languages' );
 		Form::register();
 		EventList::register();
+		Terms::register();
 		Page::register();
 		Shortlink::register();
 		if ( get_option( Db::OPTION ) !== Db::VERSION ) {

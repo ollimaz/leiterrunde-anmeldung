@@ -1,5 +1,14 @@
 # Änderungen
 
+## 3.18.0
+
+### Neu
+
+- **Einverständnis bei jeder Anmeldung:** Vor dem Abschicken fragt das Formular nach der Fotoerlaubnis für jedes Kind, den Datenschutzhinweisen und den Teilnahmebedingungen. Haben Eltern eine Frage zur Gesundheit beantwortet, kommt die Einwilligung dafür dazu. Nichts ist vorausgewählt.
+- Die Texte pflegt ihr in Nextcloud unter „Einstellungen → Einverständnis“. Dafür braucht ihr die App ab 0.0.48. Mit einer älteren App bleibt das Formular, wie es war.
+- **Teilnahmebedingungen auf der Website:** Der Shortcode `[leiterrunde_teilnahmebedingungen]` oder der Block „Teilnahmebedingungen“ zeigt den Text aus Nextcloud. Ändert ihr ihn dort, ändert er sich hier und im Formular von selbst.
+- Fehlt dort ein Link zu den Datenschutzhinweisen, nimmt das Formular die Datenschutzseite aus WordPress.
+
 ## 3.17.1
 
 ### Neu

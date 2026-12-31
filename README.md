@@ -56,6 +56,7 @@
    - `[leiterrunde_anmeldung]` zeigt die offene Veranstaltung, bei mehreren eine Auswahl.
    - `[leiterrunde_anmeldung event="evt-…"]` zeigt genau eine. Die Kennung steht in der Übersicht.
 
+   - `[leiterrunde_teilnahmebedingungen]` zeigt die Teilnahmebedingungen aus Nextcloud (App ab 0.0.48). Es gibt auch den Block „Teilnahmebedingungen“. Ändert ihr den Text in Nextcloud, ändert er sich auf der Seite und im Formular.
    - `[leiterrunde_veranstaltungen]` listet alle kommenden Veranstaltungen, darunter ein Knopf zur Übersicht. `anzahl="3"` begrenzt die Liste, `vergangene="ja"` zeigt auch die vergangenen. `schlagwort="minis"` zeigt nur Veranstaltungen mit diesem Schlagwort, mehrere mit Komma getrennt.
 
 ### Seiten der Veranstaltungen (seit 3.1.0)
@@ -227,6 +228,7 @@ Eigene Tabellen statt Custom Post Type: Veranstaltungen werden nicht in WordPres
 
 ## Datenschutz
 
+- **Einverständnis** (App ab 0.0.48): Vor dem Abschicken fragt das Formular bei jeder Veranstaltung nach der Fotoerlaubnis je Kind, den Datenschutzhinweisen, den Teilnahmebedingungen und, falls Fragen zur Gesundheit beantwortet wurden, nach der Einwilligung dafür. Die Texte pflegt das Team in Nextcloud unter „Einstellungen → Einverständnis“. Ist dort kein Link zu den Datenschutzhinweisen eingetragen, gilt die Datenschutzseite aus „Einstellungen → Datenschutz“ in WordPress. Fehlt auch die, entfällt dieses Häkchen.
 - **Dauerhaft in WordPress:** nur die Felder oben. Löschung nach Veranstaltungsende plus Aufbewahrungsfrist. Veranstaltungen ohne Datum: ein Jahr nach der Anmeldung.
 - **Vollständige Angaben:** liegen verschlüsselt in WordPress, bis Nextcloud geantwortet hat, normalerweise wenige Sekunden. Bei einem Ausfall höchstens 3 Tage. Der betriebliche Grund: Sonst ginge die Anmeldung verloren.
 - **Während des Ausfüllens:** Die Angaben und Tokens liegen bis zu 2 Stunden verschlüsselt in einem Transient. Der Browser hat nur eine zufällige Kennung im HttpOnly-Cookie. Für die Datenschutzerklärung: Die Cookies `lranm_flow`, `lranm_merge` und `lranm_familie` sind technisch notwendig.

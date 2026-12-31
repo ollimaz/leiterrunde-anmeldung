@@ -46,7 +46,7 @@ Statt WordPress-Nonces schützen eine Herkunftsprüfung und SameSite-Cookies vor
 | Tokens verschlüsselt und kurzlebig | `Flow`, `Crypto` | Test 05c |
 | Logs ohne Tokens und Personendaten | `Redactor`, `Diagnostics` | Test 10, 10b |
 | Löschung nach der Frist | `Db::purge` | Test 08d |
-| Einwilligung nicht vorausgewählt | `Form::details` | Test 06 |
+| Einwilligung nicht vorausgewählt | `Form::details`, `Form::consents` | Test 06, 29 |
 | Kein Tracking | keine externen Aufrufe im Formular | Code |
 
 ## Bekannte Restrisiken

@@ -114,6 +114,13 @@ final class Rest {
 			Changes::schedule();
 			return self::response( array( 'ok' => true ), 200 );
 		}
+		if ( isset( $p['terms_page'] ) ) {
+			try {
+				return self::response( array( 'ok' => true, 'terms_url' => Terms::receive( $p['terms_page'] ) ), 200 );
+			} catch ( \InvalidArgumentException $e ) {
+				return self::response( array( 'error' => 'invalid field: terms_page' ), 422 );
+			}
+		}
 		try {
 			$event = Event::from_push( $p );
 		} catch ( \InvalidArgumentException $e ) {
@@ -132,7 +139,7 @@ final class Rest {
 		Page::sync( $remote_id );
 		Flyer::schedule( $remote_id );
 		Live::purge();
-		return self::response( array( 'ok' => true, 'remote_id' => $remote_id, 'features' => array( 'confirmation_mail', 'bank_account', 'manual_registrations', 'event_visibility', 'photo_upload', 'photo_view' ) ), 200 );
+		return self::response( array( 'ok' => true, 'remote_id' => $remote_id, 'features' => array( 'confirmation_mail', 'bank_account', 'manual_registrations', 'event_visibility', 'photo_upload', 'photo_view', 'consents' ) ), 200 );
 	}
 
 	/** Nextcloud meldet eine Löschung. Unbekannte Veranstaltungen sind kein Fehler: Sie sind schon weg. */

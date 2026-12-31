@@ -18,7 +18,7 @@ foreach ( $wpdb->get_col( "SELECT ID FROM {$wpdb->posts} WHERE post_type = 'lran
 foreach ( array( 'events', 'registrations', 'limits', 'notices', 'links', 'link_clicks' ) as $lranm_table ) {
 	$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}lranm_{$lranm_table}" ); // phpcs:ignore WordPress.DB
 }
-foreach ( array( 'lranm_settings', 'lranm_db_version', 'lranm_diag', 'lranm_fail_counts', 'lranm_nc_features', 'lranm_changes_cursor', 'lranm_rules_version' ) as $lranm_option ) {
+foreach ( array( 'lranm_settings', 'lranm_db_version', 'lranm_diag', 'lranm_fail_counts', 'lranm_nc_features', 'lranm_changes_cursor', 'lranm_rules_version', 'lranm_terms' ) as $lranm_option ) {
 	delete_option( $lranm_option );
 }
 wp_clear_scheduled_hook( 'lranm_cron' );

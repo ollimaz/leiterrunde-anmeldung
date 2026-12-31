@@ -566,13 +566,50 @@ final class Form {
 			/* translators: %d: Anzahl freier Plätze */
 			$html .= '<p class="lranm-note">' . esc_html( sprintf( _n( 'Es ist nur noch %d Platz frei. Wer keinen Platz mehr bekommt, kommt auf die Warteliste.', 'Es sind nur noch %d Plätze frei. Wer keinen Platz mehr bekommt, kommt auf die Warteliste.', (int) $e['free_places'], 'leiterrunde-anmeldung' ), (int) $e['free_places'] ) ) . '</p>';
 		}
-		$privacy = get_privacy_policy_url();
+		$consents = Event::consents( $e );
+		$privacy = $consents ? '' : get_privacy_policy_url(); // Sonst steht der Link schon darüber.
 		$checked = ! empty( self::$values['consent'] ) ? ' checked' : '';
-		return $html . self::open_form( 'register' )
+		return $html . self::open_form( 'register' ) . ( $consents ? self::consents( $consents, $flow ) : '' )
 			. '<label class="lranm-check"><input type="checkbox" name="consent" value="1"' . $checked . '> <span>' . esc_html__( 'Merkt euch unsere Daten für die nächste Anmeldung', 'leiterrunde-anmeldung' )
 			. '<small>' . esc_html__( 'Freiwillig und jederzeit widerrufbar. Sonst löschen wir sie nach der Veranstaltung.', 'leiterrunde-anmeldung' )
 			. ( $privacy ? ' <a href="' . esc_url( $privacy ) . '" target="_blank" rel="noopener">' . esc_html__( 'Datenschutzerklärung', 'leiterrunde-anmeldung' ) . '</a>' : '' ) . '</small></span></label>'
 			. self::submit( $full ? __( 'Auf die Warteliste setzen', 'leiterrunde-anmeldung' ) : __( 'Anmeldung abschicken', 'leiterrunde-anmeldung' ) ) . '</form>';
+	}
+
+	/** Abschnitt „Einverständnis“. Die Texte kommen aus Nextcloud. */
+	private static function consents( array $c, Flow $flow ): string {
+		$html = '<section class="lranm-consents"><h4>' . esc_html__( 'Einverständnis', 'leiterrunde-anmeldung' ) . '</h4>'
+			. ( empty( $flow->data['new_texts'] ) ? '' : '<p class="lranm-note lranm-note--warn" role="alert">' . esc_html__( 'Diese Texte haben sich gerade geändert. Bitte prüfe sie noch einmal und schicke die Anmeldung dann ab.', 'leiterrunde-anmeldung' ) . '</p>' )
+			. '<input type="hidden" name="consent_version" value="' . esc_attr( $c['version'] ) . '">';
+		foreach ( $flow->data['persons'] as $i => $p ) {
+			$name  = 'photos_' . (int) $i;
+			$id    = 'lranm-' . $name;
+			$error = (string) ( self::$errors[ $name ] ?? '' );
+			$value = self::$values[ $name ] ?? '';
+			$html .= '<fieldset aria-describedby="' . $id . '-e lranm-photos-hint"><legend>' . esc_html( str_replace( '%s', $p['child']['first_name'], $c['photos']['label'] ) ) . '</legend><div class="lranm-options">';
+			foreach ( $c['photos']['options'] as $n => $o ) {
+				$html .= '<label><input type="radio" name="' . $name . '" value="' . esc_attr( $o['id'] ) . '" required' . ( 0 === $n ? ' id="' . $id . '"' : '' )
+					. ( '' !== $error ? ' aria-invalid="true"' : '' ) . checked( $value === $o['id'], true, false ) . '> <span>' . esc_html( $o['label'] ) . '</span></label>';
+			}
+			$html .= '</div><span class="lranm-error" id="' . $id . '-e" data-lranm-for="' . $name . '">' . esc_html( $error ) . '</span></fieldset>';
+		}
+		$html .= '<p class="lranm-hint" id="lranm-photos-hint">' . nl2br( esc_html( $c['photos']['hint'] ) ) . '</p>';
+		foreach ( Consents::boxes( $c, $flow->data['persons'] ) as $key => $box ) {
+			$name  = 'agree_' . $key;
+			$id    = 'lranm-' . $name;
+			$error = (string) ( self::$errors[ $name ] ?? '' );
+			// Wörter in eckigen Klammern werden zum Link.
+			$text  = preg_replace_callback(
+				'/\[([^\[\]]+)\]/u',
+				static fn( $m ) => '' === $box['url'] ? $m[1] : '<a href="' . esc_url( $box['url'] ) . '" target="_blank" rel="noopener">' . $m[1] . '</a>',
+				esc_html( $box['label'] )
+			);
+			$html .= '<div class="lranm-field"><label class="lranm-check"><input type="checkbox" value="1" id="' . $id . '" name="' . $name . '" required aria-describedby="' . $id . '-e"'
+				. ( '' !== $error ? ' aria-invalid="true"' : '' ) . checked( ! empty( self::$values[ $name ] ), true, false ) . '> <span>' . $text . '</span></label>'
+				. ( '' !== $box['text'] ? '<details class="lranm-terms"><summary>' . esc_html__( 'Teilnahmebedingungen lesen', 'leiterrunde-anmeldung' ) . '</summary><div tabindex="0">' . Terms::html( $box['text'], 'h5' ) . '</div></details>' : '' )
+				. '<span class="lranm-error" id="' . $id . '-e" data-lranm-for="' . $name . '">' . esc_html( $error ) . '</span></div>';
+		}
+		return $html . '</section>';
 	}
 
 	private static function summary_row( string $title, string $text, string $to, string $about ): string {

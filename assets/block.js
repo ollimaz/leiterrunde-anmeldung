@@ -61,4 +61,19 @@
 			return null;
 		}
 	} );
+
+	blocks.registerBlockType( 'leiterrunde-anmeldung/teilnahmebedingungen', {
+		edit: function () {
+			return el( 'div', editor.useBlockProps(),
+				el( components.Placeholder, {
+					icon: 'media-text',
+					label: 'Teilnahmebedingungen',
+					instructions: 'Hier erscheint der Text aus Nextcloud. Ändern könnt ihr ihn dort unter „Einstellungen → Einverständnis“.'
+				} )
+			);
+		},
+		save: function () {
+			return null;
+		}
+	} );
 }( window.wp.blocks, window.wp.element, window.wp.components, window.wp.blockEditor ) );

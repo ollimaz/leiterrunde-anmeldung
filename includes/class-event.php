@@ -38,6 +38,12 @@ final class Event {
 		if ( ! is_string( $description ) || strlen( $description ) > 65536 ) {
 			throw new \InvalidArgumentException( 'description' );
 		}
+		$options = self::parse_options( $p );
+		$fields  = self::fields( $p['reg_fields'] ?? array() );
+		if ( $options['consents'] ) {
+			// Dieses Feld ist nur für Plugins vor 3.18.0 da, die sonst nicht nach Fotos fragen würden.
+			$fields = array_values( array_filter( $fields, static fn( $f ) => Consents::OLD_FIELD !== $f['key'] ) );
+		}
 		return array(
 			'nc_id'        => $p['id'],
 			'title'        => $title,
@@ -48,11 +54,11 @@ final class Event {
 			'fee'          => isset( $p['fee'] ) ? number_format( (float) $p['fee'], 2, '.', '' ) : null,
 			'capacity'     => isset( $p['capacity'] ) ? (int) $p['capacity'] : null,
 			'reg_deadline' => self::date( $p, 'reg_deadline' ),
-			'reg_fields'   => wp_json_encode( self::fields( $p['reg_fields'] ?? array() ) ),
+			'reg_fields'   => wp_json_encode( $fields ),
 			'event_type'   => self::str( $p, 'event_type', 100 ),
 			'audience'     => in_array( $p['audience'] ?? null, array( 'kids', 'youth', 'both' ), true ) ? $p['audience'] : '',
 			'presale'      => wp_json_encode( self::presale( $p['presale'] ?? null ) ),
-			'options'      => wp_json_encode( self::parse_options( $p ) ),
+			'options'      => wp_json_encode( $options ),
 			// Ohne „website“ (ältere Nextcloud-App) gilt: Alles außer „published“ wird nicht
 			// angezeigt. Mit „website“ ist der Status nur für ältere Plugins gedacht.
 			'status'       => isset( $p['status'] ) && ! isset( $p['website'] ) ? ( 'published' === $p['status'] ? 'published' : 'draft' ) : 'published',
@@ -97,7 +103,7 @@ final class Event {
 
 	/** Anmeldestart, Pause, Ticketarten, Mitgliederprüfung und Alter. Fehlen bei älteren Nextcloud-Apps. */
 	private static function parse_options( array $p ): array {
-		$out = array( 'starts_at' => null, 'paused' => false, 'tickets' => array(), 'own_list' => false, 'groups' => array(), 'age_min' => null, 'age_max' => null, 'manual' => false, 'mail' => null, 'bank' => null, 'enabled' => true, 'web' => self::WEB_LIST, 'tags' => array() );
+		$out = array( 'starts_at' => null, 'paused' => false, 'tickets' => array(), 'own_list' => false, 'groups' => array(), 'age_min' => null, 'age_max' => null, 'manual' => false, 'mail' => null, 'bank' => null, 'enabled' => true, 'web' => self::WEB_LIST, 'tags' => array(), 'consents' => null );
 		$reg = $p['registration'] ?? array();
 		$at  = is_array( $reg ) ? ( $reg['starts_at'] ?? null ) : false;
 		if ( ( null !== $at && ( ! is_int( $at ) || $at < 0 ) ) || ! is_bool( $reg['paused'] ?? false ) || ! is_bool( $reg['enabled'] ?? true )
@@ -148,6 +154,7 @@ final class Event {
 		}
 		$out['mail'] = self::mail( $p['confirmation_mail'] ?? null );
 		$out['bank'] = self::bank( $p['bank_account'] ?? null );
+		$out['consents'] = Consents::parse( $p['consents'] ?? null );
 
 		$web  = $p['website'] ?? array();
 		$show = is_array( $web ) ? ( $web['visibility'] ?? self::WEB_LIST ) : null;
@@ -252,6 +259,11 @@ final class Event {
 		return is_array( $f ) ? $f : array();
 	}
 
+	/** Einverständnis vor dem Abschicken, null bei Nextcloud-Apps vor 0.0.48. */
+	public static function consents( array $event ): ?array {
+		return self::options( $event )['consents'];
+	}
+
 	/** Nur veröffentlichte, nicht ausgeblendete Events mit vollständigen Daten. Die Seite ist dann erreichbar. */
 	public static function is_visible( ?array $event ): bool {
 		return null !== $event
@@ -274,10 +286,10 @@ final class Event {
 		return self::is_visible( $event ) && array_intersect( self::options( $event )['tags'], $tags );
 	}
 
-	/** @return array{starts_at:?int,paused:bool,tickets:array,own_list:bool,groups:string[],age_min:?int,age_max:?int,manual:bool,mail:?array{subject:string,body:string},bank:?array{holder:string,iban:string,bic:string,bank:string},enabled:bool,web:string,tags:string[]} */
+	/** @return array{starts_at:?int,paused:bool,tickets:array,own_list:bool,groups:string[],age_min:?int,age_max:?int,manual:bool,mail:?array{subject:string,body:string},bank:?array{holder:string,iban:string,bic:string,bank:string},enabled:bool,web:string,tags:string[],consents:?array} */
 	public static function options( array $event ): array {
 		$o = json_decode( (string) ( $event['options'] ?? '' ), true );
-		return ( is_array( $o ) ? $o : array() ) + array( 'starts_at' => null, 'paused' => false, 'tickets' => array(), 'own_list' => false, 'groups' => array(), 'age_min' => null, 'age_max' => null, 'manual' => false, 'mail' => null, 'bank' => null, 'enabled' => true, 'web' => self::WEB_LIST, 'tags' => array() );
+		return ( is_array( $o ) ? $o : array() ) + array( 'starts_at' => null, 'paused' => false, 'tickets' => array(), 'own_list' => false, 'groups' => array(), 'age_min' => null, 'age_max' => null, 'manual' => false, 'mail' => null, 'bank' => null, 'enabled' => true, 'web' => self::WEB_LIST, 'tags' => array(), 'consents' => null );
 	}
 
 	/**

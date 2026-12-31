@@ -20,7 +20,7 @@ final class Registrar {
 	 * Zahlungsdaten, keine internen IDs aus dem Browser.
 	 *
 	 * @param array       $child  Aus dem serverseitigen Flow, nicht aus Schritt C.
-	 * @param array       $clean  guardian, contacts, known_contacts, data, consent, ticket, member, number, group (alles geprüft).
+	 * @param array       $clean  guardian, contacts, known_contacts, data, consent, consents, ticket, member, number, group (alles geprüft).
 	 * @param string|null $lookup Nur aus family_verify.
 	 * @param string      $booking Verbindet gemeinsam angemeldete Geschwister; der Browser kennt sie nicht.
 	 */
@@ -63,6 +63,9 @@ final class Registrar {
 			// auch wenn die Anmeldung inzwischen pausiert wurde.
 			'accepted_at' => time(),
 		);
+		if ( ! empty( $clean['consents'] ) ) {
+			$registration['consents'] = $clean['consents'];
+		}
 		if ( '' !== $clean['number'] ) {
 			$registration['member_number'] = $clean['number'];
 		}

@@ -596,6 +596,17 @@ final class Controller {
 			return self::limited( 'summary', $flow );
 		}
 
+		$consents = Event::consents( $event );
+		if ( $consents && ( $in['consent_version'] ?? null ) !== $consents['version'] ) {
+			// Zugestimmt wird nur dem Text, der auf der Seite stand. Der hat sich gerade geändert.
+			$flow->data['new_texts'] = true;
+			return self::go( $flow, 'summary' );
+		}
+		list( $answers, $errors ) = $consents ? Consents::check( $consents, $flow->data['persons'], $in ) : array( array(), array() );
+		if ( $errors ) {
+			return self::check_fields( 'summary', $errors, $flow );
+		}
+
 		$persons = $flow->data['persons'];
 		$email   = $flow->data['guardian']['email'];
 		$booking = $flow->data['booking'];
@@ -624,7 +635,7 @@ final class Controller {
 		$first   = array_key_first( $persons );
 		// Erst alle sichern, dann senden: So geht bei einem Abbruch niemand verloren.
 		foreach ( $persons as $i => $p ) {
-			$clean   = array( 'guardian' => $flow->data['guardian'], 'contacts' => $flow->data['contacts'] ?? array(), 'known_contacts' => $flow->data['known_contacts'] ?? array(), 'consent' => $consent, 'ticket' => $tickets[ $i ]['id'] ) + $p;
+			$clean   = array( 'guardian' => $flow->data['guardian'], 'contacts' => $flow->data['contacts'] ?? array(), 'known_contacts' => $flow->data['known_contacts'] ?? array(), 'consent' => $consent, 'consents' => $answers[ $i ] ?? array(), 'ticket' => $tickets[ $i ]['id'] ) + $p;
 			$payload = Registrar::build_payload( $p['reg_id'], $event['remote_id'], $p['child'], $clean, 0 === $i ? $lookup : null, $booking );
 			if ( Registrar::reserve( $payload, $p['child'], $flow->data['lookup_expires'] ?? null, $ref, $tickets[ $i ]['price'] ) ) {
 				continue;
