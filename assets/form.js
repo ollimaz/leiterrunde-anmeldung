@@ -93,6 +93,45 @@
 	function roots( fn ) {
 		document.querySelectorAll( '.lranm' ).forEach( fn );
 	}
+	/* Lange Texte (Teilnahmebedingungen) als Dialog. Ohne Skript stehen sie aufklappbar darunter. */
+	if ( window.HTMLDialogElement ) {
+		roots( function ( root ) {
+			root.setAttribute( 'data-lranm-dialogs', '' );
+		} );
+		document.addEventListener( 'click', function ( event ) {
+			var link = event.target.closest ? event.target.closest( '[data-lranm-dialog]' ) : null;
+			var source = link && document.getElementById( link.getAttribute( 'data-lranm-dialog' ) );
+			if ( ! source ) {
+				return;
+			}
+			event.preventDefault();
+			var dialog = document.createElement( 'dialog' );
+			var title = document.createElement( 'h4' );
+			var text = source.querySelector( 'div' ).cloneNode( true );
+			var close = document.createElement( 'button' );
+			dialog.className = 'lranm-dialog';
+			title.id = 'lranm-dialog-title';
+			title.textContent = source.getAttribute( 'data-lranm-title' );
+			dialog.setAttribute( 'aria-labelledby', title.id );
+			close.type = 'button';
+			close.className = 'lranm-button';
+			close.textContent = 'Schließen';
+			dialog.append( title, text, close );
+			dialog.addEventListener( 'click', function ( e ) {
+				if ( e.target === dialog || e.target === close ) { // Neben dem Dialog oder „Schließen“.
+					dialog.close();
+				}
+			} );
+			dialog.addEventListener( 'close', function () {
+				dialog.remove();
+				link.focus();
+			} );
+			link.closest( '.lranm' ).append( dialog );
+			dialog.showModal();
+			text.focus();
+		} );
+	}
+
 	roots( countdown );
 	roots( refresh );
 	document.addEventListener( 'visibilitychange', function () {

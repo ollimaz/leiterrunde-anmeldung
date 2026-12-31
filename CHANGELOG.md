@@ -1,5 +1,12 @@
 # Änderungen
 
+## 3.18.1
+
+### Geändert
+
+- **Teilnahmebedingungen im Formular als Fenster:** Ein Klick auf „Teilnahmebedingungen“ öffnet den Text aus Nextcloud über dem Formular, die Eingaben bleiben stehen. Ohne JavaScript lässt er sich weiter darunter aufklappen.
+- Die Antworten zu den Fotos kommen aus Nextcloud. Ab App 0.0.49 sind das „Ja, auch öffentlich“ und „Nur intern“.
+
 ## 3.18.0
 
 ### Neu

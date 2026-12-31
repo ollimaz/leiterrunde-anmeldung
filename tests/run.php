@@ -2405,7 +2405,7 @@ final class Lranm_Tests {
 		self::browser( 'lookup', self::start_input( $e ) );
 		self::fill( array( 'fields' => array() ) );
 		$html = self::add_child( 'Tom', array( 'fields' => array( 'allergies' => 'Nüsse' ) ) )->get_data()['html'];
-		foreach ( array( 'Fotos von Emma?', 'Fotos von Tom?', 'name="photos_1"', 'Regel &lt;1&gt;', '<a href="https://example.org/datenschutz" target="_blank" rel="noopener">Datenschutzhinweise</a>', 'name="agree_health"' ) as $part ) {
+		foreach ( array( 'Fotos von Emma?', 'Fotos von Tom?', 'name="photos_1"', 'Regel &lt;1&gt;', '<a href="https://example.org/datenschutz" target="_blank" rel="noopener">Datenschutzhinweise</a>', 'name="agree_health"', '<a href="#lranm-terms" data-lranm-dialog="lranm-terms" aria-haspopup="dialog">Teilnahmebedingungen</a>', 'id="lranm-terms"' ) as $part ) {
 			self::ok( str_contains( $html, $part ), 'Übersicht zeigt: ' . $part );
 		}
 		self::ok( ! str_contains( $html, 'checked' ), 'Nichts ist vorausgewählt' );

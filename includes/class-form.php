@@ -598,15 +598,16 @@ final class Form {
 			$name  = 'agree_' . $key;
 			$id    = 'lranm-' . $name;
 			$error = (string) ( self::$errors[ $name ] ?? '' );
-			// Wörter in eckigen Klammern werden zum Link.
+			// Wörter in eckigen Klammern werden zum Link: zu einer Adresse oder zum Text darunter, den form.js als Dialog zeigt.
+			$link  = '' !== $box['url'] ? '<a href="' . esc_url( $box['url'] ) . '" target="_blank" rel="noopener">' : ( '' !== $box['text'] ? '<a href="#lranm-terms" data-lranm-dialog="lranm-terms" aria-haspopup="dialog">' : '' );
 			$text  = preg_replace_callback(
 				'/\[([^\[\]]+)\]/u',
-				static fn( $m ) => '' === $box['url'] ? $m[1] : '<a href="' . esc_url( $box['url'] ) . '" target="_blank" rel="noopener">' . $m[1] . '</a>',
+				static fn( $m ) => '' === $link ? $m[1] : $link . $m[1] . '</a>',
 				esc_html( $box['label'] )
 			);
 			$html .= '<div class="lranm-field"><label class="lranm-check"><input type="checkbox" value="1" id="' . $id . '" name="' . $name . '" required aria-describedby="' . $id . '-e"'
 				. ( '' !== $error ? ' aria-invalid="true"' : '' ) . checked( ! empty( self::$values[ $name ] ), true, false ) . '> <span>' . $text . '</span></label>'
-				. ( '' !== $box['text'] ? '<details class="lranm-terms"><summary>' . esc_html__( 'Teilnahmebedingungen lesen', 'leiterrunde-anmeldung' ) . '</summary><div tabindex="0">' . Terms::html( $box['text'], 'h5' ) . '</div></details>' : '' )
+				. ( '' !== $box['text'] ? '<details class="lranm-terms" id="lranm-terms" data-lranm-title="' . esc_attr__( 'Teilnahmebedingungen', 'leiterrunde-anmeldung' ) . '"><summary>' . esc_html__( 'Teilnahmebedingungen lesen', 'leiterrunde-anmeldung' ) . '</summary><div tabindex="0">' . Terms::html( $box['text'], 'h5' ) . '</div></details>' : '' )
 				. '<span class="lranm-error" id="' . $id . '-e" data-lranm-for="' . $name . '">' . esc_html( $error ) . '</span></div>';
 		}
 		return $html . '</section>';

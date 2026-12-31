@@ -109,7 +109,7 @@ final class Consents {
 		foreach ( $persons as $i => $p ) {
 			$answer = $in[ 'photos_' . $i ] ?? null;
 			if ( ! in_array( $answer, array_column( $c['photos']['options'], 'id' ), true ) ) {
-				$errors = array( 'photos_' . $i => __( 'Bitte wähle eine Antwort. Auch „Nein“ ist in Ordnung.', 'leiterrunde-anmeldung' ) ) + $errors;
+				$errors = array( 'photos_' . $i => __( 'Bitte wähle eine Antwort.', 'leiterrunde-anmeldung' ) ) + $errors;
 				continue;
 			}
 			$out[ $i ] = array( 'photos' => $answer ) + $common;

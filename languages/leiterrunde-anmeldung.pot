@@ -2,14 +2,14 @@
 # This file is distributed under the GPL-2.0-or-later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Leiterrunde Anmeldung 3.18.0\n"
+"Project-Id-Version: Leiterrunde Anmeldung 3.18.1\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/leiterrunde-anmeldung\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-31T17:16:11+00:00\n"
+"POT-Creation-Date: 2026-12-31T17:56:33+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: leiterrunde-anmeldung\n"
@@ -604,7 +604,7 @@ msgid "Bitte setze dieses Häkchen, damit wir die Anmeldung annehmen können."
 msgstr ""
 
 #: includes/class-consents.php:112
-msgid "Bitte wähle eine Antwort. Auch „Nein“ ist in Ordnung."
+msgid "Bitte wähle eine Antwort."
 msgstr ""
 
 #: includes/class-controller.php:33
@@ -1042,7 +1042,7 @@ msgstr ""
 
 #: includes/class-family.php:557
 #: includes/class-form.php:527
-#: includes/class-form.php:616
+#: includes/class-form.php:617
 msgid "Ändern"
 msgstr ""
 
@@ -1113,7 +1113,7 @@ msgid "Zurzeit nirgends angemeldet."
 msgstr ""
 
 #: includes/class-family.php:612
-#: includes/class-form.php:651
+#: includes/class-form.php:652
 msgid "Bestätigt"
 msgstr ""
 
@@ -1122,17 +1122,17 @@ msgid "Auf der Warteliste"
 msgstr ""
 
 #: includes/class-family.php:613
-#: includes/class-form.php:651
+#: includes/class-form.php:652
 msgid "Eingegangen, noch nicht bestätigt"
 msgstr ""
 
 #: includes/class-family.php:614
-#: includes/class-form.php:651
+#: includes/class-form.php:652
 msgid "Abgelehnt"
 msgstr ""
 
 #: includes/class-family.php:614
-#: includes/class-form.php:651
+#: includes/class-form.php:652
 msgid "Storniert"
 msgstr ""
 
@@ -1295,7 +1295,7 @@ msgid "Wir können diese Angaben nicht eindeutig zuordnen. Das Team hilft dir di
 msgstr ""
 
 #: includes/class-form.php:351
-#: includes/class-form.php:687
+#: includes/class-form.php:688
 msgid "Zurück"
 msgstr ""
 
@@ -1530,111 +1530,116 @@ msgstr ""
 msgid "Diese Texte haben sich gerade geändert. Bitte prüfe sie noch einmal und schicke die Anmeldung dann ab."
 msgstr ""
 
-#: includes/class-form.php:609
+#: includes/class-form.php:610
+#: includes/class-terms.php:27
+msgid "Teilnahmebedingungen"
+msgstr ""
+
+#: includes/class-form.php:610
 msgid "Teilnahmebedingungen lesen"
 msgstr ""
 
-#: includes/class-form.php:622
+#: includes/class-form.php:623
 msgid "Weitere Anmeldung"
 msgstr ""
 
-#: includes/class-form.php:624
+#: includes/class-form.php:625
 msgid "Bitte wende dich an das Team"
 msgstr ""
 
-#: includes/class-form.php:624
+#: includes/class-form.php:625
 msgid "Zu dieser Anmeldung können wir hier keinen Status anzeigen."
 msgstr ""
 
 #. translators: %s: Vornamen
-#: includes/class-form.php:629
+#: includes/class-form.php:630
 #, php-format
 msgid "Nicht geklappt hat es für: %s. Bitte wende dich dafür an das Team."
 msgstr ""
 
 #. translators: 1: Vornamen der neu Angemeldeten, 2: Vornamen der schon Angemeldeten
-#: includes/class-form.php:633
+#: includes/class-form.php:634
 #, php-format
 msgid "Diese Anmeldung gilt für: %1$s. Schon vorher angemeldet: %2$s. Daran haben wir nichts geändert."
 msgstr ""
 
-#: includes/class-form.php:636
+#: includes/class-form.php:637
 msgid "Wir haben deine Angaben"
 msgstr ""
 
-#: includes/class-form.php:636
+#: includes/class-form.php:637
 msgid "Die Übertragung dauert gerade etwas länger und läuft von selbst weiter. Bitte melde dich nicht noch einmal an."
 msgstr ""
 
 #. translators: %s: Referenz
-#: includes/class-form.php:638
+#: includes/class-form.php:639
 #, php-format
 msgid "Bis morgen keine E-Mail? Dann melde dich mit dieser Referenz beim Team: %s"
 msgstr ""
 
-#: includes/class-form.php:642
+#: includes/class-form.php:643
 msgid "Geschafft, ihr seid dabei!"
 msgstr ""
 
-#: includes/class-form.php:642
+#: includes/class-form.php:643
 msgid "Alles Weitere kommt per E-Mail."
 msgstr ""
 
-#: includes/class-form.php:644
+#: includes/class-form.php:645
 msgid "Ihr steht auf der Warteliste"
 msgstr ""
 
-#: includes/class-form.php:644
+#: includes/class-form.php:645
 msgid "Alle Plätze sind vergeben. Wird einer frei, bekommst du eine E-Mail. Bis dahin ist nichts zu bezahlen."
 msgstr ""
 
-#: includes/class-form.php:646
+#: includes/class-form.php:647
 msgid "Anmeldung ist eingegangen"
 msgstr ""
 
-#: includes/class-form.php:646
+#: includes/class-form.php:647
 msgid "Das Team prüft sie und bestätigt sie per E-Mail. Bis dahin ist nichts zu bezahlen."
 msgstr ""
 
-#: includes/class-form.php:646
+#: includes/class-form.php:647
 msgid "Du bekommst eine E-Mail, sobald sich etwas ändert."
 msgstr ""
 
-#: includes/class-form.php:651
+#: includes/class-form.php:652
 msgid "Auf der Warteliste, noch kein Platz"
 msgstr ""
 
-#: includes/class-form.php:651
+#: includes/class-form.php:652
 msgid "Mitgliedschaft wird geprüft, noch nicht bestätigt"
 msgstr ""
 
-#: includes/class-form.php:651
+#: includes/class-form.php:652
 msgid "Vorgemerkt, noch nicht bestätigt"
 msgstr ""
 
 #. translators: %s: Zahlungsreferenz
-#: includes/class-form.php:658
+#: includes/class-form.php:659
 #, php-format
 msgid "Verwendungszweck: %s"
 msgstr ""
 
-#: includes/class-form.php:666
+#: includes/class-form.php:667
 msgid "Bitte für jede Person einzeln überweisen"
 msgstr ""
 
-#: includes/class-form.php:666
+#: includes/class-form.php:667
 msgid "Teilnahmebeitrag überweisen"
 msgstr ""
 
-#: includes/class-form.php:677
+#: includes/class-form.php:678
 msgid "Das Team prüft gerade die Mitgliedschaft. Wird sie nicht bestätigt, gilt der normale Preis."
 msgstr ""
 
-#: includes/class-form.php:719
+#: includes/class-form.php:720
 msgid "(freiwillig)"
 msgstr ""
 
-#: includes/class-form.php:727
+#: includes/class-form.php:728
 msgid "Bitte wählen"
 msgstr ""
 
@@ -2268,10 +2273,6 @@ msgstr ""
 
 #: includes/class-shortlink-admin.php:294
 msgid "Klicks"
-msgstr ""
-
-#: includes/class-terms.php:27
-msgid "Teilnahmebedingungen"
 msgstr ""
 
 #: includes/class-terms.php:80
