@@ -16,6 +16,24 @@ final class Mailer {
 	const LEASE        = HOUR_IN_SECONDS;
 	/** So lange wartet die Bestätigung auf Geschwister, wenn sie erst nach der Anmeldung kommt. */
 	const GATHER       = 10 * MINUTE_IN_SECONDS;
+	/** Die erste dieser Mails bringt Teilnahmebedingungen und Datenschutzhinweise mit. */
+	const FIRST        = array( 'pending', 'waitlist', 'confirmed' );
+
+	/** Hinweis am Ende aller E-Mails an Familien, vom Team in Nextcloud geändert. */
+	const FOOTER       = 'lranm_mail_footer';
+
+	/** @throws \InvalidArgumentException Bei ungültigen Daten. */
+	public static function receive_footer( $v ): void {
+		if ( ! is_string( $v ) || strlen( $v ) > 10000 || ! mb_check_encoding( $v, 'UTF-8' ) ) {
+			throw new \InvalidArgumentException( 'mail_footer' );
+		}
+		update_option( self::FOOTER, trim( (string) preg_replace( '/[^\P{Cc}\n\t]/u', '', $v ) ), false );
+	}
+
+	private static function footer(): string {
+		$own = (string) get_option( self::FOOTER, '' );
+		return '' !== $own ? $own : __( 'Diese E-Mail ist nur für die angeschriebene Familie bestimmt und enthält persönliche Daten. Falls du sie irrtümlich bekommen hast, sag uns bitte kurz Bescheid und lösche sie.', 'leiterrunde-anmeldung' );
+	}
 
 	/** Alle fälligen Mails einer Anmeldung senden. */
 	public static function dispatch( string $reg_id ): void {
@@ -128,6 +146,9 @@ final class Mailer {
 			} elseif ( 'changed' === $type ) {
 				$update = array( $column => 0, 'change_from' => null ) + $update;
 			}
+			if ( in_array( $type, self::FIRST, true ) ) {
+				$update['documents'] = null;
+			}
 			foreach ( $rows as $r ) {
 				// Dass schon bezahlt ist, steht dann in der Bestätigung.
 				Db::reg_update( $r['reg_id'], $update + ( 'confirmed' === $type && 'paid' === $r['payment_state'] ? array( 'mail_paid' => 2 ) : array() ) );
@@ -161,6 +182,10 @@ final class Mailer {
 			}
 			$vars['{link}'] = Merge::link( $token );
 		}
+		$files = array();
+		if ( in_array( $type, self::FIRST, true ) ) {
+			list( $vars['{bedingungen}'], $files ) = self::documents( $rows );
+		}
 		if ( 'cancelled' === $type && (int) $row['declined'] ) {
 			$type = 'declined';
 		}
@@ -179,12 +204,48 @@ final class Mailer {
 		$tpl = (array) apply_filters( 'lranm_mail_template', $tpl, $type );
 		$body = strtr( (string) $tpl['body'], $vars );
 		// Leere Angaben, zum Beispiel ohne Beitrag, sollen keine Lücke lassen.
-		return self::mail( $row['email'], strtr( (string) $tpl['subject'], $vars ), $own ? (string) preg_replace( "/\n{3,}/", "\n\n", $body ) : $body );
+		return self::mail( $row['email'], strtr( (string) $tpl['subject'], $vars ), $own ? (string) preg_replace( "/\n{3,}/", "\n\n", $body ) : $body, $files );
+	}
+
+	/**
+	 * Teilnahmebedingungen in der Fassung, der die Familie zugestimmt hat, und der Link zu den Datenschutzhinweisen.
+	 *
+	 * @return array{0:string,1:array<string,string>} Absatz für die Mail, Anhänge als Dateiname => Inhalt.
+	 */
+	private static function documents( array $rows ): array {
+		$name  = __( 'Teilnahmebedingungen', 'leiterrunde-anmeldung' );
+		$texts = array();
+		$lines = array();
+		foreach ( $rows as $r ) {
+			$d = json_decode( (string) $r['documents'], true );
+			if ( ! is_array( $d ) ) {
+				continue; // Von Hand eingetragen, ältere App oder schon verschickt.
+			}
+			if ( '' !== $d['terms_url'] ) {
+				$lines[ $name . ': ' . $d['terms_url'] ] = 1;
+			} elseif ( '' !== $d['terms_text'] ) {
+				$texts[ $d['terms_text'] ] = 1;
+			}
+			if ( '' !== $d['privacy_url'] ) {
+				$lines[ __( 'Datenschutzhinweise', 'leiterrunde-anmeldung' ) . ': ' . $d['privacy_url'] ] = 1;
+			}
+		}
+		$files = array();
+		foreach ( array_keys( $texts ) as $i => $text ) {
+			$file = $name . ( $i ? '-' . ( $i + 1 ) : '' );
+			$pdf  = Pdf::make( $name, (string) $text );
+			// Ohne passende Schriftzeichen lieber einfacher Text als ein veränderter.
+			$files[ $file . ( null === $pdf ? '.txt' : '.pdf' ) ] = $pdf ?? "\xEF\xBB\xBF" . $text;
+		}
+		if ( $files ) {
+			$lines = array( __( 'Die Teilnahmebedingungen, denen ihr zugestimmt habt, findet ihr im Anhang.', 'leiterrunde-anmeldung' ) => 1 ) + $lines;
+		}
+		return array( $lines ? implode( "\n", array_keys( $lines ) ) . "\n\n" : '', $files );
 	}
 
 	/** Was Familien immer brauchen, kommt ans Ende, wenn es im Text des Teams fehlt. */
 	private static function complete( string $body ): string {
-		foreach ( array( '{zahlung}', '{familie}', '{widerruf}' ) as $name ) {
+		foreach ( array( '{zahlung}', '{bedingungen}', '{familie}', '{widerruf}' ) as $name ) {
 			// Mit {überweisung} nennt das Team die Bankverbindung selbst.
 			if ( ! str_contains( $body, $name ) && ( '{zahlung}' !== $name || ! str_contains( $body, '{überweisung}' ) ) ) {
 				$body .= "\n\n" . $name;
@@ -229,7 +290,7 @@ final class Mailer {
 				/* translators: %s: E-Mail-Adresse */
 				? sprintf( __( 'Fragen? Schreib uns an %s.', 'leiterrunde-anmeldung' ), $contact )
 				: __( 'Fragen? Wende dich an das Leitungsteam.', 'leiterrunde-anmeldung' ),
-			'{hinweis}'       => __( 'Dies ist eine automatische Nachricht zu einer Anmeldung und keine Werbung. Eine Abmeldung ist deshalb nicht vorgesehen.', 'leiterrunde-anmeldung' ),
+			'{hinweis}'       => __( 'Dies ist eine automatische Nachricht zu einer Anmeldung und keine Werbung. Eine Abmeldung ist deshalb nicht vorgesehen.', 'leiterrunde-anmeldung' ) . "\n\n" . self::footer(),
 			'{absender}'      => self::from_name(),
 		);
 	}
@@ -351,7 +412,7 @@ final class Mailer {
 					'body'    => $hello
 						. __( 'wir haben die Anmeldung für {kind} erhalten. Der Platz ist noch nicht bestätigt.', 'leiterrunde-anmeldung' ) . "\n\n"
 						. "{details}\n\n{freigabe}\n\n"
-						. __( 'Du bekommst dann eine weitere E-Mail. Bis dahin musst du nichts tun.', 'leiterrunde-anmeldung' ) . "\n\n{familie}{widerruf}" . $end,
+						. __( 'Du bekommst dann eine weitere E-Mail. Bis dahin musst du nichts tun.', 'leiterrunde-anmeldung' ) . "\n\n{bedingungen}{familie}{widerruf}" . $end,
 				);
 			case 'waitlist':
 				return array(
@@ -359,14 +420,14 @@ final class Mailer {
 					'body'    => $hello
 						. __( 'wir haben die Anmeldung für {kind} erhalten. Alle Plätze sind vergeben, deshalb steht die Anmeldung auf der Warteliste.', 'leiterrunde-anmeldung' ) . "\n\n"
 						. "{details}\n\n{mitglied}"
-						. __( 'Wird ein Platz frei, bekommst du eine weitere E-Mail. Bis dahin ist nichts zu bezahlen und du musst nichts tun.', 'leiterrunde-anmeldung' ) . "\n\n{familie}{widerruf}" . $end,
+						. __( 'Wird ein Platz frei, bekommst du eine weitere E-Mail. Bis dahin ist nichts zu bezahlen und du musst nichts tun.', 'leiterrunde-anmeldung' ) . "\n\n{bedingungen}{familie}{widerruf}" . $end,
 				);
 			case 'confirmed':
 				return array(
 					'subject' => __( 'Anmeldung bestätigt: {veranstaltung}', 'leiterrunde-anmeldung' ),
 					'body'    => $hello
 						. __( '{nachgerueckt}die Anmeldung für {kind} ist bestätigt.', 'leiterrunde-anmeldung' ) . "\n\n"
-						. "{details}\n\n{zahlung}{familie}{widerruf}" . $end,
+						. "{details}\n\n{zahlung}{bedingungen}{familie}{widerruf}" . $end,
 				);
 			case 'paid':
 				return array(
@@ -447,12 +508,13 @@ final class Mailer {
 	}
 
 	/** Bestätigung zu Widerruf oder Abmeldung, an Familie oder Team. */
-	public static function notice( string $to, string $subject, string $body ): bool {
+	public static function notice( string $to, string $subject, string $body, bool $family ): bool {
 		$line = trim( (string) preg_replace( '/[\p{Cc}\s]+/u', ' ', $subject ) );
-		return self::mail( $to, $line, $body . "\n\n" . __( 'Viele Grüße', 'leiterrunde-anmeldung' ) . "\n" . self::from_name() . "\n" );
+		return self::mail( $to, $line, $body . "\n\n" . __( 'Viele Grüße', 'leiterrunde-anmeldung' ) . "\n" . self::from_name() . "\n" . ( $family ? "\n--\n" . self::footer() . "\n" : '' ) );
 	}
 
-	private static function mail( string $to, string $subject, string $body ): bool {
+	/** @param array<string,string> $files Anhänge als Dateiname => Inhalt. */
+	private static function mail( string $to, string $subject, string $body, array $files = array() ): bool {
 		if ( ! is_email( $to ) ) {
 			return false;
 		}
@@ -464,6 +526,19 @@ final class Mailer {
 		if ( is_email( Settings::contact_email() ) ) {
 			$headers[] = 'Reply-To: ' . Settings::contact_email();
 		}
-		return (bool) wp_mail( $to, $subject, $body, $headers );
+		// wp_mail() nimmt nur Dateien. Sie liegen nur während des Versands im Ordner für temporäre Dateien.
+		$paths = array();
+		try {
+			foreach ( $files as $name => $content ) {
+				$path           = get_temp_dir() . 'lranm-' . wp_generate_uuid4() . '.' . pathinfo( $name, PATHINFO_EXTENSION );
+				$paths[ $name ] = $path;
+				if ( strlen( $content ) !== @file_put_contents( $path, $content ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions, WordPress.PHP.NoSilencedErrors
+					return false; // Später noch einmal, statt einen fehlenden Anhang zu versprechen.
+				}
+			}
+			return (bool) wp_mail( $to, $subject, $body, $headers, $paths );
+		} finally {
+			array_map( 'wp_delete_file', $paths );
+		}
 	}
 }

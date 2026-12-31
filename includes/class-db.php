@@ -12,7 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 final class Db {
 
-	const VERSION = '3.17.0';
+	const VERSION = '3.19.0';
 	const OPTION  = 'lranm_db_version';
 
 	/** Zusatz für isolierte Testtabellen. */
@@ -82,6 +82,7 @@ final class Db {
 			price decimal(12,2) NULL,
 			payload_enc longtext NULL,
 			merge_enc text NULL,
+			documents longtext NULL,
 			attempts int(10) unsigned NOT NULL DEFAULT 0,
 			next_run_at bigint(20) unsigned NOT NULL DEFAULT 0,
 			mail_pending tinyint(1) NOT NULL DEFAULT 0,

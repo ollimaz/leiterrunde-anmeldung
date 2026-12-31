@@ -637,7 +637,7 @@ final class Controller {
 		foreach ( $persons as $i => $p ) {
 			$clean   = array( 'guardian' => $flow->data['guardian'], 'contacts' => $flow->data['contacts'] ?? array(), 'known_contacts' => $flow->data['known_contacts'] ?? array(), 'consent' => $consent, 'consents' => $answers[ $i ] ?? array(), 'ticket' => $tickets[ $i ]['id'] ) + $p;
 			$payload = Registrar::build_payload( $p['reg_id'], $event['remote_id'], $p['child'], $clean, 0 === $i ? $lookup : null, $booking );
-			if ( Registrar::reserve( $payload, $p['child'], $flow->data['lookup_expires'] ?? null, $ref, $tickets[ $i ]['price'] ) ) {
+			if ( Registrar::reserve( $payload, $p['child'], $flow->data['lookup_expires'] ?? null, $ref, $tickets[ $i ]['price'], $consents ? Consents::documents( $consents ) : null ) ) {
 				continue;
 			}
 			if ( Db::reg( $p['reg_id'] ) ) {

@@ -2455,6 +2455,63 @@ final class Lranm_Tests {
 		}
 	}
 
+	public static function test_29c_documents_in_first_mail(): void {
+		$text  = "## Fotos (1)\n\nRegel „eins“ für alle.\n- Punkt\n\n" . str_repeat( "Ein längerer Absatz mit Umlauten: äöüß. ", 400 );
+		$over  = array( 'terms' => array( 'label' => 'Ich akzeptiere die [Teilnahmebedingungen].', 'text' => $text ) );
+		$files = array();
+		$read  = static function ( $pre, $atts ) use ( &$files ) {
+			$files[] = array_map( 'file_get_contents', $atts['attachments'] );
+			return $pre;
+		};
+		add_filter( 'pre_wp_mail', $read, 100, 2 );
+		add_filter( 'pre_option_' . Mailer::FOOTER, '__return_empty_string' ); // Eigener Text der Website.
+		foreach ( array( 'pending' => 'eingegangen', 'waitlist' => 'Warteliste', 'confirmed' => 'bestätigt', 'own' => 'EIGEN' ) as $case => $subject ) {
+			self::reset();
+			$files = array();
+			$e     = self::make_event( array( 'reg_fields' => array(), 'presale' => null, 'consents' => self::consents( $over ) ) + ( 'own' === $case ? array( 'confirmation_mail' => array( 'subject' => 'EIGEN', 'body' => 'Hallo {kind}' ) ) : array() ) );
+			$new   = 'pending' === $case ? array() : ( 'waitlist' === $case ? array( 'waitlisted' => true ) : array( 'status' => 'active', 'payment_ref' => 'REF-1' ) );
+			self::nc( array( 'family_lookup' => array( 200, array( 'ok' => true, 'found' => false ) ), 'registration' => self::created( $new ), 'registration_status' => self::status( 'active' ) ) );
+			self::browser( 'lookup', self::start_input( $e ) );
+			self::fill();
+			self::age_flow();
+			$r = self::browser( 'register', array( 'consent_version' => str_repeat( 'a', 32 ), 'photos_0' => 'internal', 'agree_terms' => '1', 'agree_privacy' => '1' ) );
+			self::same( 'done', $r->get_data()['step'], $case . ': angemeldet' );
+			$m = self::sent( $subject )[0] ?? array( 'message' => '', 'attachments' => array() );
+			self::ok( str_contains( $m['message'], 'findet ihr im Anhang' ) && str_contains( $m['message'], 'Datenschutzhinweise: https://example.org/datenschutz' ) && ! str_contains( $m['message'], '{' ), $case . ': Hinweis und Link' );
+			self::ok( str_contains( $m['message'], 'nur für die angeschriebene Familie bestimmt' ) && ! str_contains( $m['message'], 'intern' ), $case . ': Vertraulich, ohne Auswahl' );
+			self::same( array( 'Teilnahmebedingungen.pdf' ), array_keys( $m['attachments'] ), $case . ': ein Anhang' );
+			self::ok( str_starts_with( $files[0]['Teilnahmebedingungen.pdf'] ?? '', '%PDF-1.4' ), $case . ': PDF' );
+			self::ok( ! array_filter( $m['attachments'], 'file_exists' ), $case . ': temporäre Datei gelöscht' );
+			self::same( null, self::only_reg()['documents'], $case . ': Text danach nicht mehr gespeichert' );
+			if ( 'pending' === $case ) {
+				Db::reg_update( self::only_reg()['reg_id'], array( 'status' => 'active', 'mail_next_at' => 0 ) );
+				Mailer::dispatch( self::only_reg()['reg_id'] );
+				$m = self::sent( 'bestätigt' )[0];
+				self::ok( array() === $m['attachments'] && ! str_contains( $m['message'], 'Anhang' ), 'Zweite Mail ohne Anhang' );
+			}
+		}
+		remove_filter( 'pre_wp_mail', $read, 100 );
+		remove_filter( 'pre_option_' . Mailer::FOOTER, '__return_empty_string' );
+		self::same( null, LeiterrundeAnmeldung\Pdf::make( 'x', 'Zeichen: 漢' ), 'Fremde Zeichen: kein PDF, sondern Text' );
+	}
+
+	public static function test_29d_mail_footer(): void {
+		$text = array( 'terms_page' => array( 'text' => '', 'changed_at' => 1 ) );
+		$old  = array( get_option( LeiterrundeAnmeldung\Terms::OPTION ), get_option( Mailer::FOOTER ) );
+		self::same( true, self::push( $text + array( 'mail_footer' => "Eigener\nHinweis" ) )->get_data()['mail_footer'], 'Angenommen' );
+		Mailer::notice( 'a@example.org', 'Familie', 'Text', true );
+		Mailer::notice( 'a@example.org', 'Team', 'Text', false );
+		self::ok( str_ends_with( self::sent( 'Familie' )[0]['message'], "--\nEigener\nHinweis\n" ), 'Eigener Text für Familien' );
+		self::ok( ! str_contains( self::sent( 'Team' )[0]['message'], 'Hinweis' ), 'Nicht ans Team' );
+		self::same( 422, self::push( $text + array( 'mail_footer' => array() ) )->get_status(), 'Ungültig' );
+		self::push( $text + array( 'mail_footer' => '' ) );
+		Mailer::notice( 'a@example.org', 'Leer', 'Text', true );
+		self::ok( str_contains( self::sent( 'Leer' )[0]['message'], 'angeschriebene Familie' ), 'Leer: vorgeschlagener Text' );
+		foreach ( array( LeiterrundeAnmeldung\Terms::OPTION, Mailer::FOOTER ) as $i => $o ) {
+			false === $old[ $i ] ? delete_option( $o ) : update_option( $o, $old[ $i ], false );
+		}
+	}
+
 	public static function test_30_terms_page(): void {
 		$real = get_option( 'lranm_terms' );
 		$site = LeiterrundeAnmeldung\Terms::url(); // Hat die Website schon so eine Seite, bleibt sie die erste.
@@ -2464,7 +2521,7 @@ final class Lranm_Tests {
 		}
 		$text = "Vorwort <script>\nZeile 2\n\n## I) Anmeldung\n- eins\n- zwei\nEnde";
 		$r    = $push( array( 'text' => $text, 'changed_at' => 1798000000 ) );
-		self::same( array( 'ok' => true, 'terms_url' => $site ), $r->get_data(), 'Noch keine Seite' );
+		self::same( array( 'ok' => true, 'terms_url' => $site, 'mail_footer' => true ), $r->get_data(), 'Noch keine Seite' );
 		$page = wp_insert_post( array( 'post_type' => 'page', 'post_status' => 'draft', 'post_title' => 'TB', 'post_content' => '[leiterrunde_teilnahmebedingungen]' ) );
 		self::same( $site, LeiterrundeAnmeldung\Terms::url(), 'Entwurf zählt nicht' );
 		wp_update_post( array( 'ID' => $page, 'post_status' => 'publish' ) );

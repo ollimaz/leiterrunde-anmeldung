@@ -1,5 +1,12 @@
 # Änderungen
 
+## 3.19.0
+
+### Neu
+
+- **Teilnahmebedingungen und Datenschutz in der E-Mail:** Die erste E-Mail nach der Anmeldung bringt die Teilnahmebedingungen als PDF mit, in der Fassung, der die Familie zugestimmt hat, dazu den Link zu den Datenschutzhinweisen. Das gilt auch für die Warteliste und für eigene Bestätigungstexte, ihr müsst nichts einstellen.
+- **Vertraulichkeitshinweis:** Unter allen E-Mails an Familien steht, für wen sie bestimmt sind und was bei einem Irrläufer zu tun ist. Mit App 0.0.50 ändert ihr den Text in Nextcloud unter „Einstellungen → Absender“.
+
 ## 3.18.1
 
 ### Geändert

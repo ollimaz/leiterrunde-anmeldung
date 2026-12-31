@@ -197,6 +197,8 @@ Dazu holt WordPress alle Änderungen an Anmeldungen ab (`registration_changes`, 
 
 Die Bankverbindung stammt aus den Einstellungen. Schickt Nextcloud für eine Veranstaltung ein eigenes Konto mit (`bank_account`), gilt dieses.
 
+Die erste Mail nach der Anmeldung (vorgemerkt, Warteliste oder bestätigt) enthält die Teilnahmebedingungen als PDF im Anhang, genau in der Fassung, der die Familie zugestimmt hat, und den Link zu den Datenschutzhinweisen. Stehen die Bedingungen nur als Link in Nextcloud, kommt der Link in die Mail. Das gilt auch mit eigenem Text aus Nextcloud. Vom Team eingetragene Anmeldungen bekommen beides nicht. Unter jeder Mail an Familien steht ein Vertraulichkeitshinweis; das Team kann ihn in Nextcloud unter „Einstellungen → Absender“ ändern (App ab 0.0.50).
+
 Geschwister aus einer gemeinsamen Anmeldung bekommen bei gleichem Stand eine gemeinsame Mail. Kommt die Bestätigung erst nach der Anmeldung, wartet sie 10 Minuten und fasst alle Kinder mit derselben E-Mail-Adresse zusammen. Jede Mail wird genau einmal verschickt. Wird eine Anmeldung storniert und wieder aktiviert, gibt es eine neue Bestätigung. Schlägt der Versand fehl, folgen bis zu 7 weitere Versuche. Bricht PHP mitten im Versand ab, wird nach einer Stunde neu gesendet; nur in diesem seltenen Fall ist eine doppelte Mail möglich.
 
 Texte anpassen:
@@ -221,7 +223,7 @@ Eigene Tabellen statt Custom Post Type: Veranstaltungen werden nicht in WordPres
 | Tabelle | Inhalt |
 | --- | --- |
 | `lranm_events` | Kopie der veröffentlichten Veranstaltungen, stabile `remote_id` |
-| `lranm_registrations` | Anmelde-ID, Veranstaltung, Nextcloud-ID, Name, E-Mail, Status, Ticket, Preis, Zahlungsreferenz, Mail-Status, Gründe des Teams für Storno, Ablehnung oder abgelehnte Mitgliedschaft |
+| `lranm_registrations` | Anmelde-ID, Veranstaltung, Nextcloud-ID, Name, E-Mail, Status, Ticket, Preis, Zahlungsreferenz, Mail-Status, Teilnahmebedingungen bis zur ersten E-Mail, Gründe des Teams für Storno, Ablehnung oder abgelehnte Mitgliedschaft |
 | `lranm_notices` | Widerrufe und Abmeldungen, verschlüsselt, nur bis die E-Mails verschickt sind |
 | `lranm_limits` | Rate-Limits, nur Hashes |
 | `lranm_links`, `lranm_link_clicks` | Kurzlinks und ihre Klicks als Summe je Tag und Veranstaltung |

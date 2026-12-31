@@ -90,7 +90,7 @@ final class Registrar {
 	 * Vor dem Senden lokal anlegen. Die Payload bleibt verschlüsselt liegen,
 	 * bis Nextcloud geantwortet hat, damit ein Ausfall keine Anmeldung kostet.
 	 */
-	public static function reserve( array $payload, array $child, ?int $lookup_expires, string $ref, float $price ): bool {
+	public static function reserve( array $payload, array $child, ?int $lookup_expires, string $ref, float $price, ?array $documents = null ): bool {
 		$r = $payload['registration'];
 		return Db::reg_insert(
 			array(
@@ -104,6 +104,7 @@ final class Registrar {
 				'ticket'          => $r['ticket'],
 				'price'           => number_format( $price, 2, '.', '' ),
 				'dedupe_hash'     => self::dedupe_hash( $r['event_id'], $child, $r['email'] ),
+				'documents'       => $documents ? wp_json_encode( $documents ) : null,
 				'payload_enc'     => Crypto::encrypt( (string) wp_json_encode( array( 'payload' => $payload, 'lookup_expires' => $lookup_expires ) ) ),
 				'next_run_at'     => time() + self::SEND_LOCK,
 			)

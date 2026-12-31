@@ -116,9 +116,13 @@ final class Rest {
 		}
 		if ( isset( $p['terms_page'] ) ) {
 			try {
-				return self::response( array( 'ok' => true, 'terms_url' => Terms::receive( $p['terms_page'] ) ), 200 );
+				$url = Terms::receive( $p['terms_page'] );
+				if ( isset( $p['mail_footer'] ) ) {
+					Mailer::receive_footer( $p['mail_footer'] );
+				}
+				return self::response( array( 'ok' => true, 'terms_url' => $url, 'mail_footer' => true ), 200 );
 			} catch ( \InvalidArgumentException $e ) {
-				return self::response( array( 'error' => 'invalid field: terms_page' ), 422 );
+				return self::response( array( 'error' => 'invalid field: ' . $e->getMessage() ), 422 );
 			}
 		}
 		try {

@@ -95,6 +95,15 @@ final class Consents {
 		return '' !== $c['privacy']['url'] ? $c['privacy']['url'] : (string) get_privacy_policy_url();
 	}
 
+	/** Was die Familie gelesen hat, für die erste E-Mail. @return array{terms_text:string,terms_url:string,privacy_url:string} */
+	public static function documents( array $c ): array {
+		return array(
+			'terms_text'  => $c['terms']['text'] ?? '',
+			'terms_url'   => $c['terms']['url'] ?? '',
+			'privacy_url' => self::privacy_url( $c ),
+		);
+	}
+
 	/** Prüft die Antworten. @return array{0: array<int, array>, 1: array<string, string>} je Person für Nextcloud, Fehler */
 	public static function check( array $c, array $persons, array $in ): array {
 		$boxes  = self::boxes( $c, $persons );

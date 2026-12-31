@@ -202,8 +202,8 @@ final class Withdrawal {
 			return;
 		}
 		$n      = (int) $row['attempts'] + 1;
-		$family = (int) $row['sent_family'] || Mailer::notice( $data['email'], ...self::family_mail( $data ) );
-		$team   = (int) $row['sent_team'] || Mailer::notice( self::team(), ...self::team_mail( $data ) );
+		$family = (int) $row['sent_family'] || Mailer::notice( $data['email'], ...array( ...self::family_mail( $data ), true ) );
+		$team   = (int) $row['sent_team'] || Mailer::notice( self::team(), ...array( ...self::team_mail( $data ), false ) );
 		if ( ! $family || ! $team ) {
 			Diagnostics::failure( 'mail', 'withdrawal', 0, 'wp_mail_failed', '' );
 		}
