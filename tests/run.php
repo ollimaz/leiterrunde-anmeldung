@@ -2415,7 +2415,7 @@ final class Lranm_Tests {
 		$version = array( 'consent_version' => str_repeat( 'a', 32 ) );
 		$r       = self::browser( 'register', $version );
 		self::same( 422, $r->get_status(), 'Ohne Antworten geht es nicht weiter' );
-		self::same( array( 'photos_1', 'photos_0', 'agree_terms', 'agree_privacy', 'agree_health' ), array_keys( (array) $r->get_data()['errors'] ), 'Alle fehlenden Antworten' );
+		self::same( array( 'photos_1', 'photos_0', 'agree_terms', 'agree_health', 'agree_privacy' ), array_keys( (array) $r->get_data()['errors'] ), 'Alle fehlenden Antworten' );
 		$all = $version + array( 'photos_0' => 'public', 'photos_1' => 'no', 'agree_terms' => '1', 'agree_privacy' => '1', 'agree_health' => '1' );
 		self::same( array( 'photos_0' ), array_keys( (array) self::browser( 'register', array( 'photos_0' => 'egal' ) + $all )->get_data()['errors'] ), 'Unbekannte Antwort' );
 		self::same( 0, count( self::calls( 'registration' ) ), 'Bis dahin nichts gesendet' );
@@ -2432,14 +2432,20 @@ final class Lranm_Tests {
 		unset( $c[0]['at'], $c[1]['at'] );
 		$same = array( 'version' => str_repeat( 'b', 32 ), 'terms' => true, 'privacy' => true );
 		self::same( array( 'photos' => 'public' ) + $same + array( 'privacy_url' => 'https://example.org/datenschutz' ), $c[0], 'Emma: Fotos ja, keine Gesundheitsangaben' );
-		self::same( array( 'photos' => 'no' ) + $same + array( 'health' => true, 'privacy_url' => 'https://example.org/datenschutz' ), $c[1], 'Tom: Fotos nein, Einwilligung zur Gesundheit' );
+		self::same( array( 'photos' => 'no', 'version' => str_repeat( 'b', 32 ), 'terms' => true, 'health' => true, 'privacy' => true, 'privacy_url' => 'https://example.org/datenschutz' ), $c[1], 'Tom: Fotos nein, Einwilligung zur Gesundheit' );
 	}
 
 	public static function test_29b_consents_optional_and_invalid(): void {
-		$c = self::consents( array( 'terms' => null, 'privacy' => array( 'label' => 'Datenschutz', 'url' => '' ) ) );
+		$c = self::consents( array( 'terms' => null, 'privacy' => array( 'label' => 'Ich habe die [Datenschutzhinweise] gelesen.', 'url' => '' ) ) );
 		$p = array( array( 'data' => array( 'allergies' => '' ) ) );
 		add_filter( 'privacy_policy_url', '__return_empty_string', 99 );
-		self::same( array(), array_keys( LeiterrundeAnmeldung\Consents::boxes( LeiterrundeAnmeldung\Consents::parse( $c ), $p ) ), 'Ohne Texte keine Häkchen' );
+		self::same( array(), array_keys( LeiterrundeAnmeldung\Consents::boxes( LeiterrundeAnmeldung\Consents::parse( $c ), $p ) ), 'Ältere App ohne Datenschutzseite: kein Häkchen' );
+		$new = LeiterrundeAnmeldung\Consents::parse( self::consents( array( 'terms' => null, 'privacy' => array( 'label' => 'Ich stimme zu, dass ihr unsere Angaben speichert. Mehr dazu steht in den [Datenschutzhinweisen].', 'url' => '' ) ) ) );
+		self::same( array( 'privacy' => array( 'label' => 'Ich stimme zu, dass ihr unsere Angaben speichert.', 'url' => '', 'text' => '' ) ), LeiterrundeAnmeldung\Consents::boxes( $new, $p ), 'Ohne Datenschutzseite: Zustimmung ohne Verweis' );
+		list( $answers, $errors ) = LeiterrundeAnmeldung\Consents::check( $new, $p, array( 'photos_0' => 'internal' ) );
+		self::same( array( 'agree_privacy' ), array_keys( $errors ), 'Zustimmung ist auch ohne Seite Pflicht' );
+		list( $answers, $errors ) = LeiterrundeAnmeldung\Consents::check( $new, $p, array( 'photos_0' => 'internal', 'agree_privacy' => '1' ) );
+		self::ok( ! $errors && true === $answers[0]['privacy'] && ! isset( $answers[0]['privacy_url'] ), 'Zustimmung ohne Adresse' );
 		remove_filter( 'privacy_policy_url', '__return_empty_string', 99 );
 		add_filter( 'privacy_policy_url', $url = static fn() => 'https://example.org/wp' );
 		self::same( 'https://example.org/wp', LeiterrundeAnmeldung\Consents::boxes( LeiterrundeAnmeldung\Consents::parse( $c ), $p )['privacy']['url'], 'Datenschutzseite von WordPress' );

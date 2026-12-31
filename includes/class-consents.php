@@ -76,12 +76,16 @@ final class Consents {
 		if ( $c['terms'] ) {
 			$out['terms'] = $c['terms'];
 		}
-		$c['privacy']['url'] = self::privacy_url( $c );
-		if ( '' !== $c['privacy']['url'] ) {
-			$out['privacy'] = $c['privacy'];
-		}
 		if ( array_filter( $persons, static fn( $p ) => self::has_health( $c, $p ) ) ) {
 			$out['health'] = $c['health'];
+		}
+		// Datenschutz steht immer am Schluss. Ohne Seite entfällt der Satz, der auf sie verweist.
+		$c['privacy']['url'] = self::privacy_url( $c );
+		if ( '' === $c['privacy']['url'] ) {
+			$c['privacy']['label'] = trim( (string) preg_replace( '/[^.!?]*\[[^\[\]]+\][^.!?]*[.!?]?/u', '', $c['privacy']['label'] ) );
+		}
+		if ( '' !== $c['privacy']['label'] ) { // Leer bei Apps vor 0.0.49: Dort gibt es nur den Verweis.
+			$out['privacy'] = $c['privacy'];
 		}
 		return $out;
 	}
@@ -102,7 +106,7 @@ final class Consents {
 			}
 			$common[ $key ] = true;
 		}
-		if ( isset( $boxes['privacy'] ) ) {
+		if ( '' !== ( $boxes['privacy']['url'] ?? '' ) ) {
 			$common['privacy_url'] = $boxes['privacy']['url'];
 		}
 		$out = array();

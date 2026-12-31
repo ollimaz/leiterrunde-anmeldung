@@ -5,6 +5,7 @@
 ### Geändert
 
 - **Teilnahmebedingungen im Formular als Fenster:** Ein Klick auf „Teilnahmebedingungen“ öffnet den Text aus Nextcloud über dem Formular, die Eingaben bleiben stehen. Ohne JavaScript lässt er sich weiter darunter aufklappen.
+- **Datenschutz als letztes Pflicht-Häkchen:** Mit App 0.0.49 fragt das Formular bei jeder Anmeldung nach der Zustimmung, auch wenn noch keine Datenschutzseite eingetragen ist.
 - Die Antworten zu den Fotos kommen aus Nextcloud. Ab App 0.0.49 sind das „Ja, auch öffentlich“ und „Nur intern“.
 
 ## 3.18.0
