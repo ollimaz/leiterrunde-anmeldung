@@ -57,6 +57,7 @@
    - `[leiterrunde_anmeldung event="evt-…"]` zeigt genau eine. Die Kennung steht in der Übersicht.
 
    - `[leiterrunde_teilnahmebedingungen]` zeigt die Teilnahmebedingungen aus Nextcloud (App ab 0.0.48). Es gibt auch den Block „Teilnahmebedingungen“. Ändert ihr den Text in Nextcloud, ändert er sich auf der Seite und im Formular.
+   - `[leiterrunde_datenschutz]` zeigt genauso die Datenschutzerklärung aus Nextcloud (App ab 0.0.51), auch als Block. Die Seite am besten zusätzlich unter „Einstellungen → Datenschutz“ in WordPress auswählen.
    - `[leiterrunde_veranstaltungen]` listet alle kommenden Veranstaltungen, darunter ein Knopf zur Übersicht. `anzahl="3"` begrenzt die Liste, `vergangene="ja"` zeigt auch die vergangenen. `schlagwort="minis"` zeigt nur Veranstaltungen mit diesem Schlagwort, mehrere mit Komma getrennt.
 
 ### Seiten der Veranstaltungen (seit 3.1.0)
@@ -230,7 +231,7 @@ Eigene Tabellen statt Custom Post Type: Veranstaltungen werden nicht in WordPres
 
 ## Datenschutz
 
-- **Einverständnis** (App ab 0.0.48): Vor dem Abschicken fragt das Formular bei jeder Veranstaltung nach der Fotoerlaubnis je Kind, den Teilnahmebedingungen, falls Fragen zur Gesundheit beantwortet wurden nach der Einwilligung dafür, und zum Schluss nach der Zustimmung zum Datenschutz. Die Texte pflegt das Team in Nextcloud unter „Einstellungen → Einverständnis“. Ist dort kein Link zu den Datenschutzhinweisen eingetragen, gilt die Datenschutzseite aus „Einstellungen → Datenschutz“ in WordPress. Fehlt auch die, fragt das Formular (App ab 0.0.49) trotzdem nach der Zustimmung, nur ohne Link.
+- **Einverständnis** (App ab 0.0.48): Vor dem Abschicken fragt das Formular bei jeder Veranstaltung nach der Fotoerlaubnis je Kind, den Teilnahmebedingungen, falls Fragen zur Gesundheit beantwortet wurden nach der Einwilligung dafür, und zum Schluss nach der Zustimmung zum Datenschutz. Die Texte pflegt das Team in Nextcloud unter „Einstellungen → Einverständnis“. Steht dort der Text der Datenschutzerklärung (App ab 0.0.51), öffnet er sich im Formular als Fenster. Ist dort weder Text noch Link eingetragen, gilt die Datenschutzseite aus „Einstellungen → Datenschutz“ in WordPress. Fehlt auch die, fragt das Formular (App ab 0.0.49) trotzdem nach der Zustimmung, nur ohne Link.
 - **Dauerhaft in WordPress:** nur die Felder oben. Löschung nach Veranstaltungsende plus Aufbewahrungsfrist. Veranstaltungen ohne Datum: ein Jahr nach der Anmeldung.
 - **Vollständige Angaben:** liegen verschlüsselt in WordPress, bis Nextcloud geantwortet hat, normalerweise wenige Sekunden. Bei einem Ausfall höchstens 3 Tage. Der betriebliche Grund: Sonst ginge die Anmeldung verloren.
 - **Während des Ausfüllens:** Die Angaben und Tokens liegen bis zu 2 Stunden verschlüsselt in einem Transient. Der Browser hat nur eine zufällige Kennung im HttpOnly-Cookie. Für die Datenschutzerklärung: Die Cookies `lranm_flow`, `lranm_merge` und `lranm_familie` sind technisch notwendig.

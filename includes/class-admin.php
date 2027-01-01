@@ -238,7 +238,10 @@ final class Admin {
 			delete_transient( 'lranm_flyer_' . get_current_user_id() );
 			printf( '<div class="notice notice-%s"><p>%s</p></div>', esc_attr( $msg[0] ), esc_html( $msg[1] ) );
 		}
-		echo '<p>' . esc_html__( 'Teilnahmebedingungen aus Nextcloud auf einer Seite zeigen:', 'leiterrunde-anmeldung' ) . ' <code>[' . esc_html( Terms::SHORTCODE ) . ']</code></p>';
+		foreach ( Terms::PAGES as $page => $p ) {
+			/* translators: %s: Teilnahmebedingungen oder Datenschutzerklärung */
+			echo '<p>' . esc_html( sprintf( __( '%s aus Nextcloud auf einer Seite zeigen:', 'leiterrunde-anmeldung' ), Terms::title( $page ) ) ) . ' <code>[' . esc_html( $p['shortcode'] ) . ']</code></p>';
+		}
 		echo '<p>' . esc_html__( 'Kommende Veranstaltungen auf einer Seite zeigen:', 'leiterrunde-anmeldung' ) . ' <code>[leiterrunde_veranstaltungen]</code>. ' . esc_html__( 'Mit vergangenen:', 'leiterrunde-anmeldung' ) . ' <code>[leiterrunde_veranstaltungen vergangene="ja"]</code>. '
 			. '<a href="' . esc_url( Page::list_url() ) . '">' . esc_html__( 'Übersicht ansehen', 'leiterrunde-anmeldung' ) . '</a></p>';
 		if ( Family::enabled() ) {

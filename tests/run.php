@@ -2497,7 +2497,7 @@ final class Lranm_Tests {
 
 	public static function test_29d_mail_footer(): void {
 		$text = array( 'terms_page' => array( 'text' => '', 'changed_at' => 1 ) );
-		$old  = array( get_option( LeiterrundeAnmeldung\Terms::OPTION ), get_option( Mailer::FOOTER ) );
+		$old  = array( get_option( 'lranm_terms' ), get_option( Mailer::FOOTER ) );
 		self::same( true, self::push( $text + array( 'mail_footer' => "Eigener\nHinweis" ) )->get_data()['mail_footer'], 'Angenommen' );
 		Mailer::notice( 'a@example.org', 'Familie', 'Text', true );
 		Mailer::notice( 'a@example.org', 'Team', 'Text', false );
@@ -2507,9 +2507,37 @@ final class Lranm_Tests {
 		self::push( $text + array( 'mail_footer' => '' ) );
 		Mailer::notice( 'a@example.org', 'Leer', 'Text', true );
 		self::ok( str_contains( self::sent( 'Leer' )[0]['message'], 'angeschriebene Familie' ), 'Leer: vorgeschlagener Text' );
-		foreach ( array( LeiterrundeAnmeldung\Terms::OPTION, Mailer::FOOTER ) as $i => $o ) {
+		foreach ( array( 'lranm_terms', Mailer::FOOTER ) as $i => $o ) {
 			false === $old[ $i ] ? delete_option( $o ) : update_option( $o, $old[ $i ], false );
 		}
+	}
+
+	public static function test_29e_privacy_text(): void {
+		$old = get_option( 'lranm_privacy' );
+		$url = LeiterrundeAnmeldung\Terms::url( 'privacy' ); // Seite der echten Website.
+		$c   = self::consents( array( 'privacy_text' => "## Wer?\nWir: a@example.org, https://example.org/x?a=1&b=2", 'privacy' => array( 'label' => 'Mehr in den [Datenschutzhinweisen].', 'url' => '' ) ) );
+		$e   = self::make_event( array( 'reg_fields' => array(), 'presale' => null, 'consents' => $c ) );
+		self::nc( array( 'family_lookup' => array( 200, array( 'ok' => true, 'found' => false ) ), 'registration' => self::created() ) );
+		self::browser( 'lookup', self::start_input( $e ) );
+		$html = self::fill()->get_data()['html'];
+		foreach ( array( '<a href="#lranm-privacy" data-lranm-dialog="lranm-privacy" aria-haspopup="dialog">Datenschutzhinweisen</a>', 'id="lranm-privacy" data-lranm-title="Datenschutzerklärung"', 'id="lranm-terms" data-lranm-title="Teilnahmebedingungen"', '<h5>Wer?</h5>', 'href="mailto:a@example.org"', 'target="_blank" href="https://example.org/x?a=1&#038;b=2"' ) as $part ) {
+			self::ok( str_contains( $html, $part ), 'Übersicht zeigt: ' . $part );
+		}
+		$p = LeiterrundeAnmeldung\Consents::parse( $c );
+		list( $answers ) = LeiterrundeAnmeldung\Consents::check( $p, array( array( 'data' => array() ) ), array( 'photos_0' => 'internal', 'agree_terms' => '1', 'agree_privacy' => '1' ) );
+		self::ok( true === $answers[0]['privacy'] && ! isset( $answers[0]['privacy_url'] ), 'Text statt Adresse' );
+
+		$page = wp_insert_post( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'DS', 'post_content' => '[leiterrunde_datenschutz]' ) );
+		$push = array( 'terms_page' => array( 'text' => '', 'changed_at' => 0 ), 'privacy_page' => array( 'text' => "## Wer?\nWir", 'changed_at' => 1798000000 ) );
+		$real = get_option( 'lranm_terms' );
+		$link = $url ?: get_permalink( $page );
+		self::same( $link, self::push( $push )->get_data()['privacy_url'], 'Nextcloud erfährt die Seite' );
+		self::ok( str_contains( do_shortcode( '[leiterrunde_datenschutz]' ), '<h2>Wer?</h2><p>Wir</p><p><small>Stand: ' ), 'Seite zeigt den Text' );
+		self::same( $link, LeiterrundeAnmeldung\Consents::documents( $p )['privacy_url'], 'E-Mail verlinkt die Seite' );
+		self::same( 422, self::push( array( 'privacy_page' => 'x' ) + $push )->get_status(), 'Ungültig' );
+		wp_delete_post( $page, true );
+		$old ? update_option( 'lranm_privacy', $old, false ) : delete_option( 'lranm_privacy' );
+		$real ? update_option( 'lranm_terms', $real, false ) : delete_option( 'lranm_terms' );
 	}
 
 	public static function test_30_terms_page(): void {

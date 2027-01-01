@@ -31,7 +31,8 @@ final class Consents {
 		$out = array(
 			'version' => $v['version'],
 			'terms'   => isset( $v['terms'] ) ? self::box( $v['terms'] ) : null,
-			'privacy' => self::box( $v['privacy'] ?? null ),
+			// Ab App 0.0.51 kann der Text mitkommen. Er steht nicht in „privacy“, weil ältere Plugins ihn dort falsch zeigen würden.
+			'privacy' => array_replace( self::box( $v['privacy'] ?? null ), array( 'text' => self::text( $v['privacy_text'] ?? '', 150000 ) ) ),
 			'health'  => self::box( $health ) + array( 'fields' => array() ),
 			'photos'  => array( 'label' => self::text( $photos['label'] ?? null, 500 ), 'hint' => self::text( $photos['hint'] ?? '', 4000 ), 'options' => array() ),
 		);
@@ -79,9 +80,9 @@ final class Consents {
 		if ( array_filter( $persons, static fn( $p ) => self::has_health( $c, $p ) ) ) {
 			$out['health'] = $c['health'];
 		}
-		// Datenschutz steht immer am Schluss. Ohne Seite entfällt der Satz, der auf sie verweist.
-		$c['privacy']['url'] = self::privacy_url( $c );
-		if ( '' === $c['privacy']['url'] ) {
+		// Datenschutz steht immer am Schluss. Ohne Text und Seite entfällt der Satz, der auf sie verweist.
+		$c['privacy']['url'] = '' === $c['privacy']['text'] ? self::privacy_url( $c ) : '';
+		if ( '' === $c['privacy']['url'] . $c['privacy']['text'] ) {
 			$c['privacy']['label'] = trim( (string) preg_replace( '/[^.!?]*\[[^\[\]]+\][^.!?]*[.!?]?/u', '', $c['privacy']['label'] ) );
 		}
 		if ( '' !== $c['privacy']['label'] ) { // Leer bei Apps vor 0.0.49: Dort gibt es nur den Verweis.
@@ -90,9 +91,13 @@ final class Consents {
 		return $out;
 	}
 
-	/** Adresse aus Nextcloud, sonst die Datenschutzseite von WordPress. */
+	/** Adresse aus Nextcloud, sonst die Seite mit dem Text aus Nextcloud, sonst die Datenschutzseite von WordPress. */
 	private static function privacy_url( array $c ): string {
-		return '' !== $c['privacy']['url'] ? $c['privacy']['url'] : (string) get_privacy_policy_url();
+		$url = $c['privacy']['url'];
+		if ( '' === $url && '' !== $c['privacy']['text'] ) {
+			$url = Terms::url( Terms::PRIVACY );
+		}
+		return '' !== $url ? $url : (string) get_privacy_policy_url();
 	}
 
 	/** Was die Familie gelesen hat, für die erste E-Mail. @return array{terms_text:string,terms_url:string,privacy_url:string} */

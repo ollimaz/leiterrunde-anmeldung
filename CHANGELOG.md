@@ -1,5 +1,13 @@
 # Änderungen
 
+## 3.20.0
+
+### Neu
+
+- **Datenschutzerklärung aus Nextcloud:** Der Shortcode `[leiterrunde_datenschutz]` oder der Block „Datenschutzerklärung“ zeigt den Text, den ihr in Nextcloud unter „Einstellungen → Einverständnis“ pflegt. Im Anmeldeformular öffnet er sich als Fenster, die Eingaben bleiben stehen. Dafür braucht ihr die App ab 0.0.51.
+- In der ersten E-Mail nach der Anmeldung steht weiter der Link, jetzt zu dieser Seite.
+- Internet- und E-Mail-Adressen in beiden Texten lassen sich anklicken.
+
 ## 3.19.0
 
 ### Neu

@@ -93,7 +93,7 @@
 	function roots( fn ) {
 		document.querySelectorAll( '.lranm' ).forEach( fn );
 	}
-	/* Lange Texte (Teilnahmebedingungen) als Dialog. Ohne Skript stehen sie aufklappbar darunter. */
+	/* Lange Texte (Teilnahmebedingungen, Datenschutz) als Dialog. Ohne Skript stehen sie aufklappbar darunter. */
 	if ( window.HTMLDialogElement ) {
 		roots( function ( root ) {
 			root.setAttribute( 'data-lranm-dialogs', '' );

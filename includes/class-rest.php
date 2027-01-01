@@ -116,11 +116,14 @@ final class Rest {
 		}
 		if ( isset( $p['terms_page'] ) ) {
 			try {
-				$url = Terms::receive( $p['terms_page'] );
+				$answer = array( 'ok' => true, 'terms_url' => Terms::receive( $p['terms_page'] ), 'mail_footer' => true );
+				if ( isset( $p['privacy_page'] ) ) { // App ab 0.0.51.
+					$answer['privacy_url'] = Terms::receive( $p['privacy_page'], Terms::PRIVACY );
+				}
 				if ( isset( $p['mail_footer'] ) ) {
 					Mailer::receive_footer( $p['mail_footer'] );
 				}
-				return self::response( array( 'ok' => true, 'terms_url' => $url, 'mail_footer' => true ), 200 );
+				return self::response( $answer, 200 );
 			} catch ( \InvalidArgumentException $e ) {
 				return self::response( array( 'error' => 'invalid field: ' . $e->getMessage() ), 422 );
 			}
