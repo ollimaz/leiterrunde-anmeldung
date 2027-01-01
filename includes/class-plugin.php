@@ -52,6 +52,7 @@ final class Plugin {
 		if ( version_compare( (string) get_option( Db::OPTION, '0' ), '3.20.1', '<' ) ) {
 			Db::settle_checks();
 		}
+		OldAccount::take_over();
 		Changes::install();
 		// Cron der abgelösten Version 1.x; ihre Tabellen bleiben unangetastet.
 		wp_clear_scheduled_hook( 'lra_sync_retry' );

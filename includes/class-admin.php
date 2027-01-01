@@ -58,15 +58,6 @@ final class Admin {
 				),
 				__( 'Bestätigung, Warteliste und Ablehnung einer Mitgliedschaft gehen immer raus. Den Text der Bestätigung und den Hinweis am Ende aller E-Mails ändert ihr in Nextcloud.', 'leiterrunde-anmeldung' ),
 			),
-			'bank'    => array(
-				__( 'Bankverbindung für Zahlungshinweise', 'leiterrunde-anmeldung' ),
-				array(
-					'bank_holder' => array( __( 'Empfänger', 'leiterrunde-anmeldung' ), 'text', '' ),
-					'bank_iban'   => array( __( 'IBAN', 'leiterrunde-anmeldung' ), 'text', '' ),
-					'bank_bic'    => array( __( 'BIC', 'leiterrunde-anmeldung' ), 'text', '' ),
-					'bank_name'   => array( __( 'Bank', 'leiterrunde-anmeldung' ), 'text', '' ),
-				),
-			),
 			'withdraw' => array(
 				__( 'Widerruf', 'leiterrunde-anmeldung' ),
 				array(
@@ -99,7 +90,6 @@ final class Admin {
 		if ( ! Settings::get( 'allow_http' ) && ! Settings::is_local_host( (string) wp_parse_url( home_url(), PHP_URL_HOST ) ) ) {
 			unset( $sections['extra'][1]['allow_http'] ); // Auf der echten Website nie nötig.
 		}
-		$sections['bank'][2] = self::bank_hint();
 		foreach ( $sections as $sid => $section ) {
 			$text = $section[2] ?? '';
 			add_settings_section(
@@ -114,22 +104,6 @@ final class Admin {
 				add_settings_field( 'lranm_' . $key, $f[0], array( __CLASS__, 'field' ), 'lranm-settings', 'lranm_' . $sid, array( 'key' => $key, 'type' => $f[1], 'help' => $f[2], 'label_for' => 'lranm-' . $key ) );
 			}
 		}
-	}
-
-	/** Das Konto hier ist nur der Ersatz. Wie viele Veranstaltungen brauchen es gerade? */
-	private static function bank_hint(): string {
-		if ( 'lranm-settings' !== ( $_GET['page'] ?? '' ) ) { // phpcs:ignore WordPress.Security.NonceVerification
-			return '';
-		}
-		$own  = 0;
-		$left = 0;
-		foreach ( Db::events() as $e ) {
-			if ( 'deleted' !== $e['status'] && ! Event::is_over( $e ) ) {
-				Event::options( $e )['bank'] ? ++$own : ++$left;
-			}
-		}
-		/* translators: 1: Anzahl ohne eigenes Konto, 2: Anzahl aller laufenden und kommenden Veranstaltungen */
-		return sprintf( __( 'Nur für Veranstaltungen, für die in Nextcloud kein Konto ausgewählt ist. Das sind zurzeit %1$d von %2$d laufenden und kommenden.', 'leiterrunde-anmeldung' ), $left, $own + $left );
 	}
 
 	public static function field( array $a ): void {
@@ -171,6 +145,7 @@ final class Admin {
 		}
 		echo '<div class="wrap"><h1>' . esc_html__( 'Einstellungen: Anmeldung', 'leiterrunde-anmeldung' ) . '</h1>';
 		settings_errors();
+		OldAccount::notice();
 		self::test_result();
 		echo '<form method="post" action="options.php">';
 		settings_fields( 'lranm' );

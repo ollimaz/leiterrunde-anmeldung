@@ -30,6 +30,7 @@ final class Poller {
 		$start = time();
 		// Zuerst löschen, damit nach Ende der Frist nicht mehr abgefragt wird.
 		Db::purge( $start, Settings::retention_seconds() );
+		OldAccount::prune();
 		foreach ( Db::regs_due( $start, 200 ) as $row ) {
 			if ( time() - $start > self::BUDGET ) {
 				break;

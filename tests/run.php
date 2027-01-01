@@ -11,7 +11,7 @@
  * @package LeiterrundeAnmeldung
  */
 
-use LeiterrundeAnmeldung\{Admin, Changes, ClientIp, EventList, Family, Mailer, Page, Client, Controller, Crypto, Db, Diagnostics, Event, Flow, Flyer, Form, Input, Live, Merge, Notices, Poller, Redactor, RateLimiter, Registrar, Settings, Shortlink, ShortlinkAdmin, Ticket, Withdrawal};
+use LeiterrundeAnmeldung\{Admin, Changes, ClientIp, EventList, Family, Mailer, Page, Client, Controller, Crypto, Db, Diagnostics, Event, Flow, Flyer, Form, Input, Live, Merge, Notices, OldAccount, Poller, Redactor, RateLimiter, Registrar, Settings, Shortlink, ShortlinkAdmin, Ticket, Withdrawal};
 
 if ( ! defined( 'WP_CLI' ) || ! WP_CLI ) {
 	exit;
@@ -108,8 +108,6 @@ final class Lranm_Tests {
 				'secret'       => Crypto::encrypt( self::$secret ),
 				'sender_email' => 'team@example.org',
 				'ops_email'    => 'ops@example.org',
-				'bank_iban'    => 'DE02120300000000202051',
-				'bank_holder'  => 'Kolpingjugend',
 			),
 		);
 		self::$http      = array();
@@ -894,7 +892,7 @@ final class Lranm_Tests {
 	}
 
 	public static function test_07b_active_has_payment(): void {
-		$e = self::make_event( array( 'presale' => null ) );
+		$e = self::make_event( array( 'presale' => null, 'bank_account' => array( 'holder' => 'Kolpingjugend', 'iban' => 'DE02120300000000202051', 'bic' => '', 'bank' => '' ) ) );
 		$h = self::register_unknown( $e, self::created( array( 'status' => 'active', 'payment_ref' => 'EVT3-REGwp-7' ) ) )->get_data()['html'];
 		self::ok( false !== strpos( $h, 'EVT3-REGwp-7' ), 'Verwendungszweck auf der Seite' );
 		$m = self::sent( 'bestätigt' );
@@ -1199,13 +1197,9 @@ final class Lranm_Tests {
 			$html = ob_get_clean();
 			self::ok( false === strpos( $html, self::$secret ) && false === strpos( $html, Crypto::PREFIX ), 'Secret nicht im Admin-HTML' );
 		}
-		$old = array( 'sender_email' => 'team@example.org', 'bank_iban' => 'DE02120300000000202051' ) + Settings::all();
-		update_option( Settings::OPTION, $old );
-		$s = Settings::sanitize( array( 'sender_email' => 'team@example', 'bank_iban' => 'DE02 1203 0000 0000 2020 15' ) + $old );
-		self::same( array( 'team@example.org', 'DE02120300000000202051' ), array( $s['sender_email'], $s['bank_iban'] ), 'Tippfehler löschen nichts' );
-		$s = Settings::sanitize( array( 'sender_email' => '', 'bank_iban' => 'de89 3704 0044 0532 0130 00' ) + $old );
-		self::same( array( '', 'DE89370400440532013000' ), array( $s['sender_email'], $s['bank_iban'] ), 'Leeren und Ändern geht' );
-		self::same( 'GB82WEST12345698765432', Settings::sanitize( array( 'bank_iban' => 'GB82 WEST 1234 5698 7654 32' ) + $old )['bank_iban'], 'Auch andere Länder' );
+		update_option( Settings::OPTION, array( 'sender_email' => 'team@example.org' ) + Settings::all() );
+		self::same( 'team@example.org', Settings::sanitize( array( 'sender_email' => 'team@example' ) )['sender_email'], 'Tippfehler löscht nichts' );
+		self::same( '', Settings::sanitize( array( 'sender_email' => '' ) )['sender_email'], 'Leeren geht' );
 		self::same( 'warning', Admin::describe_test( array( 'ok' => false, 'code' => 400, 'error' => 'unknown action' ) )[0], 'Alte Nextcloud-App wird erkannt' );
 		self::same( 'error', Admin::describe_test( array( 'ok' => false, 'code' => 401, 'error' => 'invalid signature' ) )[0], 'Falsches Secret wird erkannt' );
 	}
@@ -2332,6 +2326,40 @@ final class Lranm_Tests {
 		self::same( 0, $run(), 'Schon versucht: nach dem Update keine weitere' );
 	}
 
+	/** Das Konto steht nur noch in Nextcloud. Laufende Veranstaltungen verlieren beim Update nichts. */
+	public static function test_27b_old_account(): void {
+		$real = get_option( OldAccount::OPTION );
+		delete_option( OldAccount::OPTION );
+		$own  = array( 'holder' => 'Lagerkasse', 'iban' => 'DE89370400440532013000', 'bic' => '', 'bank' => '' );
+		$day  = static fn( int $d ) => gmdate( 'Y-m-d', time() + $d * DAY_IN_SECONDS );
+		$make = static fn( int $id, array $over = array() ) => Db::event( self::make_event( $over + array( 'id' => $id, 'title' => "V$id", 'presale' => null ) ) );
+		$a    = $make( 901 );
+		$b    = $make( 902, array( 'bank_account' => $own ) );
+		$free = $make( 903, array( 'fee' => 0, 'tickets' => array() ) );
+		$over = $make( 904, array( 'start_date' => $day( -9 ), 'end_date' => $day( -8 ), 'reg_deadline' => $day( -20 ) ) );
+		$old  = Settings::all();
+		update_option( Settings::OPTION, $old + array( 'cancel_mail' => 1, 'bank_holder' => 'Alt', 'bank_iban' => 'DE02120300000000202051', 'bank_bic' => '', 'bank_name' => '' ) );
+		OldAccount::take_over();
+		self::same( $old, get_option( Settings::OPTION ), 'Felder weg, alles andere unverändert' );
+		self::same( array( $a['remote_id'] ), get_option( OldAccount::OPTION )['events'], 'Nur wer es braucht' );
+		self::same( array( 'Empfänger' => 'Alt', 'IBAN' => 'DE02 1203 0000 0000 2020 51' ), Mailer::bank_lines( $a ), 'Laufende behält das Konto' );
+		self::same( 'DE89 3704 0044 0532 0130 00', Mailer::bank_lines( $b )['IBAN'], 'Konto aus Nextcloud gilt' );
+		self::same( array( array(), array(), array() ), array_map( array( Mailer::class, 'bank_lines' ), array( $free, $over, $make( 905 ) ) ), 'Andere und neue bekommen es nie' );
+		OldAccount::take_over();
+		self::ok( null !== OldAccount::for_event( $a ), 'Zweiter Lauf ändert nichts' );
+		ob_start();
+		OldAccount::notice();
+		$html = ob_get_clean();
+		self::ok( str_contains( $html, 'V901' ) && ! str_contains( $html, 'V905' ) && ! str_contains( $html, '1203' ), 'Hinweis nennt die Veranstaltung, nicht das Konto' );
+		$a = $make( 901, array( 'bank_account' => $own ) );
+		OldAccount::prune();
+		self::ok( ! get_option( OldAccount::OPTION ), 'Danach gelöscht' );
+		ob_start();
+		OldAccount::notice();
+		self::same( '', ob_get_clean(), 'Kein Hinweis mehr' );
+		$real && update_option( OldAccount::OPTION, $real, false );
+	}
+
 	public static function test_28_own_confirmation(): void {
 		$own = array( 'subject' => 'Willkommen: Zeltlager', 'body' => "Hallo,\n\n{kind} ist dabei!\n\nVersicherung: 100 % über <Musterversicherung>\nKarte: https://example.org/a%20b\n\n{zahlung}\n\nBis bald" );
 		$e   = self::ticket_event( array( 'confirmation_mail' => $own ) );
@@ -2349,7 +2377,7 @@ final class Lranm_Tests {
 		self::ok( str_contains( $text, Withdrawal::url( $e ) ) && str_contains( $text, 'automatische Nachricht' ), 'Widerruf und Hinweis angehängt' );
 		self::ok( ! str_contains( $text, '{' ) && ! str_contains( $text, "\n\n\n" ), 'Keine Platzhalter, keine Lücken' );
 		self::ok( 1 === substr_count( $text, 'Teilnahmebeitrag:' ), 'Zahlung nur einmal' );
-		// Eigene Bankverbindung: Beitrag und Verwendungszweck ja, Konto des Plugins nein.
+		// Eigene Bankverbindung: Beitrag und Verwendungszweck ja, Konto nein.
 		self::ticket_event( array( 'confirmation_mail' => array( 'subject' => 'S', 'body' => "IBAN: EIGENE\n{überweisung}" ) ) );
 		self::$mails = array();
 		Db::reg_update( self::only_reg()['reg_id'], array( 'payment_ref' => 'EVT1-REG1', 'mail_confirmed' => 0, 'mail_next_at' => 0 ) );
@@ -2357,7 +2385,7 @@ final class Lranm_Tests {
 		$text = self::$mails[0]['message'];
 		self::ok( 1 === substr_count( $text, 'Teilnahmebeitrag:' ) && str_contains( $text, 'Verwendungszweck: ' ), 'Beitrag und Verwendungszweck' );
 		self::ok( 1 === substr_count( $text, 'IBAN' ), 'Nur die Bankverbindung des Teams' );
-		// Konto der Veranstaltung statt des Kontos aus den Einstellungen, auch in der normalen Bestätigung.
+		// Konto der Veranstaltung auch in der normalen Bestätigung.
 		$e = self::ticket_event( array( 'bank_account' => array( 'holder' => 'Lagerkasse', 'iban' => 'DE89 3704 0044 0532 0130 00', 'bic' => '', 'bank' => '' ) ) );
 		self::$mails = array();
 		Db::reg_update( self::only_reg()['reg_id'], array( 'mail_confirmed' => 0, 'mail_next_at' => 0 ) );

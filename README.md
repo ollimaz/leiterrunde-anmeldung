@@ -34,7 +34,7 @@
 ## Voraussetzungen
 
 - WordPress 6.2 oder neuer, PHP 8.1 oder neuer, HTTPS
-- Nextcloud mit den Apps „Leiterrunde“ und „Veranstaltungen“. Für alle Funktionen braucht es „Veranstaltungen“ ab 0.0.28, für das Bankkonto je Veranstaltung auch „Finanzen“ ab 0.0.11.
+- Nextcloud mit den Apps „Leiterrunde“ und „Veranstaltungen“. Für alle Funktionen braucht es „Veranstaltungen“ ab 0.0.28, für das Bankkonto in Zahlungshinweisen auch „Finanzen“ ab 0.0.11.
 
 ## Installation
 
@@ -107,7 +107,6 @@ Version 1.x sprach mit dem internen WordPress-Plugin. Version 2 spricht nur mit 
 | Lokale Entwicklung | Nur auf lokalen Websites zu sehen. Erlaubt `http://`, aber nur zu `localhost`, `*.local`, `*.test`, `*.internal` und privaten IPs. |
 | Absender, Kontakt | Absender der Mails und Adresse für Rückfragen. |
 | Störungsmeldungen an | Empfänger für Betriebsfehler. |
-| Bankverbindung | Nur für Veranstaltungen, für die in Nextcloud kein Konto ausgewählt ist. Erscheint in Zahlungshinweisen. Ohne IBAN werden nur Betrag und Verwendungszweck genannt. |
 | Aufbewahrung | Tage nach Veranstaltungsende bis zur Löschung (Standard 30). |
 | Kurzdomain | Eigene Domain für Kurzlinks. Leer: Sie laufen über die Website unter `/link/`. |
 | Nur diese Adressen | Meldungen aus Nextcloud nur von diesen IP-Adressen annehmen. Leer: keine Einschränkung. |
@@ -197,7 +196,7 @@ Dazu holt WordPress alle Änderungen an Anmeldungen ab (`registration_changes`, 
 | Widerruf, Storno durch die Familie, Anfrage zur Abmeldung | WordPress | sofort, eine Mail an die Familie mit Datum und Uhrzeit, eine an das Team |
 | Störung | WordPress | ab dem dritten Fehler in Folge, höchstens alle 6 Stunden. Sofort, wenn etwas endgültig nicht zugestellt wurde |
 
-Die Bankverbindung stammt aus den Einstellungen. Schickt Nextcloud für eine Veranstaltung ein eigenes Konto mit (`bank_account`), gilt dieses.
+Die Bankverbindung kommt aus Nextcloud (`bank_account`), ausgewählt je Veranstaltung. Fehlt sie, nennen Seite und E-Mail nur Betrag und Verwendungszweck. Bis 3.20 stand ein Konto in den Einstellungen: Veranstaltungen, die es beim Update noch brauchen, behalten es, bis in Nextcloud eines ausgewählt ist.
 
 Die erste Mail nach der Anmeldung (vorgemerkt, Warteliste oder bestätigt) enthält die Teilnahmebedingungen als PDF im Anhang, genau in der Fassung, der die Familie zugestimmt hat, und den Link zu den Datenschutzhinweisen. Stehen die Bedingungen nur als Link in Nextcloud, kommt der Link in die Mail. Das gilt auch mit eigenem Text aus Nextcloud. Vom Team eingetragene Anmeldungen bekommen beides nicht. Unter jeder Mail an Familien steht ein Vertraulichkeitshinweis; das Team kann ihn in Nextcloud unter „Einstellungen → Absender“ ändern (App ab 0.0.50).
 

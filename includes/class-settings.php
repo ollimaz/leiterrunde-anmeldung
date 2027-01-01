@@ -29,10 +29,6 @@ final class Settings {
 			'mail_check_days' => 7,
 			'withdraw_label'  => 'Vertrag widerrufen',
 			'withdraw_confirm' => 'Widerruf bestätigen',
-			'bank_holder'     => '',
-			'bank_iban'       => '',
-			'bank_bic'        => '',
-			'bank_name'       => '',
 			'link_domain'     => '',
 		);
 	}
@@ -129,10 +125,6 @@ final class Settings {
 			'contact_email'  => $mail( 'contact_email' ),
 			'ops_email'      => $mail( 'ops_email' ),
 			'retention_days' => min( 730, max( 1, (int) $text( 'retention_days' ) ) ),
-			'bank_holder'    => $text( 'bank_holder' ),
-			'bank_name'      => $text( 'bank_name' ),
-			'bank_iban'      => preg_replace( '/[^A-Z0-9]/', '', strtoupper( $text( 'bank_iban' ) ) ),
-			'bank_bic'       => preg_replace( '/[^A-Z0-9]/', '', strtoupper( $text( 'bank_bic' ) ) ),
 		);
 
 		// Ein Tippfehler darf eine gültige Angabe nicht still löschen.
@@ -142,10 +134,6 @@ final class Settings {
 				self::error( $k, sprintf( __( '„%s“ ist keine gültige E-Mail-Adresse. Der alte Wert bleibt.', 'leiterrunde-anmeldung' ), $label ) );
 				$new[ $k ] = $old[ $k ];
 			}
-		}
-		if ( '' !== $new['bank_iban'] && ! self::valid_iban( $new['bank_iban'] ) ) {
-			self::error( 'bank_iban', __( 'Die IBAN stimmt nicht, bitte auf Zahlendreher prüfen. Der alte Wert bleibt.', 'leiterrunde-anmeldung' ) );
-			$new['bank_iban'] = $old['bank_iban'];
 		}
 
 		$url = esc_url_raw( trim( $text( 'sync_url' ) ), array( 'http', 'https' ) );
@@ -200,20 +188,6 @@ final class Settings {
 			$new['secret'] = Crypto::encrypt( $secret );
 		}
 		return $new;
-	}
-
-	/** Prüfziffer nach ISO 7064, damit Überweisungen nicht ins Leere gehen. */
-	private static function valid_iban( string $iban ): bool {
-		if ( ! preg_match( '/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/D', $iban ) || ( str_starts_with( $iban, 'DE' ) && 22 !== strlen( $iban ) ) ) {
-			return false;
-		}
-		$rest = 0;
-		foreach ( str_split( substr( $iban, 4 ) . substr( $iban, 0, 4 ) ) as $c ) {
-			foreach ( str_split( (string) ( ctype_alpha( $c ) ? ord( $c ) - 55 : $c ) ) as $d ) {
-				$rest = ( $rest * 10 + (int) $d ) % 97;
-			}
-		}
-		return 1 === $rest;
 	}
 
 	private static function error( string $code, string $message ): void {

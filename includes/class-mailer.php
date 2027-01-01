@@ -452,17 +452,16 @@ final class Mailer {
 
 	/** @return array<string,string> */
 	public static function bank_lines( array $event ): array {
-		$own = Event::options( $event )['bank'];
-		$s   = $own ? array( 'bank_holder' => $own['holder'], 'bank_iban' => $own['iban'], 'bank_bic' => $own['bic'], 'bank_name' => $own['bank'] ) : Settings::all();
-		if ( '' === $s['bank_iban'] ) {
+		$bank = Event::options( $event )['bank'] ?? OldAccount::for_event( $event );
+		if ( ! $bank ) {
 			return array();
 		}
 		return array_filter(
 			array(
-				__( 'Empfänger', 'leiterrunde-anmeldung' ) => $s['bank_holder'],
-				__( 'IBAN', 'leiterrunde-anmeldung' )      => trim( chunk_split( $s['bank_iban'], 4, ' ' ) ),
-				__( 'BIC', 'leiterrunde-anmeldung' )       => $s['bank_bic'],
-				__( 'Bank', 'leiterrunde-anmeldung' )      => $s['bank_name'],
+				__( 'Empfänger', 'leiterrunde-anmeldung' ) => $bank['holder'],
+				__( 'IBAN', 'leiterrunde-anmeldung' )      => trim( chunk_split( $bank['iban'], 4, ' ' ) ),
+				__( 'BIC', 'leiterrunde-anmeldung' )       => $bank['bic'],
+				__( 'Bank', 'leiterrunde-anmeldung' )      => $bank['bank'],
 			),
 			static fn( $v ) => '' !== $v
 		);

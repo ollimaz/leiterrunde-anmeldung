@@ -174,7 +174,7 @@ final class Event {
 		return array_values( array_unique( array_filter( $tags, static fn( $t ) => '' !== $t ) ) );
 	}
 
-	/** Bankkonto dieser Veranstaltung, statt des Kontos in den Einstellungen. */
+	/** Bankkonto dieser Veranstaltung, in Nextcloud ausgewählt. */
 	private static function bank( $v ): ?array {
 		if ( null === $v ) {
 			return null;

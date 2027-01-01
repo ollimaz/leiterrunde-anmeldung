@@ -4,8 +4,9 @@
 
 ### Geändert
 
-- **Viel seltener nachfragen:** Nextcloud meldet Änderungen jetzt an die Website und wiederholt jede Meldung, bis die Website den Empfang bestätigt (App ab 0.0.54). Solange das klappt, fragt die Website nur noch stündlich zur Sicherheit nach, statt alle 15 Minuten und bei Seitenaufrufen. Kommen keine Meldungen an, etwa wegen einer Firewall oder einer älteren App, fragt sie so oft wie bisher.
-- **Einstellungen aufgeräumt:** Was Familien bekommen, steht zusammen, seltene Angaben stehen unten unter „Nur bei Bedarf“. Bei der Bankverbindung steht, für wie viele Veranstaltungen sie noch gebraucht wird. Ein Tippfehler in einer E-Mail-Adresse oder der IBAN wird gemeldet und löscht den alten Wert nicht mehr.
+- **Viel seltener nachfragen:** Nextcloud meldet Änderungen jetzt an die Website und wiederholt jede Meldung, bis die Website den Empfang bestätigt (App ab 0.0.55). Solange das klappt, fragt die Website nur noch stündlich zur Sicherheit nach, statt alle 15 Minuten und bei Seitenaufrufen. Kommen keine Meldungen an, etwa wegen einer Firewall oder einer älteren App, fragt sie so oft wie bisher.
+- **Einstellungen aufgeräumt:** Was Familien bekommen, steht zusammen, seltene Angaben stehen unten unter „Nur bei Bedarf“. Ein Tippfehler in einer E-Mail-Adresse wird gemeldet und löscht den alten Wert nicht mehr.
+- **Bankverbindung nur noch aus Nextcloud:** Das Konto wählt ihr dort je Veranstaltung aus, die Felder in den Einstellungen der Website sind weg. Laufende Veranstaltungen ohne ausgewähltes Konto behalten das bisherige, bis ihr eines auswählt. Die Einstellungen nennen sie.
 - In Nextcloud gelöschte Anmeldungen sind auf der Website sofort als gelöscht markiert.
 
 ### Neu

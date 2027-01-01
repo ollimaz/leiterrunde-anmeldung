@@ -26,6 +26,7 @@ final class DiagnosticsPage {
 		if ( isset( $_GET['fertig'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
 			echo '<div class="notice notice-success"><p>' . esc_html__( 'Fälliges ist abgearbeitet. Was nicht geklappt hat, steht unten.', 'leiterrunde-anmeldung' ) . '</p></div>';
 		}
+		OldAccount::notice();
 		Admin::test_result();
 		$titles = array();
 		$by_nc  = array();
