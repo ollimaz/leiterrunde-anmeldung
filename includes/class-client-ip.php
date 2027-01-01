@@ -69,6 +69,12 @@ final class ClientIp {
 		return ! isset( $parts[1] ) || ( ctype_digit( $parts[1] ) && (int) $parts[1] >= 1 && (int) $parts[1] <= $max );
 	}
 
+	/** Leere Liste: keine Einschränkung. */
+	public static function allowed( string $ip, string $list ): bool {
+		$ranges = preg_split( '/[\s,;]+/', $list, -1, PREG_SPLIT_NO_EMPTY );
+		return ! $ranges || self::in_ranges( $ip, $ranges );
+	}
+
 	private static function in_ranges( string $ip, array $ranges ): bool {
 		$bin = '' !== $ip ? inet_pton( $ip ) : false;
 		if ( false === $bin ) {

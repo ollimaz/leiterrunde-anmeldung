@@ -26,6 +26,7 @@ Abweichung mit Absicht: Suche und Code-Prüfung werden nur wiederholt, wenn kein
 | Schutz vor doppeltem Absenden | eindeutige Anmelde-ID, 24-Stunden-Sperre für gleiche Angaben | Test 06d, 06f |
 | Honeypot und Mindest-Ausfüllzeit | `Controller` | Test 09d |
 | `REMOTE_ADDR`, `X-Forwarded-For` nur mit Einstellung | `ClientIp` | Test 09, 09c |
+| Nextcloud auf Wunsch nur von festen Adressen, geprüft erst nach der Signatur | `Rest::signed`, `Notices::source` | Test 23f |
 | Nur Hashes gespeichert | `RateLimiter` | Test 09 |
 | Neutrale Fehler | `Controller` | Test 04b, 06e |
 | Größen, Typen und Längen | `Input`, `Event` | Test 03b, 06c |

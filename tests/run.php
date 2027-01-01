@@ -2448,6 +2448,57 @@ final class Lranm_Tests {
 
 	/* ========================================================== Kurzlinks */
 
+	public static function test_23e_diagnostics_page(): void {
+		wp_set_current_user( 1 );
+		$e    = self::make_event();
+		$html = static function (): string {
+			ob_start();
+			\LeiterrundeAnmeldung\DiagnosticsPage::page();
+			return (string) ob_get_clean();
+		};
+		self::ok( str_contains( $html(), 'Nichts wartet' ) && str_contains( $html(), 'Noch keine Meldung mit Empfangsbestätigung' ), 'Leere Warteschlange' );
+		Db::reg_insert( array( 'reg_id' => 'wp-geheim', 'event_remote_id' => $e, 'child_name' => 'Lea Muster', 'email' => 'lea@example.org', 'status' => 'queued', 'dedupe_hash' => 'x', 'ref' => 'LR-ABC', 'booking_id' => 'b', 'ticket' => '', 'next_run_at' => time() + 600 ) );
+		self::push( array( 'registrations_changed' => true, 'ack' => true, 'events' => array( 3, 99 ), 'deleted_registrations' => array() ) );
+		$page = $html();
+		self::ok( str_contains( $page, 'LR-ABC' ) && str_contains( $page, 'Gemeldete Änderung' ) && str_contains( $page, 'Änderungen bei 2 Veranstaltungen' ) && str_contains( $page, 'kommen an' ), 'Beide Richtungen und letzte Meldung' );
+		self::ok( ! preg_match( '/Lea|lea@|wp-geheim/', $page ) && ! str_contains( $page, self::$secret ), 'Ohne Namen, Adresse, Kennung und Secret' );
+		for ( $i = 0; $i < 25; $i++ ) {
+			self::push( array( 'registrations_changed' => true ) );
+		}
+		self::same( array( 20, false ), array( count( Notices::summary()['log'] ), Notices::summary()['log'][0]['ack'] ), 'Nur die letzten 20' );
+		wp_set_current_user( 0 );
+		self::same( '', $html(), 'Nur für Administratoren' );
+	}
+
+	public static function test_23f_fixed_addresses(): void {
+		$hint = array( 'registrations_changed' => true, 'ack' => true );
+		$set  = static function ( string $list ): void {
+			update_option( Settings::OPTION, array( 'allowed_ips' => $list ) + Settings::all() );
+		};
+		self::same( 200, self::push( $hint )->get_status(), 'Ohne Liste keine Einschränkung' );
+		self::same( '203.0.113.5', Notices::summary()['source']['accepted']['ip'], 'Adresse gemerkt' );
+		$set( "198.51.100.0/24\n2001:db8::/64" );
+		$res = self::push( $hint );
+		self::same( array( 403, 'address_not_allowed' ), array( $res->get_status(), $res->get_data()['code'] ), 'Fremde Adresse abgewiesen' );
+		self::same( '203.0.113.5', Notices::summary()['source']['rejected']['ip'], 'In der Diagnose zu sehen' );
+		$_SERVER['REMOTE_ADDR'] = '203.0.113.99';
+		self::same( 401, self::push( $hint, array( 'X-LR-Signature' => str_repeat( '0', 64 ) ) )->get_status(), 'Ohne Signatur kein Hinweis auf die Liste' );
+		self::same( '203.0.113.5', Notices::summary()['source']['rejected']['ip'], 'und nichts gespeichert' );
+		foreach ( array( '198.51.100.7', '2001:db8::5' ) as $ip ) {
+			$_SERVER['REMOTE_ADDR'] = $ip;
+			self::same( 200, self::push( $hint )->get_status(), 'Erlaubt: ' . $ip );
+		}
+		$_SERVER['REMOTE_ADDR'] = '203.0.113.5';
+		self::same( "198.51.100.0/24\n2001:db8::/64", Settings::sanitize( array( 'allowed_ips' => '203.0.113.5, quatsch' ) )['allowed_ips'], 'Ein Tippfehler hebt die Einschränkung nicht auf' );
+		self::same( '203.0.113.5', Settings::sanitize( array( 'allowed_ips' => ' 203.0.113.5 ' ) )['allowed_ips'], 'Gespeichert' );
+		$set( '' );
+		// Weist Nextcloud die Website ab, bleiben Anmeldungen liegen und gehen später raus.
+		self::nc( array( 'registration_status' => array( 401, array( 'error' => 'address not allowed' ) ) ) );
+		$res = Client::call( array( 'action' => 'registration_status', 'registration' => array() ), true, 1, false );
+		self::same( array( true, 'address not allowed' ), array( $res['transient'], $res['error'] ), 'Später erneut versuchen' );
+		self::ok( str_contains( Admin::describe_test( $res )[1], 'Adresse dieser Website' ), 'Verbindungstest nennt den Grund' );
+	}
+
 	public static function test_31_shortlinks(): void {
 		add_filter( 'pre_option_permalink_structure', $pretty = static fn() => '/%postname%/' );
 		$day  = static fn( int $n ) => gmdate( 'Y-m-d', time() + $n * DAY_IN_SECONDS );

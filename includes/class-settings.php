@@ -16,6 +16,7 @@ final class Settings {
 			'sync_url'        => '',
 			'secret'          => '',
 			'allow_http'      => 0,
+			'allowed_ips'     => '',
 			'sender_name'     => '',
 			'sender_email'    => '',
 			'contact_email'   => '',
@@ -162,6 +163,16 @@ final class Settings {
 			}
 		}
 		$new['trusted_proxies'] = implode( "\n", $proxies );
+
+		$raw     = is_scalar( $input['allowed_ips'] ?? null ) ? (string) $input['allowed_ips'] : '';
+		$entries = preg_split( '/[\s,;]+/', $raw, -1, PREG_SPLIT_NO_EMPTY );
+		if ( array_filter( $entries, static fn( $e ) => ! ClientIp::valid_range( $e ) ) ) {
+			// Nicht einfach weglassen: Eine leere Liste hebt die Einschränkung auf.
+			self::error( 'allowed_ips', __( 'Ein Eintrag bei „Nur diese Adressen“ ist keine gültige IP-Adresse. Die Liste ist unverändert.', 'leiterrunde-anmeldung' ) );
+			$new['allowed_ips'] = $old['allowed_ips'];
+		} else {
+			$new['allowed_ips'] = implode( "\n", $entries );
+		}
 
 		// Leeres Feld = unverändert. WordPress ruft diesen Callback beim ersten
 		// Speichern zweimal auf, daher bereits verschlüsselte Werte durchreichen.

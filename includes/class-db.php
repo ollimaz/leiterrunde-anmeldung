@@ -157,6 +157,11 @@ final class Db {
 		return (array) $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::table( 'notices' ) . ' WHERE next_at <= %d ORDER BY id LIMIT 50', $now ), ARRAY_A );
 	}
 
+	public static function notices_open(): array {
+		global $wpdb;
+		return (array) $wpdb->get_results( 'SELECT created_at, attempts, next_at FROM ' . self::table( 'notices' ) . ' ORDER BY id LIMIT 200', ARRAY_A );
+	}
+
 	public static function notice_claim( int $id, int $from, int $to ): bool {
 		global $wpdb;
 		return 1 === $wpdb->update( self::table( 'notices' ), array( 'next_at' => $to ), array( 'id' => $id, 'next_at' => $from ) );
@@ -333,6 +338,12 @@ final class Db {
 			$wpdb->prepare( 'SELECT * FROM ' . self::table( 'registrations' ) . " WHERE status IN ('pending','queued','sending') AND next_run_at <= %d ORDER BY next_run_at, id LIMIT %d", $now, $limit ),
 			ARRAY_A
 		);
+	}
+
+	/** Was noch nicht in Nextcloud angekommen ist, ohne Namen und Adressen. */
+	public static function regs_waiting(): array {
+		global $wpdb;
+		return (array) $wpdb->get_results( 'SELECT ref, event_remote_id, created_at, next_run_at FROM ' . self::table( 'registrations' ) . " WHERE status IN ('queued','sending') ORDER BY id LIMIT 200", ARRAY_A );
 	}
 
 	public static function regs_mail_due( int $now, int $limit ): array {

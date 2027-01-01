@@ -97,7 +97,10 @@ final class Rest {
 		$body = $request->get_body();
 		if ( strlen( $body ) <= self::MAX_EVENT_BODY
 			&& lr_verify_body( $body, $request->get_header( 'x_lr_timestamp' ), $request->get_header( 'x_lr_signature' ), Settings::secret() ) ) {
-			return true;
+			// Erst nach der Signatur, damit Fremde hier nichts auslösen und nichts erfahren.
+			return Notices::source( ClientIp::resolve( $_SERVER, (string) Settings::get( 'trusted_proxies' ) ) ) // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+				? true
+				: new \WP_Error( 'address_not_allowed', 'address not allowed', array( 'status' => 403 ) );
 		}
 		return new \WP_Error( 'unauthorized', 'unauthorized', array( 'status' => 401 ) );
 	}

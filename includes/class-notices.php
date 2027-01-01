@@ -19,10 +19,12 @@ final class Notices {
 	const TRUST   = 26 * HOUR_IN_SECONDS; // Etwas mehr als die tägliche Meldung.
 	const RELAXED = 55 * MINUTE_IN_SECONDS; // Etwas kürzer als jeder vierte Cron-Lauf.
 
-	/** @return array{heard:int,checked:int,pending:string,events:int[]} */
+	const LOG_MAX = 20;
+
+	/** @return array{heard:int,checked:int,pending:string,events:int[],log:array} */
 	private static function state(): array {
 		$s = get_option( self::OPTION, array() );
-		return array_merge( array( 'heard' => 0, 'checked' => 0, 'pending' => '', 'events' => array() ), is_array( $s ) ? $s : array() );
+		return array_merge( array( 'heard' => 0, 'checked' => 0, 'pending' => '', 'events' => array(), 'log' => array(), 'source' => array() ), is_array( $s ) ? $s : array() );
 	}
 
 	private static function save( array $change ): void {
@@ -31,21 +33,36 @@ final class Notices {
 
 	/** Meldung vormerken. Die Antwort darauf ist die Empfangsbestätigung. */
 	public static function receive( array $p ): void {
+		$deleted = 0;
 		foreach ( array_slice( is_array( $p['deleted_registrations'] ?? null ) ? $p['deleted_registrations'] : array(), 0, 500 ) as $id ) {
 			if ( is_string( $id ) && Db::reg( $id ) ) {
 				Db::reg_set_deleted( $id );
+				++$deleted;
 			}
 		}
 		$events = array_filter( is_array( $p['events'] ?? null ) ? $p['events'] : array(), 'is_int' );
+		$log    = array( 'at' => time(), 'events' => count( $events ), 'deleted' => $deleted, 'ack' => true === ( $p['ack'] ?? null ) );
 		$change = array(
+			'log'     => array_slice( array_merge( array( $log ), self::state()['log'] ), 0, self::LOG_MAX ),
 			'pending' => Diagnostics::random( 12 ),
 			'events'  => array_slice( array_values( array_unique( array_merge( self::state()['events'], $events ) ) ), 0, 500 ),
 		);
-		if ( true === ( $p['ack'] ?? null ) ) { // App ab 0.0.53 wiederholt, was nicht ankam.
+		if ( true === ( $p['ack'] ?? null ) ) { // App ab 0.0.54 wiederholt, was nicht ankam.
 			$change['heard'] = time();
 		}
 		self::save( $change );
 		Changes::schedule();
+	}
+
+	/** Prüft die Adresse eines signierten Aufrufs und merkt sie für die Diagnose. */
+	public static function source( string $ip ): bool {
+		$ok  = ClientIp::allowed( $ip, (string) Settings::get( 'allowed_ips' ) );
+		$key = $ok ? 'accepted' : 'rejected';
+		$s   = self::state()['source'];
+		if ( ( $s[ $key ]['ip'] ?? '' ) !== $ip || $s[ $key ]['at'] < time() - HOUR_IN_SECONDS ) { // Nicht bei jedem Aufruf schreiben.
+			self::save( array( 'source' => array( $key => array( 'ip' => $ip, 'at' => time() ) ) + $s ) );
+		}
+		return $ok;
 	}
 
 	public static function heard(): int {
@@ -54,6 +71,11 @@ final class Notices {
 
 	public static function reliable(): bool {
 		return self::heard() > time() - self::TRUST;
+	}
+
+	/** Für die Diagnose: letzte Meldungen, Vorgemerktes und letzte volle Nachfrage. */
+	public static function summary(): array {
+		return self::state();
 	}
 
 	public static function pending(): bool {

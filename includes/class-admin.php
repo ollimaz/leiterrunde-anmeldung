@@ -5,7 +5,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-/** Verwaltung: Veranstaltungen, lokaler Status, Diagnose, Einstellungen. */
+/** Verwaltung: Veranstaltungen, lokaler Status, Einstellungen. */
 final class Admin {
 
 	const CAP = 'manage_options';
@@ -16,12 +16,14 @@ final class Admin {
 		add_action( 'admin_post_lranm_toggle', array( __CLASS__, 'toggle' ) );
 		add_action( 'admin_post_lranm_flyer', array( __CLASS__, 'flyer' ) );
 		add_action( 'admin_post_lranm_test', array( __CLASS__, 'test' ) );
+		add_action( 'admin_post_lranm_work', array( DiagnosticsPage::class, 'work' ) );
 	}
 
 	public static function menu(): void {
 		add_menu_page( __( 'Anmeldungen', 'leiterrunde-anmeldung' ), __( 'Anmeldungen', 'leiterrunde-anmeldung' ), self::CAP, 'lranm', array( __CLASS__, 'overview' ), 'dashicons-clipboard', 56 );
 		add_submenu_page( 'lranm', __( 'Übersicht', 'leiterrunde-anmeldung' ), __( 'Übersicht', 'leiterrunde-anmeldung' ), self::CAP, 'lranm', array( __CLASS__, 'overview' ) );
 		add_submenu_page( 'lranm', __( 'Kurzlinks', 'leiterrunde-anmeldung' ), __( 'Kurzlinks', 'leiterrunde-anmeldung' ), self::CAP, ShortlinkAdmin::PAGE, array( ShortlinkAdmin::class, 'page' ) );
+		add_submenu_page( 'lranm', __( 'Diagnose', 'leiterrunde-anmeldung' ), __( 'Diagnose', 'leiterrunde-anmeldung' ), self::CAP, DiagnosticsPage::PAGE, array( DiagnosticsPage::class, 'page' ) );
 		add_submenu_page( 'lranm', __( 'Einstellungen', 'leiterrunde-anmeldung' ), __( 'Einstellungen', 'leiterrunde-anmeldung' ), self::CAP, 'lranm-settings', array( __CLASS__, 'settings_page' ) );
 	}
 
@@ -35,6 +37,7 @@ final class Admin {
 				array(
 					'sync_url'   => array( __( 'Sync-Adresse', 'leiterrunde-anmeldung' ), 'url', 'https://cloud.example.org/index.php/apps/leiterrunde/api/sync' ),
 					'secret'     => array( __( 'Shared Secret', 'leiterrunde-anmeldung' ), 'secret', __( 'Dasselbe Secret wie in der Nextcloud-App. Besser in wp-config.php als LR_SHARED_SECRET hinterlegen.', 'leiterrunde-anmeldung' ) ),
+					'allowed_ips' => array( __( 'Nur diese Adressen', 'leiterrunde-anmeldung' ), 'textarea', __( 'Zusätzlicher Schutz: Meldungen aus Nextcloud nur von diesen IP-Adressen annehmen, eine Adresse oder ein Netz pro Zeile, IPv4 und IPv6. Die zuletzt gesehene Adresse steht unter „Diagnose“. Leer: keine Einschränkung, es zählt die Signatur.', 'leiterrunde-anmeldung' ) ),
 					'allow_http' => array( __( 'Lokale Entwicklung', 'leiterrunde-anmeldung' ), 'checkbox', __( 'HTTP zu lokalen Adressen erlauben. Nie auf der echten Website aktivieren.', 'leiterrunde-anmeldung' ) ),
 				),
 			),
@@ -150,6 +153,9 @@ final class Admin {
 		if ( 'not_configured' === $res['error'] ) {
 			return array( 'error', __( 'Sync-Adresse oder Secret fehlt.', 'leiterrunde-anmeldung' ) );
 		}
+		if ( 'address not allowed' === $res['error'] ) {
+			return array( 'error', __( 'Nextcloud nimmt von der Adresse dieser Website nichts an. Bitte die erlaubten Adressen in der Website-Diagnose von Nextcloud prüfen.', 'leiterrunde-anmeldung' ) );
+		}
 		if ( 401 === $res['code'] ) {
 			return array( 'error', __( 'Nextcloud lehnt die Signatur ab. Bitte das Secret und die Uhrzeit beider Server prüfen.', 'leiterrunde-anmeldung' ) );
 		}
@@ -171,7 +177,7 @@ final class Admin {
 		exit;
 	}
 
-	private static function guard( string $nonce ): void {
+	public static function guard( string $nonce ): void {
 		if ( ! current_user_can( self::CAP ) ) {
 			wp_die( esc_html__( 'Keine Berechtigung.', 'leiterrunde-anmeldung' ), 403 );
 		}
@@ -221,7 +227,7 @@ final class Admin {
 		return $pages ? sprintf( _n( '%d Seite', '%d Seiten', $pages, 'leiterrunde-anmeldung' ), $pages ) : __( 'vorhanden, Seiten zeichnet der Browser', 'leiterrunde-anmeldung' );
 	}
 
-	private static function time( $ts ): string {
+	public static function time( $ts ): string {
 		return (int) $ts > 0 ? wp_date( 'd.m.Y H:i', (int) $ts ) : '–';
 	}
 
@@ -324,23 +330,10 @@ final class Admin {
 			echo '</tbody></table>';
 		}
 
-		$next = wp_next_scheduled( Poller::HOOK );
-		/* translators: %s: Zeitpunkt */
-		echo '<h2>' . esc_html__( 'Diagnose', 'leiterrunde-anmeldung' ) . '</h2><p>' . esc_html( sprintf( __( 'Nächste Statusabfrage: %s', 'leiterrunde-anmeldung' ), $next ? self::time( $next ) : __( 'nicht geplant', 'leiterrunde-anmeldung' ) ) ) . '</p>';
-		$diag = Diagnostics::entries();
-		if ( ! $diag ) {
-			echo '<p>' . esc_html__( 'Keine Fehler aufgezeichnet.', 'leiterrunde-anmeldung' ) . '</p>';
-		} else {
-			self::head( array( __( 'Zeit', 'leiterrunde-anmeldung' ), __( 'Bereich', 'leiterrunde-anmeldung' ), __( 'Aktion', 'leiterrunde-anmeldung' ), __( 'HTTP', 'leiterrunde-anmeldung' ), __( 'Fehler', 'leiterrunde-anmeldung' ), __( 'Referenz', 'leiterrunde-anmeldung' ) ) );
-			foreach ( $diag as $d ) {
-				echo '<tr><td>' . esc_html( self::time( $d['time'] ) ) . '</td><td>' . esc_html( $d['type'] ) . '</td><td>' . esc_html( $d['action'] ) . '</td><td>' . esc_html( (string) $d['code'] ) . '</td><td>' . esc_html( $d['message'] ) . '</td><td><code>' . esc_html( $d['ref'] ) . '</code></td></tr>';
-			}
-			echo '</tbody></table>';
-		}
 		echo '</div>';
 	}
 
-	private static function head( array $cols ): void {
+	public static function head( array $cols ): void {
 		echo '<table class="widefat striped"><thead><tr>';
 		foreach ( $cols as $c ) {
 			echo '<th scope="col">' . esc_html( $c ) . '</th>';

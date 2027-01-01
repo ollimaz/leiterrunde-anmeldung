@@ -79,7 +79,7 @@ In Nextcloud legt das Team je Veranstaltung unter **Einstellungen → Website un
 
 Unter **Einstellungen → Anmeldung** lässt sich die Anmeldung über die Website ganz ausschalten. Die Veranstaltung bleibt dann sichtbar, nur ohne Formular.
 
-Wird eine Veranstaltung in Nextcloud gelöscht, verschwindet sie samt Seite und Flyer auch von der Website. Nextcloud meldet die Löschung sofort (ab der Version nach 0.0.13 der App „Leiterrunde Veranstaltungen“). Ohne diese Meldung gleicht WordPress ab, sobald jemand eine Seite oder Liste mit Veranstaltungen aufruft, höchstens einmal je Minute und im Hintergrund, sonst per Cron. Kommen die Meldungen von Nextcloud zuverlässig an (App ab 0.0.53), reicht ein Abgleich je Stunde. Diese Seiten werden nicht zwischengespeichert, und nach Änderungen leert das Plugin verbreitete Seiten-Caches (eigene Caches lassen sich über die Aktion `lranm_purge` anbinden). „Jetzt mit Nextcloud abgleichen“ in der Übersicht prüft alle sofort. Anmeldungen bleiben bis zum Ende der Löschfrist gespeichert. Ist Nextcloud nur nicht erreichbar, bleibt alles stehen.
+Wird eine Veranstaltung in Nextcloud gelöscht, verschwindet sie samt Seite und Flyer auch von der Website. Nextcloud meldet die Löschung sofort (ab der Version nach 0.0.13 der App „Leiterrunde Veranstaltungen“). Ohne diese Meldung gleicht WordPress ab, sobald jemand eine Seite oder Liste mit Veranstaltungen aufruft, höchstens einmal je Minute und im Hintergrund, sonst per Cron. Kommen die Meldungen von Nextcloud zuverlässig an (App ab 0.0.54), reicht ein Abgleich je Stunde. Diese Seiten werden nicht zwischengespeichert, und nach Änderungen leert das Plugin verbreitete Seiten-Caches (eigene Caches lassen sich über die Aktion `lranm_purge` anbinden). „Jetzt mit Nextcloud abgleichen“ in der Übersicht prüft alle sofort. Anmeldungen bleiben bis zum Ende der Löschfrist gespeichert. Ist Nextcloud nur nicht erreichbar, bleibt alles stehen.
 
 Die Adressen brauchen „sprechende“ Permalinks (Einstellungen → Permalinks, nicht „Einfach“). Block-Themes können die beiden Vorlagen im Website-Editor anpassen, klassische Themes mit `single-lranm_event.php` und `archive-lranm_event.php`. Die Akzentfarbe lässt sich über `--lranm-accent` setzen, der Abstand über den Seiten mit `.lranm-page { --lranm-top: 8rem; }`.
 
@@ -155,7 +155,7 @@ Die Liste und die Partnervereine werden nur in Nextcloud gepflegt.
 
 ### Flyer
 
-WordPress holt den freigegebenen Flyer (PDF, bis 20 MB) kurz nach dem Veröffentlichen und danach, sobald Nextcloud eine Änderung meldet, sonst stündlich (mit einer App vor 0.0.53 alle 15 Minuten). „Jetzt mit Nextcloud abgleichen“ in der Übersicht wartet nicht so lange. Ein abgelehnter oder gelöschter Flyer verschwindet auch in WordPress.
+WordPress holt den freigegebenen Flyer (PDF, bis 20 MB) kurz nach dem Veröffentlichen und danach, sobald Nextcloud eine Änderung meldet, sonst stündlich (mit einer App vor 0.0.54 alle 15 Minuten). „Jetzt mit Nextcloud abgleichen“ in der Übersicht wartet nicht so lange. Ein abgelehnter oder gelöschter Flyer verschwindet auch in WordPress.
 
 Kann der Server PDFs umwandeln (Imagick mit Ghostscript), zeigt die Seite fertige Bilder aller Seiten (höchstens 20). Sonst zeichnet das mitgelieferte PDF.js die Seiten im Browser. Ohne JavaScript bleibt ein Link zur PDF. Die Datei liegt öffentlich in `wp-content/uploads/lranm-flyer/`.
 
@@ -177,7 +177,7 @@ WP-Cron startet nur bei Seitenaufrufen. Auf der echten Website besser einen Serv
 
 und in `wp-config.php` `define( 'DISABLE_WP_CRON', true );` setzen.
 
-Dazu holt WordPress alle Änderungen an Anmeldungen ab (`registration_changes`, ab App 0.0.18), auch nach der Bestätigung. Nextcloud gibt nach jeder Änderung einen signierten Hinweis, dann passiert das sofort. Ab App 0.0.53 wiederholt Nextcloud den Hinweis, bis WordPress den Empfang bestätigt, und meldet sich auch ohne Änderung einmal am Tag. Solange das klappt, fragt WordPress Änderungen und Flyer nur noch stündlich ab. Bleiben die Hinweise länger als 26 Stunden aus, fragt es wieder bei jedem Lauf. Mit älteren Apps sieht WordPress nur vorgemerkte Anmeldungen und die auf der Warteliste. Eine in Nextcloud gelöschte Anmeldung löst keine Mail aus; dafür „Anmeldung stornieren“ verwenden. Gelöschte bekommen auch später keine: Vor „Änderung“ und „Daten prüfen“ fragt WordPress nach, ob es die Anmeldung noch gibt.
+Dazu holt WordPress alle Änderungen an Anmeldungen ab (`registration_changes`, ab App 0.0.18), auch nach der Bestätigung. Nextcloud gibt nach jeder Änderung einen signierten Hinweis, dann passiert das sofort. Ab App 0.0.54 wiederholt Nextcloud den Hinweis, bis WordPress den Empfang bestätigt, und meldet sich auch ohne Änderung einmal am Tag. Solange das klappt, fragt WordPress Änderungen und Flyer nur noch stündlich ab. Bleiben die Hinweise länger als 26 Stunden aus, fragt es wieder bei jedem Lauf. Mit älteren Apps sieht WordPress nur vorgemerkte Anmeldungen und die auf der Warteliste. Eine in Nextcloud gelöschte Anmeldung löst keine Mail aus; dafür „Anmeldung stornieren“ verwenden. Gelöschte bekommen auch später keine: Vor „Änderung“ und „Daten prüfen“ fragt WordPress nach, ob es die Anmeldung noch gibt.
 
 ## E-Mails
 
@@ -256,7 +256,9 @@ Honeypot, Mindest-Ausfüllzeit, Herkunftsprüfung und Rate-Limits sind eingebaut
 | Veranstaltung „nicht sichtbar“ | Startdatum fehlt oder sie wurde ausgeblendet |
 | Anmeldungen bleiben „vorgemerkt“ | Cron prüfen, „Verbindung testen“ klicken |
 | „Zu viele Versuche“ bei allen Besuchern | Website steht hinter einem Proxy: „Vertrauenswürdige Proxys“ ausfüllen |
-| Familie nennt eine Referenz `LR-…` | Unter „Anmeldungen“ in Status und Diagnose suchen |
+| Familie nennt eine Referenz `LR-…` | Unter „Anmeldungen“ in „Übersicht“ und „Diagnose“ suchen |
+| Meldungen aus Nextcloud kommen nicht an | „Diagnose“ hier und „Einstellungen → Website-Diagnose“ in Nextcloud vergleichen. HTTP 403 heißt: Firewall, Sicherheits-Plugin oder „Nur diese Adressen“ |
+| „address not allowed“ | Die Adresse dieser Website hat sich geändert: in der Website-Diagnose von Nextcloud die neue übernehmen. Anmeldungen warten so lange, höchstens 3 Tage |
 | Status „fehlgeschlagen“ | Anmeldung kam nicht in Nextcloud an. Familie kontaktieren |
 
 ## Tests

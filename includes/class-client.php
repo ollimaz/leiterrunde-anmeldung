@@ -13,6 +13,7 @@ final class Client {
 	/** Nur diese festen Texte aus Nextcloud werden in die Diagnose übernommen. */
 	const KNOWN_ERRORS = array(
 		'invalid signature',
+		'address not allowed',
 		'unknown action',
 		'unknown event',
 		'unknown registration',
