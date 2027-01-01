@@ -1,5 +1,11 @@
 # Änderungen
 
+## 3.22.0
+
+### Neu
+
+- **Leitung auf der Veranstaltungsseite:** Die Seite nennt die Namen der Leitung. Die anderen aus dem Team erscheinen nur, wenn ihr das in Nextcloud bei der Veranstaltung auswählt, und ihr könnt die Namen dort auch ganz ausschalten. Nextcloud sendet nur die Namen, keine Rollen, Nummern oder Adressen. Nach der Veranstaltung sind sie weg. Dafür braucht ihr die App ab 0.0.56.
+
 ## 3.21.0
 
 ### Geändert

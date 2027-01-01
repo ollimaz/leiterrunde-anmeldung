@@ -316,6 +316,13 @@ final class Page {
 		if ( ! $over && '' !== $event['reg_deadline'] && ! in_array( $state, array( 'closed', 'none' ), true ) ) {
 			$facts[ __( 'Anmelden bis', 'leiterrunde-anmeldung' ) ] = Event::day_label( $event['reg_deadline'] );
 		}
+		// Nach der Veranstaltung braucht niemand mehr die Namen.
+		$team = $over ? array() : Event::options( $event )['team'];
+		foreach ( array( 'leaders' => __( 'Leitung', 'leiterrunde-anmeldung' ), 'others' => __( 'Team', 'leiterrunde-anmeldung' ) ) as $k => $label ) {
+			if ( ! empty( $team[ $k ] ) ) {
+				$facts[ $label ] = implode( ', ', $team[ $k ] );
+			}
+		}
 		$html = '<div class="lranm-event alignwide"><dl class="lranm-facts">';
 		foreach ( $facts as $k => $v ) {
 			$html .= '<div><dt>' . esc_html( $k ) . '</dt><dd>' . esc_html( $v ) . '</dd></div>';

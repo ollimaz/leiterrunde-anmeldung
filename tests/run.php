@@ -2459,6 +2459,23 @@ final class Lranm_Tests {
 		}
 	}
 
+	public static function test_team_names(): void {
+		$day  = gmdate( 'Y-m-d', time() + 5 * DAY_IN_SECONDS );
+		$team = static fn( array $leaders, array $others = array() ) => array( 'team' => array( 'leaders' => $leaders, 'others' => $others ) );
+		$page = Page::html( self::event_on( 1, 'Lager', $day, null, $team( array( 'Anna Muster', 'Ben <b>Beispiel</b>' ), array( 'Cem Test' ) ) ) );
+		self::ok( str_contains( $page, '<dt>Leitung</dt><dd>Anna Muster, Ben Beispiel</dd>' ) && str_contains( $page, '<dt>Team</dt><dd>Cem Test</dd>' ), 'Leitung und Team auf der Seite' );
+		$page = Page::html( self::event_on( 1, 'Lager', $day, null, $team( array( 'Anna Muster' ) ) ) );
+		self::ok( str_contains( $page, '<dd>Anna Muster</dd>' ) && ! str_contains( $page, 'Cem Test' ) && ! str_contains( $page, '<dt>Team</dt>' ), 'Ohne Auswahl nur die Leitung' );
+		foreach ( array( $team( array() ), array() ) as $none ) {
+			self::ok( ! str_contains( Page::html( self::event_on( 1, 'Lager', $day, null, $none ) ), '<dt>Leitung</dt>' ), 'Keine Namen, auch von einer älteren App' );
+		}
+		self::ok( ! str_contains( Page::html( self::event_on( 2, 'Altes', '2020-01-01', null, $team( array( 'Anna Muster' ) ) ) ), 'Anna' ), 'Nach der Veranstaltung keine Namen' );
+		foreach ( array( 'x', array( 'leaders' => 'x' ), array( 'others' => array( 5 ) ), array( 'leaders' => array( array( 'name' => 'x' ) ) ) ) as $bad ) {
+			self::same( 422, self::push( self::event_payload( array( 'team' => $bad ) ) )->get_status(), 'Ungültige Namen abgelehnt' );
+		}
+		self::ok( in_array( 'event_team', self::push( self::event_payload() )->get_data()['features'], true ), 'Plugin nennt die Funktion' );
+	}
+
 	public static function test_31_no_registration(): void {
 		$day = gmdate( 'Y-m-d', time() + 5 * DAY_IN_SECONDS );
 		$reg = static fn( bool $on ) => array( 'fee' => 12.5, 'registration' => array( 'starts_at' => null, 'paused' => ! $on, 'enabled' => $on, 'confirmation' => 'manual' ) );

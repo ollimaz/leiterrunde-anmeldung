@@ -103,7 +103,7 @@ final class Event {
 
 	/** Anmeldestart, Pause, Ticketarten, Mitgliederprüfung und Alter. Fehlen bei älteren Nextcloud-Apps. */
 	private static function parse_options( array $p ): array {
-		$out = array( 'starts_at' => null, 'paused' => false, 'tickets' => array(), 'own_list' => false, 'groups' => array(), 'age_min' => null, 'age_max' => null, 'manual' => false, 'mail' => null, 'bank' => null, 'enabled' => true, 'web' => self::WEB_LIST, 'tags' => array(), 'consents' => null );
+		$out = array( 'starts_at' => null, 'paused' => false, 'tickets' => array(), 'own_list' => false, 'groups' => array(), 'age_min' => null, 'age_max' => null, 'manual' => false, 'mail' => null, 'bank' => null, 'enabled' => true, 'web' => self::WEB_LIST, 'tags' => array(), 'consents' => null, 'team' => array( 'leaders' => array(), 'others' => array() ) );
 		$reg = $p['registration'] ?? array();
 		$at  = is_array( $reg ) ? ( $reg['starts_at'] ?? null ) : false;
 		if ( ( null !== $at && ( ! is_int( $at ) || $at < 0 ) ) || ! is_bool( $reg['paused'] ?? false ) || ! is_bool( $reg['enabled'] ?? true )
@@ -165,6 +165,7 @@ final class Event {
 		}
 		$out['web']  = $show;
 		$out['tags'] = self::tags( implode( ',', $tags ) );
+		$out['team'] = self::team( $p['team'] ?? null );
 		return $out;
 	}
 
@@ -172,6 +173,28 @@ final class Event {
 	public static function tags( string $list ): array {
 		$tags = array_map( static fn( $t ) => trim( (string) preg_replace( '/[\p{Cc}\s]+/u', ' ', mb_strtolower( $t ) ) ), explode( ',', $list ) );
 		return array_values( array_unique( array_filter( $tags, static fn( $t ) => '' !== $t ) ) );
+	}
+
+	/** Namen für die Veranstaltungsseite. Alles andere über das Team, auch die Rolle, bleibt in Nextcloud. */
+	private static function team( $v ): array {
+		$out = array( 'leaders' => array(), 'others' => array() );
+		if ( null === $v ) {
+			return $out; // App vor 0.0.56.
+		}
+		foreach ( array_keys( $out ) as $k ) {
+			$names = is_array( $v ) ? ( $v[ $k ] ?? array() ) : null;
+			if ( ! is_array( $names ) || count( $names ) > 200 ) {
+				throw new \InvalidArgumentException( 'team' );
+			}
+			foreach ( $names as $name ) {
+				if ( ! is_string( $name ) || mb_strlen( $name ) > 300 || ! mb_check_encoding( $name, 'UTF-8' ) ) {
+					throw new \InvalidArgumentException( 'team' );
+				}
+				$out[ $k ][] = sanitize_text_field( $name );
+			}
+			$out[ $k ] = array_values( array_filter( $out[ $k ], static fn( $n ) => '' !== $n ) );
+		}
+		return $out;
 	}
 
 	/** Bankkonto dieser Veranstaltung, in Nextcloud ausgewählt. */
@@ -286,10 +309,10 @@ final class Event {
 		return self::is_visible( $event ) && array_intersect( self::options( $event )['tags'], $tags );
 	}
 
-	/** @return array{starts_at:?int,paused:bool,tickets:array,own_list:bool,groups:string[],age_min:?int,age_max:?int,manual:bool,mail:?array{subject:string,body:string},bank:?array{holder:string,iban:string,bic:string,bank:string},enabled:bool,web:string,tags:string[],consents:?array} */
+	/** @return array{starts_at:?int,paused:bool,tickets:array,own_list:bool,groups:string[],age_min:?int,age_max:?int,manual:bool,mail:?array{subject:string,body:string},bank:?array{holder:string,iban:string,bic:string,bank:string},enabled:bool,web:string,tags:string[],consents:?array,team:array{leaders:string[],others:string[]}} */
 	public static function options( array $event ): array {
 		$o = json_decode( (string) ( $event['options'] ?? '' ), true );
-		return ( is_array( $o ) ? $o : array() ) + array( 'starts_at' => null, 'paused' => false, 'tickets' => array(), 'own_list' => false, 'groups' => array(), 'age_min' => null, 'age_max' => null, 'manual' => false, 'mail' => null, 'bank' => null, 'enabled' => true, 'web' => self::WEB_LIST, 'tags' => array(), 'consents' => null );
+		return ( is_array( $o ) ? $o : array() ) + array( 'starts_at' => null, 'paused' => false, 'tickets' => array(), 'own_list' => false, 'groups' => array(), 'age_min' => null, 'age_max' => null, 'manual' => false, 'mail' => null, 'bank' => null, 'enabled' => true, 'web' => self::WEB_LIST, 'tags' => array(), 'consents' => null, 'team' => array( 'leaders' => array(), 'others' => array() ) );
 	}
 
 	/**
