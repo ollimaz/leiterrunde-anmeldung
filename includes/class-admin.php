@@ -35,31 +35,28 @@ final class Admin {
 			'sync'    => array(
 				__( 'Verbindung zu Nextcloud', 'leiterrunde-anmeldung' ),
 				array(
-					'sync_url'   => array( __( 'Sync-Adresse', 'leiterrunde-anmeldung' ), 'url', 'https://cloud.example.org/index.php/apps/leiterrunde/api/sync' ),
+					'sync_url'   => array( __( 'Sync-Adresse', 'leiterrunde-anmeldung' ), 'url', __( 'Zum Beispiel https://cloud.example.org/index.php/apps/leiterrunde/api/sync', 'leiterrunde-anmeldung' ) ),
 					'secret'     => array( __( 'Shared Secret', 'leiterrunde-anmeldung' ), 'secret', __( 'Dasselbe Secret wie in der Nextcloud-App. Besser in wp-config.php als LR_SHARED_SECRET hinterlegen.', 'leiterrunde-anmeldung' ) ),
-					'allowed_ips' => array( __( 'Nur diese Adressen', 'leiterrunde-anmeldung' ), 'textarea', __( 'Zusätzlicher Schutz: Meldungen aus Nextcloud nur von diesen IP-Adressen annehmen, eine Adresse oder ein Netz pro Zeile, IPv4 und IPv6. Die zuletzt gesehene Adresse steht unter „Diagnose“. Leer: keine Einschränkung, es zählt die Signatur.', 'leiterrunde-anmeldung' ) ),
-					'allow_http' => array( __( 'Lokale Entwicklung', 'leiterrunde-anmeldung' ), 'checkbox', __( 'HTTP zu lokalen Adressen erlauben. Nie auf der echten Website aktivieren.', 'leiterrunde-anmeldung' ) ),
 				),
 			),
 			'mail'    => array(
 				__( 'E-Mails', 'leiterrunde-anmeldung' ),
 				array(
-					'sender_name'   => array( __( 'Absendername', 'leiterrunde-anmeldung' ), 'text', '' ),
-					'sender_email'  => array( __( 'Absenderadresse', 'leiterrunde-anmeldung' ), 'email', __( 'Muss zur Domain der Website passen, sonst landen Mails im Spam.', 'leiterrunde-anmeldung' ) ),
-					'contact_email' => array( __( 'Kontakt für Familien', 'leiterrunde-anmeldung' ), 'email', __( 'Wird im Formular und in E-Mails gezeigt. Leer: Absenderadresse.', 'leiterrunde-anmeldung' ) ),
+					'sender_name'   => array( __( 'Absendername', 'leiterrunde-anmeldung' ), 'text', __( 'Für die E-Mails der Website. Nextcloud hat für Nachrichten des Teams einen eigenen unter „Einstellungen → Absender“, am besten gleich. Leer: Name der Website.', 'leiterrunde-anmeldung' ) ),
+					'sender_email'  => array( __( 'Absenderadresse', 'leiterrunde-anmeldung' ), 'email', __( 'Muss zur Domain der Website passen, sonst landen Mails im Spam. Leer: Standard von WordPress.', 'leiterrunde-anmeldung' ) ),
+					'contact_email' => array( __( 'Kontakt für Familien', 'leiterrunde-anmeldung' ), 'email', __( 'Wird im Formular und in E-Mails gezeigt, Antworten gehen hierhin. Leer: Absenderadresse.', 'leiterrunde-anmeldung' ) ),
 					'ops_email'     => array( __( 'Störungsmeldungen an', 'leiterrunde-anmeldung' ), 'email', __( 'Leer: Administrator-Adresse der Website.', 'leiterrunde-anmeldung' ) ),
+				),
+			),
+			'sent'    => array(
+				__( 'Welche E-Mails Familien bekommen', 'leiterrunde-anmeldung' ),
+				array(
 					'mail_cancelled' => array( __( 'Storno', 'leiterrunde-anmeldung' ), 'checkbox', __( 'Familie informieren, wenn eine Anmeldung in Nextcloud storniert oder abgelehnt wird.', 'leiterrunde-anmeldung' ) ),
 					'mail_paid'      => array( __( 'Zahlung', 'leiterrunde-anmeldung' ), 'checkbox', __( 'Familie informieren, wenn eine Anmeldung in Nextcloud als bezahlt markiert wird.', 'leiterrunde-anmeldung' ) ),
 					'mail_changed'   => array( __( 'Änderungen', 'leiterrunde-anmeldung' ), 'checkbox', __( 'Familie informieren, wenn sich Zeitraum, Ort, Ticket oder Beitrag ändern. Die Mail geht 10 bis 45 Minuten später raus, damit ihr Tippfehler noch korrigieren könnt.', 'leiterrunde-anmeldung' ) ),
 					'mail_check_days' => array( __( 'Daten prüfen (Tage vorher)', 'leiterrunde-anmeldung' ), 'number', __( 'So viele Tage vor dem Start bitten wir bestätigte Familien, ihre Daten auf der Familienseite zu prüfen. 0 schaltet die E-Mail ab.', 'leiterrunde-anmeldung' ) ),
 				),
-			),
-			'withdraw' => array(
-				__( 'Widerruf', 'leiterrunde-anmeldung' ),
-				array(
-					'withdraw_label'   => array( __( 'Beschriftung des Links', 'leiterrunde-anmeldung' ), 'text', __( 'Steht bei jeder Veranstaltung, auf der Familienseite und in E-Mails. Das Gesetz (§ 356a BGB) nennt „Vertrag widerrufen“. Leer: Link und Seite sind aus.', 'leiterrunde-anmeldung' ) ),
-					'withdraw_confirm' => array( __( 'Beschriftung des Knopfs', 'leiterrunde-anmeldung' ), 'text', __( 'Schickt den Widerruf ab. Das Gesetz nennt „Widerruf bestätigen“.', 'leiterrunde-anmeldung' ) ),
-				),
+				__( 'Bestätigung, Warteliste und Ablehnung einer Mitgliedschaft gehen immer raus. Den Text der Bestätigung und den Hinweis am Ende aller E-Mails ändert ihr in Nextcloud.', 'leiterrunde-anmeldung' ),
 			),
 			'bank'    => array(
 				__( 'Bankverbindung für Zahlungshinweise', 'leiterrunde-anmeldung' ),
@@ -70,26 +67,69 @@ final class Admin {
 					'bank_name'   => array( __( 'Bank', 'leiterrunde-anmeldung' ), 'text', '' ),
 				),
 			),
+			'withdraw' => array(
+				__( 'Widerruf', 'leiterrunde-anmeldung' ),
+				array(
+					'withdraw_label'   => array( __( 'Beschriftung des Links', 'leiterrunde-anmeldung' ), 'text', __( 'Steht bei jeder Veranstaltung, auf der Familienseite und in E-Mails. Das Gesetz (§ 356a BGB) nennt „Vertrag widerrufen“. Leer: Link und Seite sind aus.', 'leiterrunde-anmeldung' ) ),
+					'withdraw_confirm' => array( __( 'Beschriftung des Knopfs', 'leiterrunde-anmeldung' ), 'text', __( 'Schickt den Widerruf ab. Das Gesetz nennt „Widerruf bestätigen“.', 'leiterrunde-anmeldung' ) ),
+				),
+			),
+			'privacy' => array(
+				__( 'Datenschutz', 'leiterrunde-anmeldung' ),
+				array(
+					'retention_days'  => array( __( 'Aufbewahrung (Tage)', 'leiterrunde-anmeldung' ), 'number', __( 'So lange nach Veranstaltungsende bleiben Name, E-Mail und Status in WordPress. Danach werden sie gelöscht.', 'leiterrunde-anmeldung' ) ),
+				),
+			),
 			'links'   => array(
 				__( 'Kurzlinks', 'leiterrunde-anmeldung' ),
 				array(
 					'link_domain' => array( __( 'Kurzdomain', 'leiterrunde-anmeldung' ), 'text', __( 'Zum Beispiel link.example.org. Die Datei dafür steht danach unter „Kurzlinks“. Leer: Kurzlinks laufen direkt über diese Website unter /link/.', 'leiterrunde-anmeldung' ) ),
 				),
 			),
-			'privacy' => array(
-				__( 'Datenschutz und Schutz vor Missbrauch', 'leiterrunde-anmeldung' ),
+			'extra'   => array(
+				__( 'Nur bei Bedarf', 'leiterrunde-anmeldung' ),
 				array(
-					'retention_days'  => array( __( 'Aufbewahrung (Tage)', 'leiterrunde-anmeldung' ), 'number', __( 'So lange nach Veranstaltungsende bleiben Name, E-Mail und Status in WordPress. Danach werden sie gelöscht.', 'leiterrunde-anmeldung' ) ),
+					'allowed_ips' => array( __( 'Nur diese Adressen', 'leiterrunde-anmeldung' ), 'textarea', __( 'Zusätzlicher Schutz: Meldungen aus Nextcloud nur von diesen IP-Adressen annehmen, eine Adresse oder ein Netz pro Zeile, IPv4 und IPv6. Die zuletzt gesehene Adresse steht unter „Diagnose“. Leer: keine Einschränkung, es zählt die Signatur.', 'leiterrunde-anmeldung' ) ),
 					'trusted_proxies' => array( __( 'Vertrauenswürdige Proxys', 'leiterrunde-anmeldung' ), 'textarea', __( 'Nur ausfüllen, wenn die Website hinter einem Reverse Proxy läuft. Eine IP oder ein Netz pro Zeile, zum Beispiel 10.0.0.0/8.', 'leiterrunde-anmeldung' ) ),
+					'allow_http' => array( __( 'Lokale Entwicklung', 'leiterrunde-anmeldung' ), 'checkbox', __( 'HTTP zu lokalen Adressen erlauben. Nie auf der echten Website aktivieren.', 'leiterrunde-anmeldung' ) ),
 				),
+				__( 'Im Normalfall bleibt hier alles leer.', 'leiterrunde-anmeldung' ),
 			),
 		);
+		if ( ! Settings::get( 'allow_http' ) && ! Settings::is_local_host( (string) wp_parse_url( home_url(), PHP_URL_HOST ) ) ) {
+			unset( $sections['extra'][1]['allow_http'] ); // Auf der echten Website nie nötig.
+		}
+		$sections['bank'][2] = self::bank_hint();
 		foreach ( $sections as $sid => $section ) {
-			add_settings_section( 'lranm_' . $sid, $section[0], '__return_false', 'lranm-settings' );
+			$text = $section[2] ?? '';
+			add_settings_section(
+				'lranm_' . $sid,
+				$section[0],
+				static function () use ( $text ): void {
+					echo '' === $text ? '' : '<p>' . esc_html( $text ) . '</p>';
+				},
+				'lranm-settings'
+			);
 			foreach ( $section[1] as $key => $f ) {
 				add_settings_field( 'lranm_' . $key, $f[0], array( __CLASS__, 'field' ), 'lranm-settings', 'lranm_' . $sid, array( 'key' => $key, 'type' => $f[1], 'help' => $f[2], 'label_for' => 'lranm-' . $key ) );
 			}
 		}
+	}
+
+	/** Das Konto hier ist nur der Ersatz. Wie viele Veranstaltungen brauchen es gerade? */
+	private static function bank_hint(): string {
+		if ( 'lranm-settings' !== ( $_GET['page'] ?? '' ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+			return '';
+		}
+		$own  = 0;
+		$left = 0;
+		foreach ( Db::events() as $e ) {
+			if ( 'deleted' !== $e['status'] && ! Event::is_over( $e ) ) {
+				Event::options( $e )['bank'] ? ++$own : ++$left;
+			}
+		}
+		/* translators: 1: Anzahl ohne eigenes Konto, 2: Anzahl aller laufenden und kommenden Veranstaltungen */
+		return sprintf( __( 'Nur für Veranstaltungen, für die in Nextcloud kein Konto ausgewählt ist. Das sind zurzeit %1$d von %2$d laufenden und kommenden.', 'leiterrunde-anmeldung' ), $left, $own + $left );
 	}
 
 	public static function field( array $a ): void {
@@ -131,11 +171,7 @@ final class Admin {
 		}
 		echo '<div class="wrap"><h1>' . esc_html__( 'Einstellungen: Anmeldung', 'leiterrunde-anmeldung' ) . '</h1>';
 		settings_errors();
-		$test = get_transient( 'lranm_test_' . get_current_user_id() );
-		if ( is_array( $test ) ) {
-			delete_transient( 'lranm_test_' . get_current_user_id() );
-			printf( '<div class="notice notice-%s"><p>%s</p></div>', esc_attr( $test[0] ), esc_html( $test[1] ) );
-		}
+		self::test_result();
 		echo '<form method="post" action="options.php">';
 		settings_fields( 'lranm' );
 		do_settings_sections( 'lranm-settings' );
@@ -146,6 +182,14 @@ final class Admin {
 		wp_nonce_field( 'lranm_test' );
 		submit_button( __( 'Verbindung testen', 'leiterrunde-anmeldung' ), 'secondary', 'submit', false );
 		echo '</form></div>';
+	}
+
+	public static function test_result(): void {
+		$test = get_transient( 'lranm_test_' . get_current_user_id() );
+		if ( is_array( $test ) ) {
+			delete_transient( 'lranm_test_' . get_current_user_id() );
+			printf( '<div class="notice notice-%s"><p>%s</p></div>', esc_attr( $test[0] ), esc_html( $test[1] ) );
+		}
 	}
 
 	/** Verbindungsergebnis in Klartext übersetzen. */
@@ -173,7 +217,8 @@ final class Admin {
 		self::guard( 'lranm_test' );
 		$res = Client::call( Registrar::status_payload( array( 'reg_id' => 'wp-verbindungstest', 'event_remote_id' => 'verbindungstest' ) ), false, 1, false );
 		set_transient( 'lranm_test_' . get_current_user_id(), self::describe_test( $res ), MINUTE_IN_SECONDS );
-		wp_safe_redirect( admin_url( 'admin.php?page=lranm-settings' ) );
+		$from = str_contains( (string) wp_get_referer(), 'page=' . DiagnosticsPage::PAGE ) ? DiagnosticsPage::PAGE : 'lranm-settings';
+		wp_safe_redirect( admin_url( 'admin.php?page=' . $from ) );
 		exit;
 	}
 

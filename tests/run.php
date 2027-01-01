@@ -1199,6 +1199,13 @@ final class Lranm_Tests {
 			$html = ob_get_clean();
 			self::ok( false === strpos( $html, self::$secret ) && false === strpos( $html, Crypto::PREFIX ), 'Secret nicht im Admin-HTML' );
 		}
+		$old = array( 'sender_email' => 'team@example.org', 'bank_iban' => 'DE02120300000000202051' ) + Settings::all();
+		update_option( Settings::OPTION, $old );
+		$s = Settings::sanitize( array( 'sender_email' => 'team@example', 'bank_iban' => 'DE02 1203 0000 0000 2020 15' ) + $old );
+		self::same( array( 'team@example.org', 'DE02120300000000202051' ), array( $s['sender_email'], $s['bank_iban'] ), 'Tippfehler löschen nichts' );
+		$s = Settings::sanitize( array( 'sender_email' => '', 'bank_iban' => 'de89 3704 0044 0532 0130 00' ) + $old );
+		self::same( array( '', 'DE89370400440532013000' ), array( $s['sender_email'], $s['bank_iban'] ), 'Leeren und Ändern geht' );
+		self::same( 'GB82WEST12345698765432', Settings::sanitize( array( 'bank_iban' => 'GB82 WEST 1234 5698 7654 32' ) + $old )['bank_iban'], 'Auch andere Länder' );
 		self::same( 'warning', Admin::describe_test( array( 'ok' => false, 'code' => 400, 'error' => 'unknown action' ) )[0], 'Alte Nextcloud-App wird erkannt' );
 		self::same( 'error', Admin::describe_test( array( 'ok' => false, 'code' => 401, 'error' => 'invalid signature' ) )[0], 'Falsches Secret wird erkannt' );
 	}

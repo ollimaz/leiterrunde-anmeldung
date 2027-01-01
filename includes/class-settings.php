@@ -75,7 +75,7 @@ final class Settings {
 		return 'http' === $scheme && $allow_http && self::is_local_host( $p['host'] );
 	}
 
-	private static function is_local_host( string $host ): bool {
+	public static function is_local_host( string $host ): bool {
 		$host = strtolower( trim( $host, '[]' ) );
 		if ( 'localhost' === $host || preg_match( '/(\.localhost|\.local|\.test|\.internal)$/', $host ) ) {
 			return true;
@@ -135,6 +135,19 @@ final class Settings {
 			'bank_bic'       => preg_replace( '/[^A-Z0-9]/', '', strtoupper( $text( 'bank_bic' ) ) ),
 		);
 
+		// Ein Tippfehler darf eine gültige Angabe nicht still löschen.
+		foreach ( array( 'sender_email' => __( 'Absenderadresse', 'leiterrunde-anmeldung' ), 'contact_email' => __( 'Kontakt für Familien', 'leiterrunde-anmeldung' ), 'ops_email' => __( 'Störungsmeldungen an', 'leiterrunde-anmeldung' ) ) as $k => $label ) {
+			if ( '' !== $text( $k ) && ! is_email( $text( $k ) ) ) {
+				/* translators: %s: Name des Feldes */
+				self::error( $k, sprintf( __( '„%s“ ist keine gültige E-Mail-Adresse. Der alte Wert bleibt.', 'leiterrunde-anmeldung' ), $label ) );
+				$new[ $k ] = $old[ $k ];
+			}
+		}
+		if ( '' !== $new['bank_iban'] && ! self::valid_iban( $new['bank_iban'] ) ) {
+			self::error( 'bank_iban', __( 'Die IBAN stimmt nicht, bitte auf Zahlendreher prüfen. Der alte Wert bleibt.', 'leiterrunde-anmeldung' ) );
+			$new['bank_iban'] = $old['bank_iban'];
+		}
+
 		$url = esc_url_raw( trim( $text( 'sync_url' ) ), array( 'http', 'https' ) );
 		if ( '' !== $url && ! self::url_allowed( $url, (bool) $new['allow_http'] ) ) {
 			self::error( 'sync_url', __( 'Die Sync-Adresse muss mit https:// beginnen. HTTP ist nur mit der Entwicklungs-Einstellung und nur für lokale Adressen erlaubt.', 'leiterrunde-anmeldung' ) );
@@ -187,6 +200,20 @@ final class Settings {
 			$new['secret'] = Crypto::encrypt( $secret );
 		}
 		return $new;
+	}
+
+	/** Prüfziffer nach ISO 7064, damit Überweisungen nicht ins Leere gehen. */
+	private static function valid_iban( string $iban ): bool {
+		if ( ! preg_match( '/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/D', $iban ) || ( str_starts_with( $iban, 'DE' ) && 22 !== strlen( $iban ) ) ) {
+			return false;
+		}
+		$rest = 0;
+		foreach ( str_split( substr( $iban, 4 ) . substr( $iban, 0, 4 ) ) as $c ) {
+			foreach ( str_split( (string) ( ctype_alpha( $c ) ? ord( $c ) - 55 : $c ) ) as $d ) {
+				$rest = ( $rest * 10 + (int) $d ) % 97;
+			}
+		}
+		return 1 === $rest;
 	}
 
 	private static function error( string $code, string $message ): void {

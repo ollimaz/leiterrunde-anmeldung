@@ -104,12 +104,13 @@ Version 1.x sprach mit dem internen WordPress-Plugin. Version 2 spricht nur mit 
 | Feld | Bedeutung |
 | --- | --- |
 | Sync-Adresse, Shared Secret | Verbindung zu Nextcloud. Das Secret liegt verschlüsselt in der Datenbank und wird nie wieder angezeigt. |
-| Lokale Entwicklung | Erlaubt `http://`, aber nur zu `localhost`, `*.local`, `*.test`, `*.internal` und privaten IPs. |
+| Lokale Entwicklung | Nur auf lokalen Websites zu sehen. Erlaubt `http://`, aber nur zu `localhost`, `*.local`, `*.test`, `*.internal` und privaten IPs. |
 | Absender, Kontakt | Absender der Mails und Adresse für Rückfragen. |
 | Störungsmeldungen an | Empfänger für Betriebsfehler. |
-| Bankverbindung | Erscheint in Zahlungshinweisen. Ohne IBAN werden nur Betrag und Verwendungszweck genannt. |
+| Bankverbindung | Nur für Veranstaltungen, für die in Nextcloud kein Konto ausgewählt ist. Erscheint in Zahlungshinweisen. Ohne IBAN werden nur Betrag und Verwendungszweck genannt. |
 | Aufbewahrung | Tage nach Veranstaltungsende bis zur Löschung (Standard 30). |
 | Kurzdomain | Eigene Domain für Kurzlinks. Leer: Sie laufen über die Website unter `/link/`. |
+| Nur diese Adressen | Meldungen aus Nextcloud nur von diesen IP-Adressen annehmen. Leer: keine Einschränkung. |
 | Vertrauenswürdige Proxys | Nur dann wird `X-Forwarded-For` für Rate-Limits ausgewertet. |
 
 Die Akzentfarbe lässt sich per CSS ändern: `.lranm { --lranm-accent: #005a9c; }`

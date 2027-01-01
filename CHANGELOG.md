@@ -5,12 +5,13 @@
 ### Geändert
 
 - **Viel seltener nachfragen:** Nextcloud meldet Änderungen jetzt an die Website und wiederholt jede Meldung, bis die Website den Empfang bestätigt (App ab 0.0.54). Solange das klappt, fragt die Website nur noch stündlich zur Sicherheit nach, statt alle 15 Minuten und bei Seitenaufrufen. Kommen keine Meldungen an, etwa wegen einer Firewall oder einer älteren App, fragt sie so oft wie bisher.
+- **Einstellungen aufgeräumt:** Was Familien bekommen, steht zusammen, seltene Angaben stehen unten unter „Nur bei Bedarf“. Bei der Bankverbindung steht, für wie viele Veranstaltungen sie noch gebraucht wird. Ein Tippfehler in einer E-Mail-Adresse oder der IBAN wird gemeldet und löscht den alten Wert nicht mehr.
 - In Nextcloud gelöschte Anmeldungen sind auf der Website sofort als gelöscht markiert.
 
 ### Neu
 
 - **Seite „Diagnose“:** Unter „Anmeldungen → Diagnose“ steht, ob die Meldungen aus Nextcloud ankommen, was in beide Richtungen noch wartet, die letzten Meldungen und aufgezeichnete Fehler, ohne Namen und E-Mail-Adressen. „Fälliges jetzt abarbeiten“ wartet nicht auf den nächsten Lauf.
-- **Auf Wunsch nur von festen Adressen:** In den Einstellungen könnt ihr festlegen, von welchen IP-Adressen Nextcloud sich melden darf, zusätzlich zur Signatur. Am Anfang ist das aus. Familien sind davon nicht betroffen.
+- **Auf Wunsch nur von festen Adressen:** In den Einstellungen unter „Nur bei Bedarf“ könnt ihr festlegen, von welchen IP-Adressen Nextcloud sich melden darf, zusätzlich zur Signatur. Am Anfang ist das aus. Familien sind davon nicht betroffen.
 
 ## 3.20.1
 
