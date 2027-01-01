@@ -12,7 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 final class Db {
 
-	const VERSION = '3.20.1';
+	const VERSION = '3.21.0';
 	const OPTION  = 'lranm_db_version';
 
 	/** Zusatz für isolierte Testtabellen. */

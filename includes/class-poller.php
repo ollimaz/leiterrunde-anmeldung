@@ -48,16 +48,23 @@ final class Poller {
 				Diagnostics::failure( 'lost', 'registration', $res['code'], $res['error'], $row['ref'] );
 			}
 		}
-		Changes::fetch();
+		$full = Notices::due();
+		if ( $full || Notices::pending() ) {
+			Notices::work();
+		}
 		Withdrawal::dispatch_due( $start + self::BUDGET );
 		Mailer::dispatch_due( $start + self::BUDGET );
+		if ( ! $full ) {
+			return; // Nextcloud meldet Änderungen selbst, die Nachfrage reicht einmal je Stunde.
+		}
+		Notices::checked();
 		// Zuletzt, damit Flyer und Löschungen nie Anmeldungen oder Mails aufhalten.
 		$events = Db::events();
 		$past   = array_values( array_filter( $events, static fn( $e ) => Event::is_visible( $e ) && Event::is_over( $e ) ) );
 		$groups = max( 1, (int) ceil( count( $past ) / self::PAST ) );
 		$ask    = array(); // Vergangene ändern sich selten: reihum einige je Lauf.
 		foreach ( $past as $i => $event ) {
-			if ( intdiv( $start, 15 * MINUTE_IN_SECONDS ) % $groups === $i % $groups ) {
+			if ( intdiv( $start, Notices::reliable() ? HOUR_IN_SECONDS : 15 * MINUTE_IN_SECONDS ) % $groups === $i % $groups ) {
 				$ask[] = $event['remote_id'];
 			}
 		}

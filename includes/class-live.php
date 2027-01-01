@@ -8,7 +8,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Hält Listen und Seiten der Veranstaltungen aktuell.
  *
- * Nextcloud meldet Löschungen selbst. Als Rückfall gleicht jeder Besuch höchstens einmal je
+ * Nextcloud meldet Änderungen selbst. Kommen keine Meldungen an (Notices), gleicht als Rückfall jeder Besuch höchstens einmal je
  * Minute im Hintergrund ab, statt auf den Cron zu warten. Seiten-Caches werden umgangen und
  * nach Änderungen geleert.
  */
@@ -47,7 +47,7 @@ final class Live {
 	/** true höchstens einmal je Minute. */
 	public static function due(): bool {
 		$key = 'lranm_live' . Db::$suffix;
-		if ( ! Settings::sync_url() || get_transient( $key ) ) {
+		if ( ! Settings::sync_url() || get_transient( $key ) || ! Notices::due() ) {
 			return false;
 		}
 		set_transient( $key, 1, self::INTERVAL );

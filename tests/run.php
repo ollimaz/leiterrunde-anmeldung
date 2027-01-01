@@ -11,7 +11,7 @@
  * @package LeiterrundeAnmeldung
  */
 
-use LeiterrundeAnmeldung\{Admin, Changes, ClientIp, EventList, Family, Mailer, Page, Client, Controller, Crypto, Db, Diagnostics, Event, Flow, Flyer, Form, Input, Live, Merge, Poller, Redactor, RateLimiter, Registrar, Settings, Shortlink, ShortlinkAdmin, Ticket, Withdrawal};
+use LeiterrundeAnmeldung\{Admin, Changes, ClientIp, EventList, Family, Mailer, Page, Client, Controller, Crypto, Db, Diagnostics, Event, Flow, Flyer, Form, Input, Live, Merge, Notices, Poller, Redactor, RateLimiter, Registrar, Settings, Shortlink, ShortlinkAdmin, Ticket, Withdrawal};
 
 if ( ! defined( 'WP_CLI' ) || ! WP_CLI ) {
 	exit;
@@ -51,7 +51,7 @@ final class Lranm_Tests {
 			self::$secret = (string) constant( 'LR_SHARED_SECRET' ); // Konstante hat Vorrang.
 		}
 		// Optionen nur im Speicher halten.
-		foreach ( array( Settings::OPTION, Settings::FEATURES, Changes::OPTION, Diagnostics::OPTION, Diagnostics::COUNTS ) as $o ) {
+		foreach ( array( Settings::OPTION, Settings::FEATURES, Changes::OPTION, Notices::OPTION, Diagnostics::OPTION, Diagnostics::COUNTS ) as $o ) {
 			add_filter( "pre_option_$o", static fn() => self::$opts[ $o ] ?? array() );
 			add_filter( "pre_update_option_$o", static function ( $v, $old ) use ( $o ) {
 				self::$opts[ $o ] = $v;
@@ -1859,6 +1859,59 @@ final class Lranm_Tests {
 		self::same( 200, self::push( array( 'registrations_changed' => true ) )->get_status(), 'Hinweis angenommen' );
 		self::same( array( Changes::HOOK ), self::$scheduled, 'Abholen geplant' );
 		self::same( array(), Db::events(), 'Keine Veranstaltung angelegt' );
+	}
+
+	public static function test_23d_notices_replace_polling(): void {
+		delete_transient( 'lranm_live' . Db::$suffix );
+		$a = self::event_on( 1, 'Bald', gmdate( 'Y-m-d', time() + 20 * DAY_IN_SECONDS ) );
+		$b = self::event_on( 2, 'Später', gmdate( 'Y-m-d', time() + 40 * DAY_IN_SECONDS ) );
+		Settings::set_nc_features( array( 'registration_changes' ) );
+		$changes = static fn( array $rows = array() ) => array( 200, array( 'ok' => true, 'registrations' => $rows, 'more' => false, 'since' => time(), 'after_id' => 0 ) );
+		$flyer   = array( 200, array( 'ok' => true, 'flyer' => null, 'features' => array( 'registration_changes' ), 'places' => array( 'free' => 7, 'waitlist' => false ) ) );
+		$asked   = static function ( callable $fn ): array {
+			self::$http = array();
+			$fn();
+			return array_map( static fn( $h ) => $h['body']['action'] . ( isset( $h['body']['flyer'] ) ? ':' . $h['body']['flyer']['event_id'] : '' ), self::$http );
+		};
+		$all     = array( 'registration_changes', 'event_flyer:' . $a['remote_id'], 'event_flyer:' . $b['remote_id'] );
+		self::nc( array( 'registration_changes' => $changes(), 'event_flyer' => $flyer ) );
+
+		// Ältere App: Hinweis ohne Bestätigung, weiter wie früher.
+		self::push( array( 'registrations_changed' => true ) );
+		self::same( array( false, true ), array( Notices::reliable(), Live::due() ), 'Ohne verlässliche Meldungen häufig nachfragen' );
+		self::same( $all, $asked( array( Poller::class, 'run' ) ), 'Jeder Lauf fragt nach allem' );
+		self::same( $all, $asked( array( Poller::class, 'run' ) ), 'Auch der nächste' );
+
+		// Meldung mit Bestätigung: nur das Betroffene abholen, auch wenn es beim ersten Mal nicht klappt.
+		Db::reg_insert( array( 'reg_id' => 'weg', 'event_remote_id' => $a['remote_id'], 'child_name' => 'Lea', 'email' => 'a@example.org', 'status' => 'active', 'dedupe_hash' => 'x', 'ref' => 'LR-1', 'booking_id' => 'b', 'ticket' => '', 'mail_confirmed' => 2 ) );
+		$res = self::push( array( 'registrations_changed' => true, 'ack' => true, 'events' => array( 2 ), 'deleted_registrations' => array( 'weg', 'unbekannt' ) ) );
+		self::same( array( 200, true ), array( $res->get_status(), $res->get_data()['ack'] ), 'Empfang bestätigt' );
+		self::same( 'deleted', Db::reg( 'weg' )['status'], 'Gelöschte Anmeldung sofort bekannt' );
+		self::same( array( true, true ), array( Notices::reliable(), Notices::pending() ), 'Vorgemerkt' );
+		self::nc( array( 'registration_changes' => array( 500, array() ), 'event_flyer' => $flyer ) );
+		Poller::run();
+		self::ok( Notices::pending(), 'Nach einem Fehler weiter vorgemerkt' );
+		self::nc( array( 'registration_changes' => $changes(), 'event_flyer' => array( 500, array() ) ) );
+		Changes::run();
+		self::ok( Notices::pending(), 'Auch wenn nur die Veranstaltung fehlt' );
+		self::nc( array( 'registration_changes' => $changes( array( array( 'id' => 'x', 'event_id' => $a['remote_id'] ) ) ), 'event_flyer' => $flyer ) );
+		self::same( array( 'registration_changes', 'event_flyer:' . $a['remote_id'], 'event_flyer:' . $b['remote_id'] ), $asked( array( Changes::class, 'run' ) ), 'Geänderte und gemeldete Veranstaltungen' );
+		self::same( array( false, '7' ), array( Notices::pending(), Db::event( $b['remote_id'] )['free_places'] ), 'Erledigt, freie Plätze aktuell' );
+
+		// Danach Ruhe, bis die stündliche Nachfrage dran ist.
+		Notices::checked();
+		delete_transient( 'lranm_live' . Db::$suffix );
+		self::same( array(), $asked( array( Poller::class, 'run' ) ), 'Keine Nachfrage im nächsten Lauf' );
+		self::same( array(), $asked( array( Changes::class, 'run' ) ), 'Auch nicht für fällige Mails' );
+		self::ok( ! Live::due(), 'Besuche fragen nicht nach' );
+		self::$opts[ Notices::OPTION ]['checked'] = time() - HOUR_IN_SECONDS;
+		self::ok( Live::due(), 'Läuft der Cron nicht, fragt wieder ein Besuch' );
+		self::same( $all, $asked( array( Poller::class, 'run' ) ), 'Stündlich alles' );
+
+		// Meldungen bleiben aus.
+		self::$opts[ Notices::OPTION ]['heard'] = time() - 27 * HOUR_IN_SECONDS;
+		self::same( $all, $asked( array( Poller::class, 'run' ) ), 'Ohne Meldung wieder wie früher' );
+		delete_transient( 'lranm_live' . Db::$suffix );
 	}
 
 	public static function test_29_later_sibling(): void {

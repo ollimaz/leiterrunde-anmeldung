@@ -111,8 +111,8 @@ final class Rest {
 			return self::deleted( $p['id'] ?? null );
 		}
 		if ( true === ( $p['registrations_changed'] ?? null ) ) {
-			Changes::schedule();
-			return self::response( array( 'ok' => true ), 200 );
+			Notices::receive( $p );
+			return self::response( array( 'ok' => true, 'ack' => true ), 200 );
 		}
 		if ( isset( $p['terms_page'] ) ) {
 			try {

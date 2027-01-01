@@ -1,5 +1,12 @@
 # Änderungen
 
+## 3.21.0
+
+### Geändert
+
+- **Viel seltener nachfragen:** Nextcloud meldet Änderungen jetzt an die Website und wiederholt jede Meldung, bis die Website den Empfang bestätigt (App ab 0.0.53). Solange das klappt, fragt die Website nur noch stündlich zur Sicherheit nach, statt alle 15 Minuten und bei Seitenaufrufen. Kommen keine Meldungen an, etwa wegen einer Firewall oder einer älteren App, fragt sie so oft wie bisher.
+- In Nextcloud gelöschte Anmeldungen sind auf der Website sofort als gelöscht markiert.
+
 ## 3.20.1
 
 ### Behoben

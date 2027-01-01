@@ -37,13 +37,17 @@ final class Changes {
 		if ( wp_doing_cron() ) {
 			sleep( self::GATHER );
 		}
-		self::fetch();
+		if ( Notices::pending() || ! Notices::reliable() ) {
+			Notices::work();
+		}
 		Mailer::dispatch_due( time() + 45 );
 	}
 
-	public static function fetch(): void {
+	/** @return string[]|null Veranstaltungen mit Änderungen; null, wenn Nextcloud nicht (vollständig) geantwortet hat. */
+	public static function fetch(): ?array {
+		$events = array();
 		if ( ! Settings::nc_can( 'registration_changes' ) ) {
-			return;
+			return $events;
 		}
 		$c = get_option( self::OPTION );
 		$c = ( is_array( $c ) ? $c : array() ) + array( 'since' => 0, 'after_id' => 0, 'from' => time() );
@@ -54,17 +58,21 @@ final class Changes {
 			$res = Client::call( array( 'action' => 'registration_changes', 'changes' => array( 'since' => $c['since'], 'after_id' => $c['after_id'], 'manual' => true ) ), true, 1 );
 			$d   = $res['data'];
 			if ( ! $res['ok'] || ! is_array( $d['registrations'] ?? null ) || ! is_int( $d['since'] ?? null ) || ! is_int( $d['after_id'] ?? null ) || ! is_bool( $d['more'] ?? null ) ) {
-				return;
+				return null;
 			}
 			foreach ( $d['registrations'] as $change ) {
 				self::apply( $change, $c['from'] );
+				if ( is_string( $change['event_id'] ?? null ) ) {
+					$events[ $change['event_id'] ] = $change['event_id'];
+				}
 			}
 			$c = array( 'since' => $d['since'], 'after_id' => $d['after_id'] ) + $c;
 			update_option( self::OPTION, $c, false );
 			if ( ! $d['more'] ) {
-				return;
+				return array_values( $events );
 			}
 		}
+		return null; // Rest beim nächsten Mal.
 	}
 
 	/** @param int $from Für frühere Änderungen, von vor der Einrichtung, kommt keine Mail mehr. */

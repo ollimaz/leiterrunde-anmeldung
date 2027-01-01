@@ -9,6 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 final class Registrar {
 
 	const POLL_INTERVAL  = 14 * MINUTE_IN_SECONDS; // Etwas kürzer als der 15-Minuten-Cron.
+	const POLL_RELAXED   = 6 * HOUR_IN_SECONDS; // Solange Nextcloud Änderungen selbst meldet.
 	const MAX_BACKOFF    = 6 * HOUR_IN_SECONDS;
 	const SEND_LOCK      = 2 * MINUTE_IN_SECONDS;
 	const DEDUPE_WINDOW  = DAY_IN_SECONDS;
@@ -194,7 +195,7 @@ final class Registrar {
 				'payload_enc'        => null,
 				'merge_enc'          => $merge ? Crypto::encrypt( $token ) : null,
 				'attempts'           => 0,
-				'next_run_at'        => time() + self::POLL_INTERVAL,
+				'next_run_at'        => self::next_poll(),
 			) + self::ticket_update( $d, $row, $event )
 		);
 	}
@@ -230,7 +231,7 @@ final class Registrar {
 			'declined'        => 0,
 			'ref'             => Diagnostics::reference(),
 			'booking_id'      => $booking,
-			'next_run_at'     => time() + self::POLL_INTERVAL,
+			'next_run_at'     => self::next_poll(),
 		);
 		$update = self::remote_update( $row, $change );
 		if ( null !== $update ) {
@@ -279,7 +280,7 @@ final class Registrar {
 			return;
 		}
 		Db::event_set_places( $row['event_remote_id'], $res['data'] );
-		Db::reg_update( $row['reg_id'], array( 'attempts' => 0, 'next_run_at' => time() + self::POLL_INTERVAL ) + self::remote_update( $row, $res['data'] ) );
+		Db::reg_update( $row['reg_id'], array( 'attempts' => 0, 'next_run_at' => self::next_poll() ) + self::remote_update( $row, $res['data'] ) );
 	}
 
 	/** In Nextcloud gelöscht? Bei der Veranstaltung nur, wenn Nextcloud sie vorher kannte. */
@@ -391,6 +392,10 @@ final class Registrar {
 	private static function reason( $v ): ?string {
 		$v = is_string( $v ) ? mb_substr( sanitize_textarea_field( $v ), 0, 500 ) : '';
 		return '' === $v ? null : $v;
+	}
+
+	private static function next_poll(): int {
+		return time() + ( Notices::reliable() ? self::POLL_RELAXED : self::POLL_INTERVAL );
 	}
 
 	public static function backoff( int $attempt ): int {
