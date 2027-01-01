@@ -2171,6 +2171,107 @@ final class Lranm_Tests {
 		self::ok( str_contains( Family::get( array( Family::LINK => $link . '0' ) )['html'], 'guardian_email' ), 'Veränderter Link: Adresse eingeben' );
 	}
 
+	public static function test_27b_check_mail_once(): void {
+		$start = wp_date( 'Y-m-d', time() + 5 * DAY_IN_SECONDS );
+		$setup = static function ( int $children = 1 ) use ( $start ): array {
+			self::reset();
+			$e = self::ticket_event( array( 'start_date' => $start, 'end_date' => $start, 'reg_deadline' => null, 'presale' => null ) );
+			Settings::set_nc_features( array( 'family_profile' ) );
+			foreach ( array_slice( array( 'Emma', 'Tom' ), 0, $children ) as $name ) {
+				$_COOKIE = array();
+				self::register_unknown( $e, self::created( array( 'status' => 'active' ) ), array(), array( 'child_first_name' => $name ) );
+			}
+			foreach ( Db::regs_all() as $r ) {
+				Db::reg_update( $r['reg_id'], array( 'created_at' => time() - 20 * DAY_IN_SECONDS, 'mail_confirmed' => 2, 'mail_next_at' => 0 ) );
+			}
+			self::$mails = array();
+			self::$http  = array();
+			self::$opts[ Diagnostics::OPTION ] = array();
+			self::$opts[ Diagnostics::COUNTS ] = array();
+			return array_column( Db::regs_by_event( $e ), 'reg_id' );
+		};
+		$run = static function ( int $times = 3 ): int {
+			for ( $i = 0; $i < $times; $i++ ) {
+				self::make_due();
+				Mailer::dispatch_due( time() + 5 );
+			}
+			return count( self::sent( 'Stimmen eure Daten noch' ) );
+		};
+		$gone = array( 404, array( 'error' => 'unknown registration' ) );
+
+		list( $id ) = $setup();
+		self::nc( array( 'registration_status' => $gone ) );
+		self::same( 0, $run(), 'In Nextcloud gelöscht: keine E-Mail' );
+		self::same( 'deleted', Db::reg( $id )['status'], 'Als gelöscht vermerkt' );
+		self::same( 1, count( self::calls( 'registration_status' ) ), 'Danach keine Abfrage mehr' );
+		self::same( array(), Diagnostics::entries(), 'Gelöscht ist keine Störung' );
+
+		list( $id ) = $setup();
+		self::nc( array( 'registration_status' => self::status( 'cancelled' ) ) );
+		self::same( 0, $run(), 'In Nextcloud storniert: keine E-Mail' );
+		self::same( 1, count( self::sent( 'storniert' ) ), 'Dafür einmal die Stornierung' );
+
+		list( $id ) = $setup();
+		self::nc( array( 'registration_status' => array( 500, array() ) ) );
+		self::same( 0, $run( 1 ), 'Nextcloud antwortet nicht: warten' );
+		self::same( 0, (int) Db::reg( $id )['mail_check'], 'Noch offen' );
+		self::nc( array( 'registration_status' => self::status( 'active' ) ) );
+		self::same( 1, $run(), 'Danach genau eine' );
+
+		// Der Versand meldet einen Fehler, obwohl die E-Mail vielleicht hinausging.
+		list( $id ) = $setup();
+		self::nc( array( 'registration_status' => self::status( 'active' ) ) );
+		$tries = 0;
+		$count = static function ( $pre, $atts ) use ( &$tries ) {
+			$tries += str_contains( $atts['subject'], 'Stimmen eure Daten noch' ) ? 1 : 0;
+			do_action( 'wp_mail_failed', new WP_Error( 'wp_mail_failed', 'SMTP Error: data not accepted for max@example.org' ) );
+			return $pre;
+		};
+		add_filter( 'pre_wp_mail', $count, 1, 2 );
+		self::$mail_ok = false;
+		$run( 4 );
+		remove_filter( 'pre_wp_mail', $count, 1 );
+		self::$mail_ok = true;
+		self::same( 1, $tries, 'Nach einem Fehler kein zweiter Versuch' );
+		self::same( 0, $run(), 'Auch später nicht' );
+		$log = Diagnostics::entries()[0]['message'];
+		self::ok( str_contains( $log, 'data not accepted' ) && ! str_contains( $log, 'max@' ), 'Grund in der Diagnose, ohne Adresse' );
+
+		// Geschwister, von denen eines noch auf eine andere E-Mail wartet.
+		$ids = $setup( 2 );
+		self::same( 2, count( $ids ), 'Zwei Anmeldungen' );
+		Db::reg_update( $ids[1], array( 'mail_next_at' => time() + 3600 ) );
+		Mailer::dispatch_due( time() + 5 );
+		self::same( 1, $run(), 'Eine E-Mail für beide Geschwister' );
+		$text = self::sent( 'Stimmen eure Daten noch' )[0]['message'];
+		self::ok( str_contains( $text, 'Emma' ) && str_contains( $text, 'Tom' ), 'Mit beiden Namen' );
+
+		$ids = $setup( 2 );
+		self::nc( array( 'registration_status' => static fn( $b ) => $ids[0] === $b['registration']['id'] ? $gone : self::status( 'active' ) ) );
+		self::same( 1, $run(), 'Ein Kind gelöscht: eine E-Mail' );
+		self::ok( ! str_contains( self::sent( 'Stimmen eure Daten noch' )[0]['message'], 'Emma' ), 'Ohne das gelöschte Kind' );
+
+		// Änderung der Veranstaltung und Abfrage vorgemerkter Anmeldungen.
+		list( $id ) = $setup();
+		Db::reg_update( $id, array( 'mail_check' => 2, 'change_from' => wp_json_encode( array( 'location' => 'Altstadt' ) ), 'change_due_at' => 1 ) );
+		self::nc( array( 'registration_status' => $gone ) );
+		$run();
+		self::same( array(), self::$mails, 'Gelöscht: auch keine Änderungsmail' );
+		list( $id ) = $setup();
+		Db::reg_update( $id, array( 'status' => 'pending', 'mail_pending' => 2 ) );
+		self::nc( array( 'registration_status' => $gone ) );
+		self::make_due();
+		Poller::run();
+		self::same( 'deleted', Db::reg( $id )['status'], 'Vorgemerkte und gelöschte: nicht weiter abfragen' );
+
+		// Update von einer Version, die nach Fehlern wiederholt hat.
+		list( $id ) = $setup();
+		Db::reg_update( $id, array( 'mail_attempts' => 3 ) );
+		Db::settle_checks();
+		self::nc( array( 'registration_status' => self::status( 'active' ) ) );
+		self::same( 0, $run(), 'Schon versucht: nach dem Update keine weitere' );
+	}
+
 	public static function test_28_own_confirmation(): void {
 		$own = array( 'subject' => 'Willkommen: Zeltlager', 'body' => "Hallo,\n\n{kind} ist dabei!\n\nVersicherung: 100 % über <Musterversicherung>\nKarte: https://example.org/a%20b\n\n{zahlung}\n\nBis bald" );
 		$e   = self::ticket_event( array( 'confirmation_mail' => $own ) );

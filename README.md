@@ -177,7 +177,7 @@ WP-Cron startet nur bei Seitenaufrufen. Auf der echten Website besser einen Serv
 
 und in `wp-config.php` `define( 'DISABLE_WP_CRON', true );` setzen.
 
-Dazu holt WordPress alle Änderungen an Anmeldungen ab (`registration_changes`, ab App 0.0.18), auch nach der Bestätigung. Nextcloud gibt nach jeder Änderung einen signierten Hinweis, dann passiert das sofort. Mit älteren Apps sieht WordPress nur vorgemerkte Anmeldungen und die auf der Warteliste. Eine in Nextcloud gelöschte Anmeldung löst keine Mail aus; dafür „Anmeldung stornieren“ verwenden.
+Dazu holt WordPress alle Änderungen an Anmeldungen ab (`registration_changes`, ab App 0.0.18), auch nach der Bestätigung. Nextcloud gibt nach jeder Änderung einen signierten Hinweis, dann passiert das sofort. Mit älteren Apps sieht WordPress nur vorgemerkte Anmeldungen und die auf der Warteliste. Eine in Nextcloud gelöschte Anmeldung löst keine Mail aus; dafür „Anmeldung stornieren“ verwenden. Gelöschte bekommen auch später keine: Vor „Änderung“ und „Daten prüfen“ fragt WordPress nach, ob es die Anmeldung noch gibt.
 
 ## E-Mails
 
@@ -192,7 +192,7 @@ Dazu holt WordPress alle Änderungen an Anmeldungen ab (`registration_changes`, 
 | Mitgliedschaft nicht bestätigt | WordPress | vom Team abgelehnt, solange die Anmeldung noch nicht bestätigt war (App ab 0.0.30). Nach 10 Minuten, mit Grund und neuem Beitrag. Verifiziert das Team vorher doch, geht keine Mail raus |
 | Zahlung erhalten | WordPress | in Nextcloud als bezahlt markiert, abschaltbar |
 | Änderung | WordPress | Ticket, Beitrag oder Zahlung (nach 10 Minuten), Zeitraum oder Ort (nach 30 Minuten), abschaltbar. Wird die Änderung vorher zurückgenommen, geht keine Mail raus |
-| Daten prüfen | WordPress | 7 Tage vor dem Start (einstellbar), ab 9 Uhr, an bestätigte Familien. Eine Mail je Familie und Veranstaltung. Wer sich erst danach anmeldet, bekommt keine |
+| Daten prüfen | WordPress | 7 Tage vor dem Start (einstellbar), ab 9 Uhr, an bestätigte Familien. Eine Mail je Familie und Veranstaltung. Wer sich erst danach anmeldet, bekommt keine. Sie wird nie wiederholt, auch nicht nach einem Fehler beim Versand; der Grund steht dann in der Diagnose |
 | Widerruf, Storno durch die Familie, Anfrage zur Abmeldung | WordPress | sofort, eine Mail an die Familie mit Datum und Uhrzeit, eine an das Team |
 | Störung | WordPress | ab dem dritten Fehler in Folge, höchstens alle 6 Stunden. Sofort, wenn etwas endgültig nicht zugestellt wurde |
 

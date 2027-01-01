@@ -104,8 +104,8 @@ final class Client {
 	}
 
 	private static function fail( string $action, int $code, string $error, string $ref, bool $transient, bool $record ): array {
-		// Ein falscher Code, ein abgelaufener Link oder eine überholte Eingabe ist kein Betriebsproblem.
-		if ( $record && 403 !== $code && ! in_array( $error, array( 'family changed meanwhile', 'last emergency contact', 'too many emergency contacts', 'cancellation period over' ), true ) ) {
+		// Ein falscher Code, ein abgelaufener Link eine überholte Eingabe oder eine gelöschte Anmeldung ist kein Betriebsproblem.
+		if ( $record && 403 !== $code && ! in_array( $error, array( 'unknown registration', 'family changed meanwhile', 'last emergency contact', 'too many emergency contacts', 'cancellation period over' ), true ) ) {
 			Diagnostics::failure( 'sync', $action, $code, $error, $ref );
 		}
 		return array( 'ok' => false, 'code' => $code, 'data' => array(), 'error' => $error, 'ref' => $ref, 'transient' => $transient );

@@ -12,7 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 final class Db {
 
-	const VERSION = '3.19.0';
+	const VERSION = '3.20.1';
 	const OPTION  = 'lranm_db_version';
 
 	/** Zusatz für isolierte Testtabellen. */
@@ -180,6 +180,13 @@ final class Db {
 		$wpdb->query( "UPDATE {$r} SET mail_cancelled = 2 WHERE status = 'cancelled'" );
 	}
 
+	/** Beim Update: Bis 3.20.0 wurde die Prüf-Mail nach einem Fehler wiederholt. Wer sie vielleicht schon hat, bekommt keine mehr. */
+	public static function settle_checks(): void {
+		global $wpdb;
+		$r = self::table( 'registrations' );
+		$wpdb->query( "UPDATE {$r} SET mail_check = 2 WHERE mail_check = 1 OR (status = 'active' AND mail_check = 0 AND mail_confirmed = 2 AND mail_attempts > 0)" );
+	}
+
 	/* ---------------------------------------------------------------- Events */
 
 	/** Idempotent: gleiche Nextcloud-ID aktualisiert, remote_id bleibt stabil. */
@@ -302,6 +309,11 @@ final class Db {
 		return 1 === (int) $wpdb->query( $wpdb->prepare( "UPDATE {$t} SET {$column} = %d, updated_at = %d WHERE reg_id = %s AND {$column} = %d", $to, time(), $reg_id, $from ) );
 	}
 
+	/** In Nextcloud gelöscht: keine Mails und Abfragen mehr. Der Eintrag bleibt bis zum Ende der Löschfrist sichtbar. */
+	public static function reg_set_deleted( string $reg_id ): void {
+		self::reg_update( $reg_id, array( 'status' => 'deleted', 'payload_enc' => null, 'merge_enc' => null, 'documents' => null, 'change_from' => null, 'mail_attempts' => 0, 'mail_next_at' => 0 ) );
+	}
+
 	public static function reg_delete( string $reg_id ): void {
 		global $wpdb;
 		$wpdb->delete( self::table( 'registrations' ), array( 'reg_id' => $reg_id ) );
@@ -310,7 +322,7 @@ final class Db {
 	public static function reg_recent_duplicate( string $hash, int $since ): ?array {
 		global $wpdb;
 		return $wpdb->get_row(
-			$wpdb->prepare( 'SELECT * FROM ' . self::table( 'registrations' ) . " WHERE dedupe_hash = %s AND created_at >= %d AND status <> 'cancelled' AND status <> 'failed' ORDER BY id DESC LIMIT 1", $hash, $since ),
+			$wpdb->prepare( 'SELECT * FROM ' . self::table( 'registrations' ) . " WHERE dedupe_hash = %s AND created_at >= %d AND status NOT IN ('cancelled','failed','deleted') ORDER BY id DESC LIMIT 1", $hash, $since ),
 			ARRAY_A
 		);
 	}
@@ -346,7 +358,7 @@ final class Db {
 	public static function regs_check_due( string $remote_id, int $before, int $now, int $limit ): array {
 		global $wpdb;
 		return (array) $wpdb->get_results(
-			$wpdb->prepare( 'SELECT * FROM ' . self::table( 'registrations' ) . " WHERE event_remote_id = %s AND status = 'active' AND mail_check < 2 AND created_at <= %d AND mail_next_at <= %d ORDER BY id LIMIT %d", $remote_id, $before, $now, $limit ),
+			$wpdb->prepare( 'SELECT * FROM ' . self::table( 'registrations' ) . " WHERE event_remote_id = %s AND status = 'active' AND mail_check = 0 AND created_at <= %d AND mail_next_at <= %d ORDER BY id LIMIT %d", $remote_id, $before, $now, $limit ),
 			ARRAY_A
 		);
 	}

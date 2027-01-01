@@ -153,7 +153,7 @@ final class Withdrawal {
 		$norm  = static fn( string $v ): string => trim( (string) preg_replace( '/[^\p{L}]+/u', ' ', mb_strtolower( $v ) ) );
 		$child = $norm( $data['child'] );
 		foreach ( Db::regs_by_email( $data['email'] ) as $r ) {
-			if ( $r['event_remote_id'] === $event['remote_id'] && 'cancelled' !== $r['status'] && '' !== $norm( $r['child_name'] ) && str_contains( " $child ", ' ' . $norm( $r['child_name'] ) . ' ' ) ) {
+			if ( $r['event_remote_id'] === $event['remote_id'] && ! in_array( $r['status'], array( 'cancelled', 'deleted' ), true ) && '' !== $norm( $r['child_name'] ) && str_contains( " $child ", ' ' . $norm( $r['child_name'] ) . ' ' ) ) {
 				/* translators: 1: Name, 2: Datum, 3: Datum */
 				return sprintf( __( 'Dazu passt die Anmeldung von %1$s vom %2$s. Die 14 Tage enden am %3$s.', 'leiterrunde-anmeldung' ), $r['child_name'], self::day( (int) $r['created_at'] ), self::day( (int) $r['created_at'], self::DAYS ) );
 			}

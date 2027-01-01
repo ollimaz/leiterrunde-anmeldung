@@ -2,14 +2,14 @@
 # This file is distributed under the GPL-2.0-or-later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Leiterrunde Anmeldung 3.20.0\n"
+"Project-Id-Version: Leiterrunde Anmeldung 3.20.1\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/leiterrunde-anmeldung\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2027-01-01T13:04:07+00:00\n"
+"POT-Creation-Date: 2027-01-01T13:07:51+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: leiterrunde-anmeldung\n"
@@ -165,22 +165,22 @@ msgid "Bankverbindung für Zahlungshinweise"
 msgstr ""
 
 #: includes/class-admin.php:64
-#: includes/class-mailer.php:396
+#: includes/class-mailer.php:462
 msgid "Empfänger"
 msgstr ""
 
 #: includes/class-admin.php:65
-#: includes/class-mailer.php:397
+#: includes/class-mailer.php:463
 msgid "IBAN"
 msgstr ""
 
 #: includes/class-admin.php:66
-#: includes/class-mailer.php:398
+#: includes/class-mailer.php:464
 msgid "BIC"
 msgstr ""
 
 #: includes/class-admin.php:67
-#: includes/class-mailer.php:399
+#: includes/class-mailer.php:465
 msgid "Bank"
 msgstr ""
 
@@ -344,7 +344,7 @@ msgid "Noch nichts empfangen. Veröffentliche eine Veranstaltung in Nextcloud, d
 msgstr ""
 
 #: includes/class-admin.php:264
-#: includes/class-admin.php:319
+#: includes/class-admin.php:320
 #: includes/class-family.php:532
 #: includes/class-page.php:35
 #: includes/class-page.php:57
@@ -400,11 +400,12 @@ msgid "nicht sichtbar"
 msgstr ""
 
 #: includes/class-admin.php:276
+#: includes/class-admin.php:313
 msgid "in Nextcloud gelöscht"
 msgstr ""
 
 #: includes/class-admin.php:278
-#: includes/class-admin.php:321
+#: includes/class-admin.php:322
 msgid "Warteliste"
 msgstr ""
 
@@ -473,15 +474,15 @@ msgstr ""
 msgid "storniert"
 msgstr ""
 
-#: includes/class-admin.php:313
+#: includes/class-admin.php:314
 msgid "fehlgeschlagen, bitte Familie kontaktieren"
 msgstr ""
 
-#: includes/class-admin.php:317
+#: includes/class-admin.php:318
 msgid "Keine lokalen Einträge."
 msgstr ""
 
-#: includes/class-admin.php:319
+#: includes/class-admin.php:320
 #: includes/class-family.php:510
 #: includes/class-form.php:500
 #: includes/class-privacy.php:37
@@ -489,79 +490,79 @@ msgstr ""
 msgid "Name"
 msgstr ""
 
-#: includes/class-admin.php:319
+#: includes/class-admin.php:320
 #: includes/class-form.php:449
 #: includes/class-privacy.php:38
 msgid "E-Mail"
 msgstr ""
 
-#: includes/class-admin.php:319
+#: includes/class-admin.php:320
 #: includes/class-privacy.php:39
 msgid "Status"
 msgstr ""
 
-#: includes/class-admin.php:319
+#: includes/class-admin.php:320
 msgid "Bestätigungsmail"
 msgstr ""
 
-#: includes/class-admin.php:319
+#: includes/class-admin.php:320
 msgid "Eingang"
 msgstr ""
 
-#: includes/class-admin.php:319
-#: includes/class-admin.php:333
+#: includes/class-admin.php:320
+#: includes/class-admin.php:334
 msgid "Referenz"
 msgstr ""
 
-#: includes/class-admin.php:321
+#: includes/class-admin.php:322
 msgid "abgelehnt"
 msgstr ""
 
-#: includes/class-admin.php:321
+#: includes/class-admin.php:322
 msgid "versendet"
 msgstr ""
 
-#: includes/class-admin.php:321
+#: includes/class-admin.php:322
 msgid "ausstehend"
 msgstr ""
 
 #. translators: %s: Zeitpunkt
-#: includes/class-admin.php:328
+#: includes/class-admin.php:329
 msgid "Diagnose"
 msgstr ""
 
 #. translators: %s: Zeitpunkt
-#: includes/class-admin.php:328
+#: includes/class-admin.php:329
 #, php-format
 msgid "Nächste Statusabfrage: %s"
 msgstr ""
 
 #. translators: %s: Zeitpunkt
-#: includes/class-admin.php:328
+#: includes/class-admin.php:329
 msgid "nicht geplant"
 msgstr ""
 
-#: includes/class-admin.php:331
+#: includes/class-admin.php:332
 msgid "Keine Fehler aufgezeichnet."
 msgstr ""
 
-#: includes/class-admin.php:333
+#: includes/class-admin.php:334
 msgid "Zeit"
 msgstr ""
 
-#: includes/class-admin.php:333
+#: includes/class-admin.php:334
 msgid "Bereich"
 msgstr ""
 
-#: includes/class-admin.php:333
+#: includes/class-admin.php:334
 msgid "Aktion"
 msgstr ""
 
-#: includes/class-admin.php:333
+#: includes/class-admin.php:334
 msgid "HTTP"
 msgstr ""
 
-#: includes/class-admin.php:333
+#: includes/class-admin.php:334
 msgid "Fehler"
 msgstr ""
 
@@ -1096,7 +1097,7 @@ msgid "für %1$s, %2$s"
 msgstr ""
 
 #: includes/class-family.php:594
-#: includes/class-mailer.php:364
+#: includes/class-mailer.php:430
 msgid "Verwendungszweck: "
 msgstr ""
 
@@ -1682,299 +1683,299 @@ msgstr ""
 msgid "Bitte eine gültige Telefonnummer angeben."
 msgstr ""
 
-#: includes/class-mailer.php:35
+#: includes/class-mailer.php:40
 msgid "Diese E-Mail ist nur für die angeschriebene Familie bestimmt und enthält persönliche Daten. Falls du sie irrtümlich bekommen hast, sag uns bitte kurz Bescheid und lösche sie."
 msgstr ""
 
-#: includes/class-mailer.php:216
+#: includes/class-mailer.php:282
 #: includes/class-terms.php:44
 msgid "Teilnahmebedingungen"
 msgstr ""
 
-#: includes/class-mailer.php:230
+#: includes/class-mailer.php:296
 msgid "Datenschutzhinweise"
 msgstr ""
 
-#: includes/class-mailer.php:241
+#: includes/class-mailer.php:307
 msgid "Die Teilnahmebedingungen, denen ihr zugestimmt habt, findet ihr im Anhang."
 msgstr ""
 
-#: includes/class-mailer.php:261
+#: includes/class-mailer.php:327
 #: includes/class-withdrawal.php:224
 msgid "Veranstaltung: "
 msgstr ""
 
-#: includes/class-mailer.php:262
+#: includes/class-mailer.php:328
 msgid "Zeitraum: "
 msgstr ""
 
-#: includes/class-mailer.php:264
+#: includes/class-mailer.php:330
 msgid "Ort: "
 msgstr ""
 
-#: includes/class-mailer.php:272
+#: includes/class-mailer.php:338
 msgid "Das Team schaut sich jede Anmeldung an und bestätigt sie dann."
 msgstr ""
 
 #. translators: %s: Datum
-#: includes/class-mailer.php:275
+#: includes/class-mailer.php:341
 #, php-format
 msgid "Bis einschließlich %s läuft der Vorverkauf für Mitglieder. Danach wird die Anmeldung automatisch geprüft."
 msgstr ""
 
-#: includes/class-mailer.php:276
+#: includes/class-mailer.php:342
 msgid "Sobald die Anmeldung freigegeben ist, melden wir uns automatisch."
 msgstr ""
 
-#: includes/class-mailer.php:279
+#: includes/class-mailer.php:345
 msgid "gute Nachricht: Es ist ein Platz frei geworden."
 msgstr ""
 
-#: includes/class-mailer.php:287
+#: includes/class-mailer.php:353
 msgid "Eure Daten und Anmeldungen ansehen oder ändern:"
 msgstr ""
 
 #. translators: %s: E-Mail-Adresse
-#: includes/class-mailer.php:291
+#: includes/class-mailer.php:357
 #, php-format
 msgid "Fragen? Schreib uns an %s."
 msgstr ""
 
-#: includes/class-mailer.php:292
+#: includes/class-mailer.php:358
 msgid "Fragen? Wende dich an das Leitungsteam."
 msgstr ""
 
-#: includes/class-mailer.php:293
+#: includes/class-mailer.php:359
 msgid "Dies ist eine automatische Nachricht zu einer Anmeldung und keine Werbung. Eine Abmeldung ist deshalb nicht vorgesehen."
 msgstr ""
 
 #. translators: %s: Name des Kindes
-#: includes/class-mailer.php:308
+#: includes/class-mailer.php:374
 #, php-format
 msgid "Grund bei %s: "
 msgstr ""
 
 #. translators: %s: Name des Kindes
-#: includes/class-mailer.php:308
+#: includes/class-mailer.php:374
 msgid "Grund: "
 msgstr ""
 
-#: includes/class-mailer.php:321
+#: includes/class-mailer.php:387
 msgid "Teilnahmebeitrag: "
 msgstr ""
 
-#: includes/class-mailer.php:324
+#: includes/class-mailer.php:390
 msgid "Es gilt jetzt:"
 msgstr ""
 
-#: includes/class-mailer.php:344
+#: includes/class-mailer.php:410
 msgid "und"
 msgstr ""
 
-#: includes/class-mailer.php:351
+#: includes/class-mailer.php:417
 msgid "Der Teilnahmebeitrag ist schon bezahlt."
 msgstr ""
 
 #. translators: %s: Betrag
-#: includes/class-mailer.php:358
+#: includes/class-mailer.php:424
 #, php-format
 msgid "Teilnahmebeitrag: %s"
 msgstr ""
 
-#: includes/class-mailer.php:366
+#: includes/class-mailer.php:432
 msgid "Wie du bezahlen kannst, teilt dir das Team noch mit."
 msgstr ""
 
 #. translators: %s: Betrag
-#: includes/class-mailer.php:373
+#: includes/class-mailer.php:439
 #, php-format
 msgid "Zusammen: %s"
 msgstr ""
 
-#: includes/class-mailer.php:381
+#: includes/class-mailer.php:447
 msgid "Bitte überweise für jede Person einzeln und gib den Verwendungszweck genau so an, damit wir die Zahlungen zuordnen können."
 msgstr ""
 
-#: includes/class-mailer.php:382
+#: includes/class-mailer.php:448
 msgid "Bitte gib den Verwendungszweck genau so an, damit wir die Zahlung zuordnen können."
 msgstr ""
 
-#: includes/class-mailer.php:406
+#: includes/class-mailer.php:472
 #: includes/class-withdrawal.php:238
 #: includes/class-withdrawal.php:254
 msgid "Hallo,"
 msgstr ""
 
-#: includes/class-mailer.php:407
-#: includes/class-mailer.php:513
+#: includes/class-mailer.php:473
+#: includes/class-mailer.php:579
 msgid "Viele Grüße"
 msgstr ""
 
-#: includes/class-mailer.php:411
+#: includes/class-mailer.php:477
 msgid "Anmeldung eingegangen: {veranstaltung}"
 msgstr ""
 
-#: includes/class-mailer.php:413
+#: includes/class-mailer.php:479
 msgid "wir haben die Anmeldung für {kind} erhalten. Der Platz ist noch nicht bestätigt."
 msgstr ""
 
-#: includes/class-mailer.php:415
+#: includes/class-mailer.php:481
 msgid "Du bekommst dann eine weitere E-Mail. Bis dahin musst du nichts tun."
 msgstr ""
 
-#: includes/class-mailer.php:419
+#: includes/class-mailer.php:485
 msgid "Warteliste: {veranstaltung}"
 msgstr ""
 
-#: includes/class-mailer.php:421
+#: includes/class-mailer.php:487
 msgid "wir haben die Anmeldung für {kind} erhalten. Alle Plätze sind vergeben, deshalb steht die Anmeldung auf der Warteliste."
 msgstr ""
 
-#: includes/class-mailer.php:423
+#: includes/class-mailer.php:489
 msgid "Wird ein Platz frei, bekommst du eine weitere E-Mail. Bis dahin ist nichts zu bezahlen und du musst nichts tun."
 msgstr ""
 
-#: includes/class-mailer.php:427
+#: includes/class-mailer.php:493
 msgid "Anmeldung bestätigt: {veranstaltung}"
 msgstr ""
 
-#: includes/class-mailer.php:429
+#: includes/class-mailer.php:495
 msgid "{nachgerueckt}die Anmeldung für {kind} ist bestätigt."
 msgstr ""
 
-#: includes/class-mailer.php:434
+#: includes/class-mailer.php:500
 msgid "Zahlung erhalten: {veranstaltung}"
 msgstr ""
 
-#: includes/class-mailer.php:436
+#: includes/class-mailer.php:502
 msgid "der Teilnahmebeitrag für {kind} ist bei uns angekommen. Vielen Dank!"
 msgstr ""
 
-#: includes/class-mailer.php:440
+#: includes/class-mailer.php:506
 msgid "Änderung: {veranstaltung}"
 msgstr ""
 
-#: includes/class-mailer.php:442
+#: includes/class-mailer.php:508
 msgid "bei der Anmeldung für {kind} hat sich etwas geändert."
 msgstr ""
 
-#: includes/class-mailer.php:443
+#: includes/class-mailer.php:509
 msgid "Das ist jetzt der aktuelle Stand:"
 msgstr ""
 
-#: includes/class-mailer.php:447
+#: includes/class-mailer.php:513
 msgid "Stimmen eure Daten noch? {veranstaltung}"
 msgstr ""
 
-#: includes/class-mailer.php:449
+#: includes/class-mailer.php:515
 msgid "bald geht es los! Angemeldet: {kind}."
 msgstr ""
 
-#: includes/class-mailer.php:450
+#: includes/class-mailer.php:516
 msgid "Bitte schau kurz nach, ob eure Telefonnummern, die Adresse und die Notfallkontakte noch stimmen. So erreichen wir euch, wenn unterwegs etwas ist."
 msgstr ""
 
-#: includes/class-mailer.php:451
+#: includes/class-mailer.php:517
 msgid "Daten prüfen:"
 msgstr ""
 
-#: includes/class-mailer.php:452
+#: includes/class-mailer.php:518
 msgid "Dort lässt du dir mit einem Klick einen Code an diese E-Mail-Adresse schicken. Ohne den Code sieht niemand eure Daten."
 msgstr ""
 
-#: includes/class-mailer.php:453
+#: includes/class-mailer.php:519
 msgid "Hat sich etwas an der Gesundheit oder an Allergien geändert, oder kann jemand nicht mitkommen? Dann schreib uns bitte."
 msgstr ""
 
-#: includes/class-mailer.php:457
+#: includes/class-mailer.php:523
 msgid "Anmeldung storniert: {veranstaltung}"
 msgstr ""
 
-#: includes/class-mailer.php:459
+#: includes/class-mailer.php:525
 msgid "die Anmeldung für {kind} wurde storniert."
 msgstr ""
 
-#: includes/class-mailer.php:463
+#: includes/class-mailer.php:529
 msgid "Anmeldung abgelehnt: {veranstaltung}"
 msgstr ""
 
-#: includes/class-mailer.php:465
+#: includes/class-mailer.php:531
 msgid "leider können wir {kind} keinen Platz geben. Die Anmeldung ist abgelehnt, und es ist nichts zu bezahlen."
 msgstr ""
 
-#: includes/class-mailer.php:469
+#: includes/class-mailer.php:535
 msgid "Mitgliedschaft nicht bestätigt: {veranstaltung}"
 msgstr ""
 
-#: includes/class-mailer.php:471
+#: includes/class-mailer.php:537
 msgid "wir konnten die Mitgliedschaft von {kind} nicht bestätigen."
 msgstr ""
 
-#: includes/class-mailer.php:472
+#: includes/class-mailer.php:538
 msgid "Die Anmeldung bleibt bestehen, aber ohne die Vorteile für Mitglieder."
 msgstr ""
 
-#: includes/class-mailer.php:473
+#: includes/class-mailer.php:539
 msgid "Sobald der Platz bestätigt ist, bekommst du dafür eine eigene E-Mail. Erst dann ist etwas zu bezahlen."
 msgstr ""
 
-#: includes/class-mailer.php:474
+#: includes/class-mailer.php:540
 msgid "Das stimmt nicht, oder die Mitgliedsnummer war falsch? Dann melde dich bitte bei uns."
 msgstr ""
 
-#: includes/class-mailer.php:478
+#: includes/class-mailer.php:544
 msgid "Bitte bestätigen: Familiendaten zusammenführen"
 msgstr ""
 
-#: includes/class-mailer.php:480
+#: includes/class-mailer.php:546
 msgid "mit dieser E-Mail-Adresse wurde gerade eine Anmeldung abgeschickt. Zu der Adresse gibt es bei uns schon einen Eintrag. Wenn die Anmeldung von dir ist, kannst du beide Einträge hier zusammenführen:"
 msgstr ""
 
-#: includes/class-mailer.php:482
+#: includes/class-mailer.php:548
 msgid "Der Link gilt höchstens 14 Tage. Bitte leite ihn nicht weiter."
 msgstr ""
 
-#: includes/class-mailer.php:483
+#: includes/class-mailer.php:549
 msgid "Du hast dich nicht angemeldet? Dann ignoriere diese E-Mail. Es ändert sich nichts."
 msgstr ""
 
-#: includes/class-mailer.php:492
+#: includes/class-mailer.php:558
 msgid "Ein Vorgang konnte endgültig nicht zugestellt werden. Bitte in WordPress unter „Anmeldungen“ über die Referenz nachsehen und die Familie kontaktieren."
 msgstr ""
 
-#: includes/class-mailer.php:493
+#: includes/class-mailer.php:559
 msgid "Bei der Anmeldung treten wiederholt Fehler auf. WordPress versucht es automatisch weiter."
 msgstr ""
 
-#: includes/class-mailer.php:494
+#: includes/class-mailer.php:560
 msgid "Bereich: "
 msgstr ""
 
-#: includes/class-mailer.php:495
+#: includes/class-mailer.php:561
 msgid "Aktion: "
 msgstr ""
 
-#: includes/class-mailer.php:496
+#: includes/class-mailer.php:562
 msgid "HTTP-Code: "
 msgstr ""
 
-#: includes/class-mailer.php:497
+#: includes/class-mailer.php:563
 msgid "Fehler: "
 msgstr ""
 
-#: includes/class-mailer.php:498
+#: includes/class-mailer.php:564
 msgid "Referenz: "
 msgstr ""
 
-#: includes/class-mailer.php:499
+#: includes/class-mailer.php:565
 msgid "Fehler in Folge: "
 msgstr ""
 
-#: includes/class-mailer.php:501
+#: includes/class-mailer.php:567
 msgid "Anmeldung: Vorgang fehlgeschlagen"
 msgstr ""
 
-#: includes/class-mailer.php:501
+#: includes/class-mailer.php:567
 msgid "Anmeldung: wiederholte Störung"
 msgstr ""
 

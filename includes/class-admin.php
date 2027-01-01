@@ -310,6 +310,7 @@ final class Admin {
 			'pending'   => __( 'vorgemerkt', 'leiterrunde-anmeldung' ),
 			'active'    => __( 'bestätigt', 'leiterrunde-anmeldung' ),
 			'cancelled' => __( 'storniert', 'leiterrunde-anmeldung' ),
+			'deleted'   => __( 'in Nextcloud gelöscht', 'leiterrunde-anmeldung' ),
 			'failed'    => __( 'fehlgeschlagen, bitte Familie kontaktieren', 'leiterrunde-anmeldung' ),
 		);
 		$regs = Db::regs_all();

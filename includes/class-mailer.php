@@ -22,6 +22,11 @@ final class Mailer {
 	/** Hinweis am Ende aller E-Mails an Familien, vom Team in Nextcloud geändert. */
 	const FOOTER       = 'lranm_mail_footer';
 
+	/** Warum die letzte E-Mail nicht hinausging, für die Diagnose. */
+	private static string $error = '';
+	/** Nextcloud antwortet nicht oder der Versand klappt nicht: Prüf-Mails erst im nächsten Lauf weiter. */
+	private static bool $pause = false;
+
 	/** @throws \InvalidArgumentException Bei ungültigen Daten. */
 	public static function receive_footer( $v ): void {
 		if ( ! is_string( $v ) || strlen( $v ) > 10000 || ! mb_check_encoding( $v, 'UTF-8' ) ) {
@@ -40,13 +45,14 @@ final class Mailer {
 		foreach ( array( 'rejected', 'pending', 'waitlist', 'confirmed', 'cancelled', 'paid', 'changed', 'check', 'merge' ) as $type ) {
 			$row = Db::reg( $reg_id );
 			if ( $row && self::wanted( $type, $row ) && (int) $row['mail_next_at'] <= time() ) {
-				self::send_once( $type, $row );
+				'check' === $type ? self::send_check( $row ) : self::send_once( $type, $row );
 			}
 		}
 	}
 
 	/** Fällige Mails senden, neue Anmeldungen und Änderungen gleichermaßen. */
 	public static function dispatch_due( int $until ): void {
+		self::$pause = false;
 		foreach ( Db::regs_mail_due( time(), 50 ) as $row ) {
 			if ( time() > $until ) {
 				break;
@@ -56,7 +62,7 @@ final class Mailer {
 		foreach ( Family::enabled() ? Db::events() : array() as $event ) {
 			$from = Event::check_from( $event );
 			foreach ( null === $from ? array() : Db::regs_check_due( $event['remote_id'], $from, time(), 50 ) as $row ) {
-				if ( time() > $until ) {
+				if ( time() > $until || self::$pause ) {
 					return;
 				}
 				self::dispatch( $row['reg_id'] );
@@ -65,7 +71,7 @@ final class Mailer {
 	}
 
 	private static function wanted( string $type, array $row ): bool {
-		if ( 2 === (int) $row[ 'mail_' . $type ] ) {
+		if ( 2 === (int) $row[ 'mail_' . $type ] || 'deleted' === $row['status'] ) {
 			return false;
 		}
 		switch ( $type ) {
@@ -93,6 +99,59 @@ final class Mailer {
 		}
 	}
 
+	/** Stand aus Nextcloud holen. null, wenn es die Anmeldung dort nicht mehr gibt oder Nextcloud nicht antwortet. */
+	private static function current( array $row, bool $apply = true ): ?array {
+		if ( self::$pause ) {
+			return null;
+		}
+		$fresh       = Registrar::refresh( $row, $apply );
+		self::$pause = null === $fresh;
+		return $fresh && 'deleted' !== $fresh['status'] ? $fresh : null;
+	}
+
+	/**
+	 * „Stimmen eure Daten noch?“: höchstens eine je Familie und Veranstaltung, und nur, wenn Nextcloud
+	 * die Anmeldung gerade als bestätigt kennt.
+	 *
+	 * Ein Fehler beim Versand heißt nicht sicher, dass nichts ankam. Deshalb gilt sie schon vor dem
+	 * Versand als verschickt und wird nie wiederholt: Lieber fehlt eine Erinnerung, als dass sie mehrmals kommt.
+	 */
+	private static function send_check( array $row ): void {
+		$family = array_filter( Db::regs_by_event( $row['event_remote_id'] ), static fn( $r ) => mb_strtolower( $r['email'] ) === mb_strtolower( $row['email'] ) );
+		if ( array_filter( $family, static fn( $r ) => 0 !== (int) $r['mail_check'] ) ) {
+			Db::reg_claim( $row['reg_id'], 'mail_check', 0, 2 );
+			return;
+		}
+		$rows = array();
+		foreach ( $family as $r ) {
+			$r = self::wanted( 'check', $r ) ? self::current( $r ) : null;
+			if ( self::$pause ) {
+				return;
+			}
+			if ( $r && self::wanted( 'check', $r ) ) {
+				$rows[ $r['reg_id'] ] = $r;
+			}
+		}
+		// Wer die erste Zeile bekommt, verschickt; ein zweiter Lauf zur selben Zeit geht leer aus.
+		if ( ! $rows || ! Db::reg_claim( (string) array_key_first( $rows ), 'mail_check', 0, 2 ) ) {
+			return;
+		}
+		foreach ( $rows as $id => $r ) {
+			Db::reg_claim( (string) $id, 'mail_check', 0, 2 );
+		}
+		$event = Db::event( $row['event_remote_id'] );
+		if ( $event && self::send( 'check', array_values( $rows ), $event ) ) {
+			Diagnostics::success( 'mail' );
+			return;
+		}
+		self::$pause = true;
+		Diagnostics::failure( 'mail', 'mail_check', 0, self::failed(), $row['ref'] );
+	}
+
+	private static function failed(): string {
+		return 'wp_mail_failed' . ( '' !== self::$error ? ': ' . self::$error : '' );
+	}
+
 	private static function send_once( string $type, array $row ): void {
 		$column = 'mail_' . $type;
 		$id     = $row['reg_id'];
@@ -110,6 +169,13 @@ final class Mailer {
 			Db::reg_update( $id, array( $column => 0, 'change_from' => null ) );
 			return;
 		}
+		if ( 'changed' === $type ) {
+			// Alles andere haben die Änderungen aus Nextcloud schon gebracht, nur Löschungen stehen dort nicht.
+			$row = self::current( $row, false );
+			if ( ! $row || ! self::wanted( $type, $row ) ) {
+				return;
+			}
+		}
 		// Abgelaufene Reservierung eines abgebrochenen Prozesses freigeben.
 		if ( 1 === (int) $row[ $column ] && ! Db::reg_claim( $id, $column, 1, 0 ) ) {
 			return;
@@ -121,7 +187,7 @@ final class Mailer {
 		// Geschwister derselben Buchung mit gleichem Stand kommen in dieselbe Mail.
 		$rows = array( $row );
 		$others = 'merge' === $type ? array() : Db::regs_by_booking( $row['booking_id'] );
-		if ( in_array( $type, array( 'check', 'confirmed' ), true ) ) {
+		if ( 'confirmed' === $type ) {
 			// Eine Mail je Familie, auch bei getrennt angemeldeten Geschwistern.
 			$others = array_filter( Db::regs_by_event( $row['event_remote_id'] ), static fn( $r ) => mb_strtolower( $r['email'] ) === mb_strtolower( $row['email'] ) );
 		}
@@ -169,7 +235,7 @@ final class Mailer {
 			}
 			Db::reg_update( $r['reg_id'], $back );
 		}
-		Diagnostics::failure( $give ? 'lost' : 'mail', 'mail_' . $type, 0, $give ? 'gave_up' : 'wp_mail_failed', $row['ref'] );
+		Diagnostics::failure( $give ? 'lost' : 'mail', 'mail_' . $type, 0, $give ? 'gave_up' : self::failed(), $row['ref'] );
 	}
 
 	private static function send( string $type, array $rows, array $event ): bool {
@@ -515,7 +581,9 @@ final class Mailer {
 
 	/** @param array<string,string> $files Anhänge als Dateiname => Inhalt. */
 	private static function mail( string $to, string $subject, string $body, array $files = array() ): bool {
+		self::$error = '';
 		if ( ! is_email( $to ) ) {
+			self::$error = 'invalid address';
 			return false;
 		}
 		$headers = array( 'Content-Type: text/plain; charset=UTF-8' );
@@ -528,6 +596,10 @@ final class Mailer {
 		}
 		// wp_mail() nimmt nur Dateien. Sie liegen nur während des Versands im Ordner für temporäre Dateien.
 		$paths = array();
+		$fail  = static function ( $e ): void {
+			self::$error = is_wp_error( $e ) ? trim( (string) preg_replace( '/[\p{Cc}\s]+/u', ' ', wp_strip_all_tags( $e->get_error_message() ) ) ) : '';
+		};
+		add_action( 'wp_mail_failed', $fail );
 		try {
 			foreach ( $files as $name => $content ) {
 				$path           = get_temp_dir() . 'lranm-' . wp_generate_uuid4() . '.' . pathinfo( $name, PATHINFO_EXTENSION );
@@ -538,6 +610,7 @@ final class Mailer {
 			}
 			return (bool) wp_mail( $to, $subject, $body, $headers, $paths );
 		} finally {
+			remove_action( 'wp_mail_failed', $fail );
 			array_map( 'wp_delete_file', $paths );
 		}
 	}

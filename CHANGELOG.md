@@ -1,5 +1,16 @@
 # Änderungen
 
+## 3.20.1
+
+### Behoben
+
+- **„Stimmen eure Daten noch?“ kommt höchstens einmal:** Meldete der Mailversand der Website einen Fehler, schickte das Plugin die E-Mail bis zu achtmal, auch wenn sie schon angekommen war. Jetzt gibt es je Familie und Veranstaltung nur einen Versuch, auch bei getrennt angemeldeten Geschwistern. Wer sie vor dem Update vielleicht schon bekommen hat, bekommt keine weitere.
+- **Keine E-Mail zu gelöschten Anmeldungen:** Vor dieser E-Mail und vor „Änderung“ fragt die Website in Nextcloud nach, ob es die Anmeldung noch gibt, vor der ersten auch, ob sie noch bestätigt ist. Gelöschte stehen in der Übersicht als „in Nextcloud gelöscht“, werden nicht mehr abgefragt und lösen keine Störungsmeldung mehr aus.
+
+### Geändert
+
+- Klappt der Versand einer E-Mail nicht, nennen Diagnose und Störungsmeldung den Grund, den der Mailversand angibt, ohne E-Mail-Adressen.
+
 ## 3.20.0
 
 ### Neu

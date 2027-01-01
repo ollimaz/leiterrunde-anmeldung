@@ -269,6 +269,10 @@ final class Registrar {
 	public static function poll( array $row ): void {
 		$res    = Client::call( self::status_payload( $row ), true, 1 );
 		$status = $res['ok'] ? self::status( $res['data']['status'] ?? null ) : null;
+		if ( self::is_gone( $row, $res ) ) {
+			Db::reg_set_deleted( $row['reg_id'] );
+			return;
+		}
 		if ( null === $status ) {
 			$n = (int) $row['attempts'] + 1;
 			Db::reg_update( $row['reg_id'], array( 'attempts' => $n, 'next_run_at' => time() + self::backoff( $n ) ) );
@@ -276,6 +280,34 @@ final class Registrar {
 		}
 		Db::event_set_places( $row['event_remote_id'], $res['data'] );
 		Db::reg_update( $row['reg_id'], array( 'attempts' => 0, 'next_run_at' => time() + self::POLL_INTERVAL ) + self::remote_update( $row, $res['data'] ) );
+	}
+
+	/** In Nextcloud gelöscht? Bei der Veranstaltung nur, wenn Nextcloud sie vorher kannte. */
+	private static function is_gone( array $row, array $res ): bool {
+		return 'unknown registration' === $res['error']
+			|| ( 'unknown event' === $res['error'] && ( Db::event( $row['event_remote_id'] )['confirmed'] ?? 0 ) );
+	}
+
+	/**
+	 * Den Stand einer Anmeldung vor einer Mail nachsehen. null, wenn Nextcloud nicht antwortet.
+	 *
+	 * @param bool $apply false: nur nachsehen, ob es sie noch gibt.
+	 */
+	public static function refresh( array $row, bool $apply = true ): ?array {
+		$res = Client::call( self::status_payload( $row ), true, 1 );
+		if ( self::is_gone( $row, $res ) ) {
+			Db::reg_set_deleted( $row['reg_id'] );
+		} elseif ( 'unknown action' !== $res['error'] ) { // Ältere Apps kennen die Abfrage nicht.
+			$update = $res['ok'] ? self::remote_update( $row, $res['data'] ) : null;
+			if ( null === $update ) {
+				// Eine endgültige Absage betrifft nur diese Anmeldung: auslassen, statt alle anderen aufzuhalten.
+				return $res['ok'] || $res['transient'] ? null : array( 'status' => 'deleted' );
+			}
+			if ( $apply ) {
+				Db::reg_update( $row['reg_id'], $update );
+			}
+		}
+		return Db::reg( $row['reg_id'] );
 	}
 
 	/**
