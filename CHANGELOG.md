@@ -1,6 +1,6 @@
 # Änderungen
 
-## 3.23.1
+## 3.23.2
 
 ### Neu
 
@@ -12,6 +12,7 @@
 
 - **Veranstaltungsseite neu geordnet:** Oben stehen nur noch Wann und Wo, dann kommt der Flyer als Hauptsache. Anmeldung, Alter, Anmeldeschluss, Preise, Namen und die kleine Karte stehen daneben, auf dem Handy darunter. Die Preise sind jetzt eine gewöhnliche Angabe statt eines hervorgehobenen Kastens.
 - Flyer mit mehreren Seiten lassen sich auf dem Handy zur Seite wischen.
+- „Schon angemeldet?“ mit den Links zu euren Daten und zum Widerruf steht jetzt direkt bei der Anmeldung statt ganz unten.
 
 ### Behoben
 

@@ -80,7 +80,7 @@ In Nextcloud legt das Team je Veranstaltung unter **Einstellungen → Website un
 
 Seit 3.22.0 (mit App 0.0.56) nennt die Seite die Namen der **Leitung**. Im Team der Veranstaltung könnt ihr stattdessen „Leitung und ganzes Team“ oder „Keine Namen“ auswählen. Die Website bekommt nur die Namen und zeigt sie bis zum letzten Tag der Veranstaltung.
 
-Seit 3.23.1 (mit App 0.0.57) zeigt sie auch Adresse und **Karte**, wenn der Ort in Nextcloud unter „Orte“ auf der Karte liegt. Die Bilder der Karte kommen von [OpenStreetMap](https://www.openstreetmap.org/copyright) und laden erst nach einem Klick, weil der Dienst dabei die IP-Adresse erfährt. Die Karte selbst zeichnet das mitgelieferte [Leaflet](https://leafletjs.com) 1.9.4 (BSD-2-Clause). Schickt ein Sicherheits-Plugin den Header `Referrer-Policy: no-referrer`, bleibt die Karte trotzdem nutzbar.
+Seit 3.23.2 (mit App 0.0.57) zeigt sie auch Adresse und **Karte**, wenn der Ort in Nextcloud unter „Orte“ auf der Karte liegt. Die Bilder der Karte kommen von [OpenStreetMap](https://www.openstreetmap.org/copyright) und laden erst nach einem Klick, weil der Dienst dabei die IP-Adresse erfährt. Die Karte selbst zeichnet das mitgelieferte [Leaflet](https://leafletjs.com) 1.9.4 (BSD-2-Clause). Schickt ein Sicherheits-Plugin den Header `Referrer-Policy: no-referrer`, bleibt die Karte trotzdem nutzbar.
 
 Unter **Einstellungen → Anmeldung** lässt sich die Anmeldung über die Website ganz ausschalten. Die Veranstaltung bleibt dann sichtbar, nur ohne Formular.
 

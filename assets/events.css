@@ -160,12 +160,12 @@
 	.lranm-event .lranm-flyer:has(> a + a) { display: grid; grid-auto-flow: column; grid-auto-columns: 88%; gap: 0 .75rem; align-items: start; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; }
 	.lranm-event .lranm-flyer:has(> a + a) > a { grid-row: 1; margin: 0; scroll-snap-align: start; }
 	.lranm-event .lranm-flyer:has(> a + a) figcaption { grid-row: 2; grid-column: 1; }
-	.lranm-over { order: -1; }
+	.lranm-signup:has(> .lranm-over) { order: -1; }
 }
 @media (min-width: 60rem) {
 	.lranm-columns { grid-template-columns: minmax(0, 1fr) 23rem; grid-template-rows: auto auto 1fr; }
-	.lranm-columns > :is(.lranm-signup, .lranm-over, .lranm-details) { grid-column: 2; }
-	.lranm-columns > :is(.lranm-signup, .lranm-over) { grid-row: 1; }
+	.lranm-columns > :is(.lranm-signup, .lranm-details) { grid-column: 2; }
+	.lranm-columns > .lranm-signup { grid-row: 1; }
 	.lranm-columns > .lranm-details { grid-row: 2 / span 2; }
 	.lranm-columns > :is(.lranm-flyer, .lranm-about) { grid-column: 1; }
 	.lranm-columns > .lranm-flyer { grid-row: 1 / span 2; }
@@ -175,8 +175,13 @@
 	.lranm-columns.is-plain > .lranm-details { grid-column: 1; grid-row: 1; }
 	.is-plain .lranm-more-facts > div:first-child { padding-top: 0; border-top: 0; }
 }
-.lranm-own { display: flex; flex-wrap: wrap; gap: .4rem 1.25rem; margin-block: 2rem 0; }
-.lranm-own a { color: inherit; text-decoration: underline; text-underline-offset: .2em; }
+.lranm-own { margin-top: 1.25rem; font-size: 1rem; line-height: 1.45; }
+.lranm-event .lranm-own p { margin: 0 0 .15rem; font-weight: 600; }
+.lranm-event .lranm-own ul { margin: 0; padding: 0; list-style: none; }
+.lranm-event .lranm-own li { margin: 0; }
+.lranm-own a { display: inline-block; padding-block: .25rem; color: inherit !important; text-decoration: underline; text-decoration-color: var(--lranm-soft); text-underline-offset: .2em; }
+.lranm-own a:hover { text-decoration-color: var(--lranm-accent); }
+.lranm-own a:focus-visible { outline: 3px solid var(--lranm-accent); outline-offset: 3px; }
 
 /* Karte: auf der Veranstaltungsseite und als eigener Block. isolation hält Leaflets Ebenen unter Menüs des Themes. */
 .lranm-place { margin: 1.75rem 0 0; }

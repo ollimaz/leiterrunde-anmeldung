@@ -1401,6 +1401,7 @@ final class Lranm_Tests {
 		$two = Page::html( self::event_on( 52, 'Zwei Preise', $day, null, $fee( array( array( 'id' => 'member', 'label' => 'Mitglied <i>x</i>', 'price' => 140.0 ) ) ) ) );
 		self::ok( 1 === substr_count( $two, '165,00' ) && 1 === substr_count( $two, '140,00' ) && ! str_contains( $two, '<i>x' ) && ! str_contains( $two, 'lranm-prices' ), 'Mehrere Preise, nicht im Anmeldekasten' );
 		self::ok( strpos( $two, 'Jetzt anmelden' ) < strpos( $two, 'Eine Woche am See' ) && strpos( $two, 'Eine Woche am See' ) < strpos( $two, '140,00' ), 'Reihenfolge: Anmeldung, Text, Einzelheiten' );
+		self::ok( strpos( $two, 'Jetzt anmelden' ) < strpos( $two, 'Schon angemeldet?' ) && strpos( $two, 'Schon angemeldet?' ) < strpos( $two, 'Eine Woche am See' ), 'Schon angemeldet: direkt bei der Anmeldung' );
 		$old = Page::html( self::event_on( 50, 'Vorbei', '2020-01-01' ) );
 		self::ok( false !== strpos( $old, 'ist vorbei' ) && false === strpos( $old, 'Jetzt anmelden' ) && false === strpos( $old, 'data-lranm-api' ), 'Vergangene ohne Formular' );
 	}

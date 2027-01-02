@@ -334,21 +334,28 @@ final class Page {
 
 		// Reihenfolge wie auf dem Handy; auf breiten Seiten steht die Anmeldung mit den Einzelheiten rechts.
 		$html  = '<div class="lranm-event alignwide"><dl class="lranm-facts">' . $top . '</dl><div class="lranm-columns' . ( $plain ? ' is-plain' : '' ) . '">' . $flyer;
-		$html .= $over || $none
+		$html .= '<div class="lranm-signup">' . ( $over || $none
 			? '<p class="lranm-over">' . esc_html( $over ? __( 'Diese Veranstaltung ist vorbei.', 'leiterrunde-anmeldung' ) : Controller::closed_text( $event ) ) . '</p>'
-			: '<div class="lranm-signup" id="anmeldung">' . Form::shortcode( array( 'event' => $event['remote_id'], 'compact' => true ) ) . '</div>';
+			: '<div id="anmeldung">' . Form::shortcode( array( 'event' => $event['remote_id'], 'compact' => true ) ) . '</div>' )
+			. self::own( $event, $over, $none ) . '</div>';
 		$html .= ( '' !== trim( $about ) ? '<div class="lranm-about">' . $about . '</div>' : '' )
 			. ( '' !== $more ? '<div class="lranm-details">' . $more . '</div>' : '' ) . '</div>';
-		$own  = array();
-		$over = $over || ( $none && ! Db::regs_by_event( $event['remote_id'] ) ); // Wer sich vorher angemeldet hat, braucht die Links weiter.
-		if ( ! $over && Family::enabled() ) {
-			$own[] = '<a href="' . esc_url( Family::url() ) . '">' . esc_html__( 'Eure Daten ansehen und ändern', 'leiterrunde-anmeldung' ) . '</a>';
+		return $html . '<p class="lranm-all"><a href="' . esc_url( self::list_url() ) . '">' . esc_html__( 'Alle Veranstaltungen', 'leiterrunde-anmeldung' ) . '</a></p></div>';
+	}
+
+	/** Links für schon angemeldete Familien, direkt unter der Anmeldung. */
+	private static function own( array $event, bool $over, bool $none ): string {
+		if ( $over || ( $none && ! Db::regs_by_event( $event['remote_id'] ) ) ) {
+			return ''; // Wer sich vorher angemeldet hat, braucht die Links weiter.
 		}
-		if ( ! $over && '' !== Withdrawal::label() ) {
-			$own[] = Withdrawal::link( $event['remote_id'] );
+		$links = array();
+		if ( Family::enabled() ) {
+			$links[] = '<a href="' . esc_url( Family::url() ) . '">' . esc_html__( 'Eure Daten ansehen und ändern', 'leiterrunde-anmeldung' ) . '</a>';
 		}
-		$own = $own ? '<p class="lranm-own"><span>' . esc_html__( 'Schon angemeldet?', 'leiterrunde-anmeldung' ) . '</span> ' . implode( ' ', $own ) . '</p>' : '';
-		return $html . $own . '<p class="lranm-all"><a href="' . esc_url( self::list_url() ) . '">' . esc_html__( 'Alle Veranstaltungen', 'leiterrunde-anmeldung' ) . '</a></p></div>';
+		if ( '' !== Withdrawal::label() ) {
+			$links[] = Withdrawal::link( $event['remote_id'] );
+		}
+		return $links ? '<div class="lranm-own"><p>' . esc_html__( 'Schon angemeldet?', 'leiterrunde-anmeldung' ) . '</p><ul><li>' . implode( '</li><li>', $links ) . '</li></ul></div>' : '';
 	}
 
 	private static function fact( string $label, string $html ): string {
