@@ -58,6 +58,12 @@
 .lranm-soon [data-lranm-opens]:empty { display: none; }
 .lranm ul.lranm-prices, .lranm ul.lranm-list, .lranm ul.lranm-events { margin: 0 0 1.25rem; padding: 0; list-style: none; }
 .lranm-prices li { display: flex; justify-content: space-between; gap: 1rem; margin: 0; padding: .55rem 0; border-bottom: 1px solid var(--lranm-line); }
+.lranm-prices li { align-items: baseline; }
+/* Ist es eng, rutscht der neue Preis unter den durchgestrichenen. */
+:is(b, strong, span):has(> .lranm-was) { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 .5em; white-space: nowrap; }
+@media (max-width: 30rem) { .lranm-choice > b:has(> .lranm-was) { flex-direction: column; align-items: flex-end; } }
+.lranm-was { color: var(--lranm-soft); font-weight: 400; text-decoration: line-through; }
+.lranm-saving { display: block; color: var(--lranm-accent); font-size: .9rem; font-weight: 600; }
 .lranm-events li { margin: 0 0 .75rem; }
 .lranm-events a { display: grid; padding: 1rem 1.15rem; border: 1px solid var(--lranm-line); border-radius: 14px; color: inherit; text-decoration: none; }
 .lranm-events a:hover { border-color: var(--lranm-accent); }

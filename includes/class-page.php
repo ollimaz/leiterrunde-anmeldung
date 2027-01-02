@@ -369,8 +369,8 @@ final class Page {
 			return (float) $event['fee'] > 0 ? self::fact( __( 'Teilnahmebeitrag', 'leiterrunde-anmeldung' ), esc_html( Ticket::money( (float) $event['fee'] ) ) ) : '';
 		}
 		$rows = '';
-		foreach ( $tickets as $t ) {
-			$rows .= '<li><span>' . esc_html( $t['label'] ) . '</span> <span>' . esc_html( Ticket::money( $t['price'] ) ) . '</span></li>';
+		foreach ( $tickets as $id => $t ) {
+			$rows .= '<li><span>' . esc_html( $t['label'] ) . ' ' . Ticket::saving_html( $event, $id ) . '</span> <span>' . Ticket::price_html( $event, $id ) . '</span></li>';
 		}
 		return self::fact( __( 'Teilnahmebeitrag', 'leiterrunde-anmeldung' ), '<ul class="lranm-costs">' . $rows . '</ul>' );
 	}

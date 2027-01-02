@@ -573,7 +573,7 @@ final class Lranm_Tests {
 		self::ok( isset( ( (array) $bad->get_data()['errors'] )['member_number'] ), 'Fehler am Feld' );
 		self::same( array( 'action' => 'member_check', 'member' => array( 'number' => '1', 'first_name' => 'Emma', 'last_name' => 'Mustermann', 'birthdate' => '2014-03-02' ) ), self::calls( 'member_check' )[0]['body'], 'Prüfanfrage' );
 		$r = self::fill( array( 'member' => 'own', 'member_number' => ' 4711 ' ) );
-		self::ok( false !== strpos( $r->get_data()['html'], '15,00 €' ), 'Mitgliederpreis in der Übersicht' );
+		self::ok( str_contains( $r->get_data()['html'], '25,00 €</del> 15,00 €' ), 'Mitgliederpreis in der Übersicht neben dem regulären' );
 		self::age_flow();
 		$r   = self::browser( 'register', array() );
 		$reg = self::calls( 'registration' )[0]['body']['registration'];
@@ -1399,9 +1399,13 @@ final class Lranm_Tests {
 		$one = Page::html( self::event_on( 51, 'Ein Preis', $day, null, $fee( array() ) ) );
 		self::ok( 1 === substr_count( $one, '165,00' ) && str_contains( $one, '<dt>Teilnahmebeitrag</dt>' ), 'Ein Preis, einmal bei den Einzelheiten' );
 		$two = Page::html( self::event_on( 52, 'Zwei Preise', $day, null, $fee( array( array( 'id' => 'member', 'label' => 'Mitglied <i>x</i>', 'price' => 140.0 ) ) ) ) );
-		self::ok( 1 === substr_count( $two, '165,00' ) && 1 === substr_count( $two, '140,00' ) && ! str_contains( $two, '<i>x' ) && ! str_contains( $two, 'lranm-prices' ), 'Mehrere Preise, nicht im Anmeldekasten' );
+		self::ok( 1 === substr_count( $two, '<del' ) && 2 === substr_count( $two, '165,00' ) && 1 === substr_count( $two, '140,00' ) && str_contains( $two, '25 € günstiger' ) && ! str_contains( $two, '<i>x' ) && ! str_contains( $two, 'lranm-prices' ), 'Mehrere Preise, nicht im Anmeldekasten' );
 		self::ok( strpos( $two, 'Jetzt anmelden' ) < strpos( $two, 'Eine Woche am See' ) && strpos( $two, 'Eine Woche am See' ) < strpos( $two, '140,00' ), 'Reihenfolge: Anmeldung, Text, Einzelheiten' );
 		self::ok( strpos( $two, 'Jetzt anmelden' ) < strpos( $two, 'Schon angemeldet?' ) && strpos( $two, 'Schon angemeldet?' ) < strpos( $two, 'Eine Woche am See' ), 'Schon angemeldet: direkt bei der Anmeldung' );
+		$list = Page::html( self::event_on( 53, 'Ohne Ermäßigung', $day, null, $fee( array( array( 'id' => 't0a1b2c3d', 'label' => 'Tagesgast', 'price' => 40.0 ), array( 'id' => 'member', 'label' => '', 'price' => 165.0 ), array( 'id' => 'sibling', 'label' => '', 'price' => 180.0 ) ) ) ) );
+		self::ok( str_contains( $list, '40,00 €' ) && str_contains( $list, '180,00 €' ) && ! str_contains( $list, '<del' ) && ! str_contains( $list, 'günstiger' ), 'Keine Ersparnis bei Tagesgast, gleichem oder höherem Preis' );
+		$free = self::event_on( 54, 'Kostenlos für Mitglieder', $day, null, $fee( array( array( 'id' => 'member', 'label' => '', 'price' => 0.0 ), array( 'id' => 'sibling', 'label' => '', 'price' => 144.5 ) ) ) );
+		self::ok( str_contains( Ticket::price_html( $free, 'member' ), '165,00 €</del> kostenlos' ) && str_contains( Ticket::saving_html( $free, 'member' ), '165 € günstiger' ) && str_contains( Ticket::saving_html( $free, 'sibling' ), '20,50 € günstiger' ), 'Kostenlos und Centbeträge' );
 		$old = Page::html( self::event_on( 50, 'Vorbei', '2020-01-01' ) );
 		self::ok( false !== strpos( $old, 'ist vorbei' ) && false === strpos( $old, 'Jetzt anmelden' ) && false === strpos( $old, 'data-lranm-api' ), 'Vergangene ohne Formular' );
 	}

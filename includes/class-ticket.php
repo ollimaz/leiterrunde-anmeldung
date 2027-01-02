@@ -58,6 +58,38 @@ final class Ticket {
 		return $best;
 	}
 
+	/**
+	 * Was Mitglieder oder Geschwister gegenüber dem regulären Preis sparen, sonst 0.
+	 * Frei wählbare Tickets sind ein anderes Angebot und keine Ermäßigung.
+	 */
+	public static function saving( array $event, string $id ): float {
+		$all = self::all( $event );
+		if ( ! isset( $all[ $id ] ) || ! in_array( $id, array( self::SIBLING, self::MEMBER ), true ) ) {
+			return 0.0;
+		}
+		return max( 0.0, round( $all[ self::REGULAR ]['price'] - $all[ $id ]['price'], 2 ) );
+	}
+
+	/** Preis als HTML: bei einer Ermäßigung steht der reguläre Preis durchgestrichen davor. */
+	public static function price_html( array $event, string $id ): string {
+		$all = self::all( $event );
+		$new = esc_html( self::money( $all[ $id ]['price'] ) );
+		return self::saving( $event, $id ) > 0
+			? '<del class="lranm-was"><span class="lranm-sr">' . esc_html__( 'statt', 'leiterrunde-anmeldung' ) . ' </span>' . esc_html( self::money( $all[ self::REGULAR ]['price'] ) ) . '</del> ' . $new
+			: $new;
+	}
+
+	/** „20 € günstiger“ als HTML oder leer. */
+	public static function saving_html( array $event, string $id ): string {
+		$saving = self::saving( $event, $id );
+		if ( $saving <= 0 ) {
+			return '';
+		}
+		$amount = str_replace( ',00 ', ' ', self::money( $saving ) );
+		/* translators: %s: Betrag, zum Beispiel „20 €“ */
+		return '<small class="lranm-saving">' . esc_html( sprintf( __( '%s günstiger', 'leiterrunde-anmeldung' ), $amount ) ) . '</small>';
+	}
+
 	public static function money( float $price ): string {
 		return $price > 0 ? number_format( $price, 2, ',', '.' ) . ' €' : __( 'kostenlos', 'leiterrunde-anmeldung' );
 	}

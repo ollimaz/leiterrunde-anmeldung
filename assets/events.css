@@ -162,7 +162,7 @@
 .lranm-more-facts > div { padding-block: .7rem; border-top: 1px solid var(--lranm-line); }
 .lranm-more-facts > div:last-child { border-bottom: 1px solid var(--lranm-line); }
 .lranm-event .lranm-costs { margin: 0; padding: 0; list-style: none; }
-.lranm-event .lranm-costs li { display: flex; justify-content: space-between; gap: 1rem; margin: 0; padding: .1rem 0; }
+.lranm-event .lranm-costs li { display: flex; justify-content: space-between; gap: 1rem; align-items: baseline; margin: 0; padding: .1rem 0; }
 .lranm-costs span + span { white-space: nowrap; }
 .lranm-event .lranm-all { margin: 3rem 0 0 !important; }
 

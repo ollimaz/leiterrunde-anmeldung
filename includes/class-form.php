@@ -269,8 +269,8 @@ final class Form {
 		// Auf der Veranstaltungsseite stehen die Preise bei den Einzelheiten.
 		if ( ! $short && 'closed' !== $state && ( count( $tickets ) > 1 || $tickets[ Ticket::REGULAR ]['price'] > 0 ) ) {
 			$html .= '<ul class="lranm-prices">';
-			foreach ( $tickets as $t ) {
-				$html .= '<li><span>' . esc_html( 1 === count( $tickets ) ? __( 'Teilnahmebeitrag', 'leiterrunde-anmeldung' ) : $t['label'] ) . '</span><strong>' . esc_html( Ticket::money( $t['price'] ) ) . '</strong></li>';
+			foreach ( $tickets as $id => $t ) {
+				$html .= '<li><span>' . esc_html( 1 === count( $tickets ) ? __( 'Teilnahmebeitrag', 'leiterrunde-anmeldung' ) : $t['label'] ) . ' ' . Ticket::saving_html( $e, $id ) . '</span><strong>' . Ticket::price_html( $e, $id ) . '</strong></li>';
 			}
 			$html .= '</ul>';
 		}
@@ -372,7 +372,7 @@ final class Form {
 		$name  = $p['child']['first_name'];
 		$o     = Event::options( $e );
 		$all   = Ticket::all( $e );
-		$money = static fn( string $id ): string => $all[ Ticket::REGULAR ]['price'] > 0 || $all[ $id ]['price'] > 0 ? Ticket::money( $all[ $id ]['price'] ) : '';
+		$money = static fn( string $id ): string => $all[ Ticket::REGULAR ]['price'] > 0 || $all[ $id ]['price'] > 0 ? Ticket::price_html( $e, $id ) : '';
 		self::prefill( array( 'member' => $p['member'], 'member_number' => $p['number'], 'membership_group' => $p['group'], 'ticket' => $p['choice'] ) );
 
 		$html = '';
@@ -524,7 +524,7 @@ final class Form {
 				$note[] = __( 'Mitgliedschaft wird geprüft', 'leiterrunde-anmeldung' );
 			}
 			$html .= '<li><div><strong>' . esc_html( Registrar::child_name( $p['child'] ) ) . '</strong><span>' . esc_html( implode( ' · ', $note ) ) . '</span></div>'
-				. ( $paid ? '<b>' . esc_html( Ticket::money( $tickets[ $i ]['price'] ) ) . '</b>' : '' ) . '<div class="lranm-row-actions">'
+				. ( $paid ? '<b>' . Ticket::price_html( $e, $tickets[ $i ]['id'] ) . '</b>' : '' ) . '<div class="lranm-row-actions">'
 				. ( $editable ? self::move( 'edit', __( 'Ändern', 'leiterrunde-anmeldung' ), $i, $p['child']['first_name'] ) : '' )
 				. ( $i > 0 ? self::move( 'remove', __( 'Entfernen', 'leiterrunde-anmeldung' ), $i, $p['child']['first_name'] ) : '' ) . '</div></li>';
 		}
@@ -539,7 +539,7 @@ final class Form {
 		if ( count( $flow->data['persons'] ) < Controller::MAX_PERSONS ) {
 			$sibling = Ticket::all( $e )[ Ticket::SIBLING ] ?? null;
 			$html   .= '<form method="post" data-lranm-step="add"><input type="hidden" name="lranm_action" value="add"><button type="submit" class="lranm-add">' . esc_html__( 'Geschwisterkind hinzufügen', 'leiterrunde-anmeldung' )
-				. ( $sibling ? ' <span>' . esc_html( Ticket::money( $sibling['price'] ) ) . '</span>' : '' ) . '</button></form>';
+				. ( $sibling ? ' <span>' . Ticket::price_html( $e, Ticket::SIBLING ) . '</span>' : '' ) . '</button></form>';
 		}
 		$g     = $flow->data['guardian'];
 		$html .= '<ul class="lranm-list">' . self::summary_row( $g['name'], $g['email'], 'contact', __( 'Kontakt', 'leiterrunde-anmeldung' ) );
@@ -698,11 +698,12 @@ final class Form {
 	}
 
 	/** Antwortkarte. */
+	/** @param string $hint Fertiges HTML, zum Beispiel aus Ticket::price_html(). */
 	private static function choice( string $name, string $value, string $label, string $hint = '', bool $fallback = false ): string {
 		$current = is_scalar( self::$values[ $name ] ?? null ) ? (string) self::$values[ $name ] : '';
 		$checked = $current === $value || ( $fallback && '' === $current );
 		return '<label class="lranm-choice"><input type="radio" name="' . esc_attr( $name ) . '" value="' . esc_attr( $value ) . '"' . checked( $checked, true, false ) . '><span>' . esc_html( $label ) . '</span>'
-			. ( '' !== $hint ? '<b>' . esc_html( $hint ) . '</b>' : '' ) . '</label>';
+			. ( '' !== $hint ? '<b>' . $hint . '</b>' : '' ) . '</label>';
 	}
 
 	public static function submit( string $label ): string {

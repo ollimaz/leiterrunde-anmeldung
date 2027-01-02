@@ -126,7 +126,7 @@ Eine Frage pro Bildschirm, mit „Zurück“ und Fortschrittsbalken:
 
 1. **Kind:** Vorname, Nachname, Geburtsdatum. Kennt Nextcloud die Familie, verschickt Nextcloud einen Code an die gespeicherte Adresse.
 2. **Code:** nur bei einem Treffer. Wer keinen Zugriff auf das Postfach hat, kann ohne Verifizierung weitermachen. Dann entscheidet Nextcloud wie bei einer unbekannten Familie.
-3. **Mitgliedschaft und Ticket:** nur wenn es Vorverkauf, einen Mitgliederpreis oder frei wählbare Tickets gibt.
+3. **Mitgliedschaft und Ticket:** nur wenn es Vorverkauf, einen Mitgliederpreis oder frei wählbare Tickets gibt. Mitglieder- und Geschwisterpreis stehen neben dem durchgestrichenen regulären Preis.
 4. **Fragen der Veranstaltung:** höchstens vier pro Bildschirm.
 5. **Kontakt, Adresse, Notfallkontakt:** Verifizierte Familien sehen nur Name und E-Mail; Nextcloud behält die übrigen gespeicherten Werte. Ihre gespeicherten Notfallkontakte erscheinen mit Name und den letzten beiden Ziffern der Nummer und lassen sich entfernen oder ergänzen (App ab 0.0.19). Die ganze Nummer verlässt Nextcloud nicht.
 6. **Übersicht:** Preise, Ändern, Geschwisterkind hinzufügen (bis zu 8 Personen), abschicken.

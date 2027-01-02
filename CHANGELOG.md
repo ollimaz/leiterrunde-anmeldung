@@ -1,5 +1,11 @@
 # Änderungen
 
+## 3.25.0
+
+### Geändert
+
+- **Ersparnis statt nur ein anderer Preis:** Beim Mitglieder- und beim Geschwisterpreis steht der reguläre Preis jetzt durchgestrichen vor dem neuen. In der Preisliste steht dazu, wie viel günstiger es ist, zum Beispiel „20 € günstiger“. Frei wählbare Tickets, etwa für Tagesgäste, zeigen weiter nur ihren Preis.
+
 ## 3.24.0
 
 ### Neu
