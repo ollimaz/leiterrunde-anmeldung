@@ -75,6 +75,9 @@ final class EventList {
 		} else {
 			$html .= '<p class="lranm-none">' . esc_html__( 'Gerade ist nichts geplant. Schau bald wieder vorbei.', 'leiterrunde-anmeldung' ) . '</p>';
 		}
+		if ( ! $tags && Page::is_list() ) {
+			$html .= Meetups::section();
+		}
 		if ( ! $with_past ) {
 			// Die Übersicht zeigt andere Veranstaltungen als eine Liste mit Schlagwort.
 			if ( ! $tags && ( $past || ( $limit && count( $next ) > $limit ) ) && ! Page::is_list() ) {

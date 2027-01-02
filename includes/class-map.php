@@ -97,7 +97,7 @@ final class Map {
 		return '<div class="lranm-event lranm-places">' . self::box( array_values( $places ) ) . '<ul class="lranm-places-list">' . $html . '</ul></div>';
 	}
 
-	private static function link( array $p, string $text ): string {
+	public static function link( array $p, string $text ): string {
 		$at = $p['lat'] . '/' . $p['lon'];
 		return '<a href="' . esc_url( 'https://www.openstreetmap.org/?mlat=' . $p['lat'] . '&mlon=' . $p['lon'] . '#map=16/' . $at ) . '" target="_blank" rel="noopener">' . esc_html( $text ) . '</a>';
 	}

@@ -91,6 +91,31 @@
 		}
 	} );
 
+	blocks.registerBlockType( 'leiterrunde-anmeldung/treffs', {
+		edit: function ( props ) {
+			return el( 'div', editor.useBlockProps(),
+				el( components.Placeholder, {
+					icon: 'update',
+					label: 'Regelmäßige Treffs',
+					instructions: 'Hier erscheinen eure regelmäßigen Treffs mit den nächsten Terminen. Ihr pflegt sie in Nextcloud unter „Regelmäßige Treffs“. Gibt es keine, bleibt dieser Bereich leer.'
+				}, el( components.TextControl, {
+					label: 'So viele der nächsten Termine (0 = keine)',
+					type: 'number',
+					min: 0,
+					max: 20,
+					value: props.attributes.count,
+					onChange: function ( value ) {
+						props.setAttributes( { count: Math.min( 20, Math.max( 0, parseInt( value, 10 ) || 0 ) ) } );
+					},
+					__nextHasNoMarginBottom: true
+				} ) )
+			);
+		},
+		save: function () {
+			return null;
+		}
+	} );
+
 	[ [ 'teilnahmebedingungen', 'Teilnahmebedingungen' ], [ 'datenschutz', 'Datenschutzerklärung' ] ].forEach( function ( page ) {
 		blocks.registerBlockType( 'leiterrunde-anmeldung/' + page[ 0 ], {
 			edit: function () {

@@ -36,6 +36,7 @@ final class Plugin {
 		Form::register();
 		EventList::register();
 		Map::register();
+		Meetups::register();
 		Terms::register();
 		Page::register();
 		Shortlink::register();

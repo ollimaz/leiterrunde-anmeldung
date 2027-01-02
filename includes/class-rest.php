@@ -131,6 +131,14 @@ final class Rest {
 				return self::response( array( 'error' => 'invalid field: ' . $e->getMessage() ), 422 );
 			}
 		}
+		if ( array_key_exists( 'meetups', $p ) ) { // App ab 0.0.60.
+			try {
+				Meetups::receive( $p['meetups'] );
+				return self::response( array( 'ok' => true, 'meetups' => true ), 200 );
+			} catch ( \InvalidArgumentException $e ) {
+				return self::response( array( 'error' => 'invalid field: ' . $e->getMessage() ), 422 );
+			}
+		}
 		try {
 			$event = Event::from_push( $p );
 		} catch ( \InvalidArgumentException $e ) {

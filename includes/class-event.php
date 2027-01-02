@@ -449,7 +449,7 @@ final class Event {
 		return max( $event['start_date'], $event['end_date'] ) < self::today();
 	}
 
-	private static function format( string $format, string $date ): string {
+	public static function format( string $format, string $date ): string {
 		return self::german_date( $format, ( new \DateTimeImmutable( $date . ' 12:00', wp_timezone() ) )->getTimestamp() );
 	}
 

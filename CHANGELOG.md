@@ -1,5 +1,12 @@
 # Änderungen
 
+## 3.24.0
+
+### Neu
+
+- **Regelmäßige Treffs:** Was immer wieder stattfindet und keine Anmeldung braucht, zum Beispiel eine wöchentliche Gruppe, steht jetzt mit Rhythmus, Uhrzeit, Ort und den nächsten Terminen auf der Website. Ihr pflegt die Treffs in Nextcloud, auch Pausen wie Ferien. Dafür braucht ihr die App ab 0.0.60.
+- Die Treffs erscheinen von selbst in der Übersicht aller Veranstaltungen. Mit dem Block „Regelmäßige Treffs“ oder `[leiterrunde_treffs]` zeigt ihr sie auch auf anderen Seiten, `termine="5"` sagt, wie viele der nächsten Termine dastehen.
+
 ## 3.23.2
 
 ### Neu

@@ -11,7 +11,7 @@
  * @package LeiterrundeAnmeldung
  */
 
-use LeiterrundeAnmeldung\{Admin, Changes, ClientIp, EventList, Family, Mailer, Page, Client, Controller, Crypto, Db, Diagnostics, Event, Flow, Flyer, Form, Input, Live, Map, Merge, Notices, OldAccount, Poller, Redactor, RateLimiter, Registrar, Settings, Shortlink, ShortlinkAdmin, Ticket, Withdrawal};
+use LeiterrundeAnmeldung\{Admin, Changes, ClientIp, EventList, Family, Mailer, Page, Client, Controller, Crypto, Db, Diagnostics, Event, Flow, Flyer, Form, Input, Live, Map, Meetups, Merge, Notices, OldAccount, Poller, Redactor, RateLimiter, Registrar, Settings, Shortlink, ShortlinkAdmin, Ticket, Withdrawal};
 
 if ( ! defined( 'WP_CLI' ) || ! WP_CLI ) {
 	exit;
@@ -51,7 +51,7 @@ final class Lranm_Tests {
 			self::$secret = (string) constant( 'LR_SHARED_SECRET' ); // Konstante hat Vorrang.
 		}
 		// Optionen nur im Speicher halten.
-		foreach ( array( Settings::OPTION, Settings::FEATURES, Changes::OPTION, Notices::OPTION, Diagnostics::OPTION, Diagnostics::COUNTS ) as $o ) {
+		foreach ( array( Settings::OPTION, Settings::FEATURES, Changes::OPTION, Notices::OPTION, Diagnostics::OPTION, Diagnostics::COUNTS, Meetups::OPTION ) as $o ) {
 			add_filter( "pre_option_$o", static fn() => self::$opts[ $o ] ?? array() );
 			add_filter( "pre_update_option_$o", static function ( $v, $old ) use ( $o ) {
 				self::$opts[ $o ] = $v;
@@ -2505,6 +2505,35 @@ final class Lranm_Tests {
 			self::same( 422, self::push( self::event_payload( array( 'place' => $bad ) ) )->get_status(), 'Ungültiger Ort abgelehnt' );
 		}
 		self::ok( in_array( 'event_place', self::push( self::event_payload() )->get_data()['features'], true ), 'Plugin nennt die Funktion' );
+	}
+
+	public static function test_meetups(): void {
+		$in    = static fn( int $n ) => gmdate( 'Y-m-d', strtotime( Event::today() ) + $n * DAY_IN_SECONDS );
+		$group = array(
+			'id' => 4, 'title' => 'Gruppenstunde <b>Minis</b>', 'description' => "Spiele\n\n<script>x</script>", 'freq' => 'weekly', 'start_date' => '2027-01-07', 'start_time' => '17:00', 'end_time' => '18:30',
+			'dates' => array( $in( -7 ), $in( 0 ), $in( 7 ), $in( 21 ), $in( 28 ) ), 'breaks' => array( array( 'from' => $in( 14 ), 'to' => $in( 14 ), 'note' => 'Ferien' ), array( 'from' => $in( 90 ), 'to' => $in( 95 ), 'note' => 'Später' ) ),
+			'location' => 'Pfarrheim', 'place' => array( 'address' => 'Weg 1', 'lat' => 51.5, 'lon' => 8 ), 'age_min' => 8, 'age_max' => 12, 'contact' => 'Anna Muster',
+		);
+		self::same( '', Meetups::shortcode(), 'Ohne Treffs leer' );
+		$res = self::push( array( 'meetups' => array( $group, array( 'id' => 5, 'title' => 'Zu Ende', 'dates' => array( $in( -7 ) ) ) + $group ) ) );
+		self::same( array( 200, true ), array( $res->get_status(), $res->get_data()['meetups'] ?? null ), 'Treffs angenommen' );
+		$html = Meetups::shortcode();
+		self::ok( str_contains( $html, 'Gruppenstunde &lt;b&gt;Minis&lt;/b&gt;' ) && ! str_contains( $html, '<script>' ), 'Text sicher ausgegeben' );
+		self::ok( str_contains( $html, 'Jeden Donnerstag, 17:00 bis 18:30 Uhr' ) && str_contains( $html, 'Pfarrheim, Weg 1' ) && str_contains( $html, '#map=16/51.5/8' ), 'Rhythmus, Ort und Karte' );
+		self::ok( str_contains( $html, '8 bis 12 Jahre · Fragen an Anna Muster' ), 'Alter und Kontakt' );
+		self::ok( 3 === substr_count( $html, '<time' ) && ! str_contains( $html, $in( -7 ) ) && str_contains( $html, 'datetime="' . $in( 0 ) ), 'Die nächsten drei Termine ab heute' );
+		self::ok( str_contains( $html, '(Ferien)' ) && ! str_contains( $html, 'Später' ), 'Nur die nahe Pause' );
+		self::ok( ! str_contains( $html, 'Zu Ende' ), 'Beendete Treffs fallen weg' );
+		self::same( 1, substr_count( Meetups::shortcode( array( 'termine' => '1' ) ), '<time' ), 'Zahl der Termine' );
+		$text = static fn( string $freq, string $day ) => Meetups::rhythm( array( 'freq' => $freq, 'start_date' => $day ) );
+		self::same( array( 'Jeden letzten Dienstag im Monat', 'Jeden 2. Dienstag im Monat', 'Alle zwei Wochen am Montag', 'Am 15. jedes Monats', 'Jedes Jahr am 6. Januar' ),
+			array( $text( 'monthly_last', '2027-01-26' ), $text( 'monthly_pos', '2027-01-12' ), $text( 'biweekly', '2027-01-04' ), $text( 'monthly_day', '2027-01-15' ), $text( 'yearly', '2027-01-06' ) ), 'Rhythmus in Worten' );
+		foreach ( array( 'x', array( 'x' ), array( array( 'dates' => array( '2027-02-30' ) ) + $group ), array( array( 'start_time' => '25:00' ) + $group ), array( array( 'place' => array( 'lat' => 91, 'lon' => 8 ) ) + $group ), array( array( 'age_min' => '8' ) + $group ), array( array( 'title' => null ) + $group ) ) as $bad ) {
+			self::same( 422, self::push( array( 'meetups' => $bad ) )->get_status(), 'Ungültige Treffs abgelehnt' );
+		}
+		self::same( $html, Meetups::shortcode(), 'Danach steht die alte Liste noch da' );
+		self::push( array( 'meetups' => array() ) );
+		self::same( '', Meetups::shortcode(), 'Leere Liste entfernt alle' );
 	}
 
 	public static function test_31_no_registration(): void {

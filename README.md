@@ -60,6 +60,7 @@
    - `[leiterrunde_datenschutz]` zeigt genauso die Datenschutzerklärung aus Nextcloud (App ab 0.0.51), auch als Block. Die Seite am besten zusätzlich unter „Einstellungen → Datenschutz“ in WordPress auswählen.
    - `[leiterrunde_veranstaltungen]` listet alle kommenden Veranstaltungen, darunter ein Knopf zur Übersicht. `anzahl="3"` begrenzt die Liste, `vergangene="ja"` zeigt auch die vergangenen. `schlagwort="minis"` zeigt nur Veranstaltungen mit diesem Schlagwort, mehrere mit Komma getrennt.
    - `[leiterrunde_karte]` oder der Block „Veranstaltungen (Karte)“ zeigt die kommenden Veranstaltungen auf einer Karte, zum Beispiel auf der Startseite. `vergangene="ja"` zeigt auch, wo schon etwas war, `schlagwort="minis"` wählt aus. Liegt noch kein Ort auf der Karte, bleibt die Stelle leer.
+   - `[leiterrunde_treffs]` oder der Block „Regelmäßige Treffs“ zeigt, was sich wiederholt und keine Anmeldung braucht, mit den nächsten Terminen (`termine="5"`, sonst drei). In der Übersicht aller Veranstaltungen stehen die Treffs von selbst.
 
 ### Seiten der Veranstaltungen (seit 3.1.0)
 

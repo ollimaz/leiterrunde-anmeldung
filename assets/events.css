@@ -80,6 +80,17 @@
 .lranm-list-events .lranm-next img { grid-column: 3; grid-row: 1; width: 4rem !important; height: 4rem !important; margin: 0 !important; border-radius: 4px; object-fit: cover; }
 .lranm-none { padding: 1.35rem 1.5rem !important; border-radius: 6px; background: color-mix(in srgb, currentColor 6%, transparent); }
 
+/* Regelmäßige Treffs: Flächen wie bei den kommenden, aber ohne Datumsspalte. */
+.lranm-list-events > .lranm-meetups, .lranm-meetups-section > .lranm-meetups { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: .5rem; margin: 0 !important; padding: 0 !important; list-style: none; }
+.lranm-list-events .lranm-meetups li { margin: 0 !important; padding: 1.1rem 1rem; border-radius: 6px; background: color-mix(in srgb, currentColor 6%, transparent); }
+.lranm-list-events .lranm-meetups h3 { padding: 0; font-size: 1.2rem !important; font-weight: 700; line-height: 1.25 !important; overflow-wrap: anywhere; }
+.lranm-list-events .lranm-meetups p { margin-top: .35rem !important; font-size: 1rem; line-height: 1.45; overflow-wrap: anywhere; }
+.lranm-list-events .lranm-meetups .lranm-rhythm { color: var(--lranm-accent); font-weight: 700; }
+.lranm-list-events .lranm-meetups a { text-decoration: underline !important; text-underline-offset: .2em; }
+.lranm-list-events .lranm-meetup-break { font-weight: 700; }
+.lranm-list-events .lranm-meetups-section { margin-top: clamp(2.5rem, 6vw, 4rem) !important; }
+.lranm-list-events .lranm-meetups-section h2 { margin-bottom: .75rem !important; font-size: 1.5rem !important; font-weight: 600; letter-spacing: -.02em; }
+
 /* Vergangene: eine Zeile je Veranstaltung, nach Jahren getrennt. */
 .lranm-past { margin-top: clamp(3.5rem, 8vw, 6rem); }
 .lranm-list-events .lranm-past h2 { font-size: 1.5rem !important; font-weight: 600; letter-spacing: -.02em; }
