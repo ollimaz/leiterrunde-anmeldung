@@ -59,6 +59,7 @@
    - `[leiterrunde_teilnahmebedingungen]` zeigt die Teilnahmebedingungen aus Nextcloud (App ab 0.0.48). Es gibt auch den Block „Teilnahmebedingungen“. Ändert ihr den Text in Nextcloud, ändert er sich auf der Seite und im Formular.
    - `[leiterrunde_datenschutz]` zeigt genauso die Datenschutzerklärung aus Nextcloud (App ab 0.0.51), auch als Block. Die Seite am besten zusätzlich unter „Einstellungen → Datenschutz“ in WordPress auswählen.
    - `[leiterrunde_veranstaltungen]` listet alle kommenden Veranstaltungen, darunter ein Knopf zur Übersicht. `anzahl="3"` begrenzt die Liste, `vergangene="ja"` zeigt auch die vergangenen. `schlagwort="minis"` zeigt nur Veranstaltungen mit diesem Schlagwort, mehrere mit Komma getrennt.
+   - `[leiterrunde_karte]` oder der Block „Veranstaltungen (Karte)“ zeigt die kommenden Veranstaltungen auf einer Karte, zum Beispiel auf der Startseite. `vergangene="ja"` zeigt auch, wo schon etwas war, `schlagwort="minis"` wählt aus. Liegt noch kein Ort auf der Karte, bleibt die Stelle leer.
 
 ### Seiten der Veranstaltungen (seit 3.1.0)
 
@@ -78,6 +79,8 @@ In Nextcloud legt das Team je Veranstaltung unter **Einstellungen → Website un
 - **Nicht zeigen:** keine Seite, keine Liste, keine neue Anmeldung. Wer schon angemeldet ist, bekommt weiter seine E-Mails und behält die Familienseite.
 
 Seit 3.22.0 (mit App 0.0.56) nennt die Seite die Namen der **Leitung**. Im Team der Veranstaltung könnt ihr stattdessen „Leitung und ganzes Team“ oder „Keine Namen“ auswählen. Die Website bekommt nur die Namen und zeigt sie bis zum letzten Tag der Veranstaltung.
+
+Seit 3.23.0 (mit App 0.0.57) zeigt sie auch Adresse und **Karte**, wenn der Ort in Nextcloud unter „Orte“ auf der Karte liegt. Die Bilder der Karte kommen von [OpenStreetMap](https://www.openstreetmap.org/copyright) und laden erst nach einem Klick, weil der Dienst dabei die IP-Adresse erfährt. Die Karte selbst zeichnet das mitgelieferte [Leaflet](https://leafletjs.com) 1.9.4 (BSD-2-Clause). Schickt ein Sicherheits-Plugin den Header `Referrer-Policy: no-referrer`, bleibt die Karte trotzdem nutzbar.
 
 Unter **Einstellungen → Anmeldung** lässt sich die Anmeldung über die Website ganz ausschalten. Die Veranstaltung bleibt dann sichtbar, nur ohne Formular.
 

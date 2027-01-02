@@ -103,7 +103,7 @@ final class Event {
 
 	/** Anmeldestart, Pause, Ticketarten, Mitgliederprüfung und Alter. Fehlen bei älteren Nextcloud-Apps. */
 	private static function parse_options( array $p ): array {
-		$out = array( 'starts_at' => null, 'paused' => false, 'tickets' => array(), 'own_list' => false, 'groups' => array(), 'age_min' => null, 'age_max' => null, 'manual' => false, 'mail' => null, 'bank' => null, 'enabled' => true, 'web' => self::WEB_LIST, 'tags' => array(), 'consents' => null, 'team' => array( 'leaders' => array(), 'others' => array() ) );
+		$out = array( 'starts_at' => null, 'paused' => false, 'tickets' => array(), 'own_list' => false, 'groups' => array(), 'age_min' => null, 'age_max' => null, 'manual' => false, 'mail' => null, 'bank' => null, 'enabled' => true, 'web' => self::WEB_LIST, 'tags' => array(), 'consents' => null, 'team' => array( 'leaders' => array(), 'others' => array() ), 'place' => null );
 		$reg = $p['registration'] ?? array();
 		$at  = is_array( $reg ) ? ( $reg['starts_at'] ?? null ) : false;
 		if ( ( null !== $at && ( ! is_int( $at ) || $at < 0 ) ) || ! is_bool( $reg['paused'] ?? false ) || ! is_bool( $reg['enabled'] ?? true )
@@ -166,6 +166,7 @@ final class Event {
 		$out['web']  = $show;
 		$out['tags'] = self::tags( implode( ',', $tags ) );
 		$out['team'] = self::team( $p['team'] ?? null );
+		$out['place'] = self::place( $p['place'] ?? null );
 		return $out;
 	}
 
@@ -195,6 +196,22 @@ final class Event {
 			$out[ $k ] = array_values( array_filter( $out[ $k ], static fn( $n ) => '' !== $n ) );
 		}
 		return $out;
+	}
+
+	/** Adresse und Punkt auf der Karte. Die Notizen des Teams zum Ort bleiben in Nextcloud. */
+	private static function place( $v ): ?array {
+		if ( null === $v ) {
+			return null; // App vor 0.0.57 oder kein gespeicherter Ort.
+		}
+		$address = is_array( $v ) ? ( $v['address'] ?? '' ) : null;
+		$lat     = is_array( $v ) ? ( $v['lat'] ?? null ) : null;
+		$lon     = is_array( $v ) ? ( $v['lon'] ?? null ) : null;
+		$number  = static fn( $n, $max ) => ( is_int( $n ) || is_float( $n ) ) && abs( $n ) <= $max;
+		if ( ! is_string( $address ) || mb_strlen( $address ) > 255 || ! mb_check_encoding( $address, 'UTF-8' )
+			|| ( ( null !== $lat || null !== $lon ) && ( ! $number( $lat, 90 ) || ! $number( $lon, 180 ) ) ) ) {
+			throw new \InvalidArgumentException( 'place' );
+		}
+		return array( 'address' => sanitize_text_field( $address ), 'lat' => null === $lat ? null : (float) $lat, 'lon' => null === $lon ? null : (float) $lon );
 	}
 
 	/** Bankkonto dieser Veranstaltung, in Nextcloud ausgewählt. */
@@ -309,10 +326,10 @@ final class Event {
 		return self::is_visible( $event ) && array_intersect( self::options( $event )['tags'], $tags );
 	}
 
-	/** @return array{starts_at:?int,paused:bool,tickets:array,own_list:bool,groups:string[],age_min:?int,age_max:?int,manual:bool,mail:?array{subject:string,body:string},bank:?array{holder:string,iban:string,bic:string,bank:string},enabled:bool,web:string,tags:string[],consents:?array,team:array{leaders:string[],others:string[]}} */
+	/** @return array{starts_at:?int,paused:bool,tickets:array,own_list:bool,groups:string[],age_min:?int,age_max:?int,manual:bool,mail:?array{subject:string,body:string},bank:?array{holder:string,iban:string,bic:string,bank:string},enabled:bool,web:string,tags:string[],consents:?array,team:array{leaders:string[],others:string[]},place:?array{address:string,lat:?float,lon:?float}} */
 	public static function options( array $event ): array {
 		$o = json_decode( (string) ( $event['options'] ?? '' ), true );
-		return ( is_array( $o ) ? $o : array() ) + array( 'starts_at' => null, 'paused' => false, 'tickets' => array(), 'own_list' => false, 'groups' => array(), 'age_min' => null, 'age_max' => null, 'manual' => false, 'mail' => null, 'bank' => null, 'enabled' => true, 'web' => self::WEB_LIST, 'tags' => array(), 'consents' => null, 'team' => array( 'leaders' => array(), 'others' => array() ) );
+		return ( is_array( $o ) ? $o : array() ) + array( 'starts_at' => null, 'paused' => false, 'tickets' => array(), 'own_list' => false, 'groups' => array(), 'age_min' => null, 'age_max' => null, 'manual' => false, 'mail' => null, 'bank' => null, 'enabled' => true, 'web' => self::WEB_LIST, 'tags' => array(), 'consents' => null, 'team' => array( 'leaders' => array(), 'others' => array() ), 'place' => null );
 	}
 
 	/**

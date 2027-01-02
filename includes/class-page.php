@@ -325,14 +325,15 @@ final class Page {
 		}
 		$html = '<div class="lranm-event alignwide"><dl class="lranm-facts">';
 		foreach ( $facts as $k => $v ) {
-			$html .= '<div><dt>' . esc_html( $k ) . '</dt><dd>' . esc_html( $v ) . '</dd></div>';
+			$more  = __( 'Wo', 'leiterrunde-anmeldung' ) === $k && '' !== Map::address( $event ) ? '<span class="lranm-place-address">' . esc_html( Map::address( $event ) ) . '</span>' : '';
+			$html .= '<div><dt>' . esc_html( $k ) . '</dt><dd>' . esc_html( $v ) . $more . '</dd></div>';
 		}
 		$html .= '</dl><div class="lranm-columns' . ( $over || $none ? ' is-over' : '' ) . '">';
 		$html .= $over || $none
 			? '<p class="lranm-over">' . esc_html( $over ? __( 'Diese Veranstaltung ist vorbei.', 'leiterrunde-anmeldung' ) : Controller::closed_text( $event ) ) . '</p>'
 			: '<div class="lranm-signup" id="anmeldung">' . Form::shortcode( array( 'event' => $event['remote_id'], 'compact' => true ) ) . '</div>';
 		$text  = '' !== trim( (string) $event['description'] ) ? wpautop( esc_html( $event['description'] ) ) : '';
-		$html .= '<div class="lranm-about">' . $text . $extra . Flyer::html( $event ) . '</div></div>';
+		$html .= '<div class="lranm-about">' . $text . $extra . Map::event( $event ) . Flyer::html( $event ) . '</div></div>';
 		$own  = array();
 		$over = $over || ( $none && ! Db::regs_by_event( $event['remote_id'] ) ); // Wer sich vorher angemeldet hat, braucht die Links weiter.
 		if ( ! $over && Family::enabled() ) {

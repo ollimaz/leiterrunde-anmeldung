@@ -1,5 +1,13 @@
 # Änderungen
 
+## 3.23.0
+
+### Neu
+
+- **Karte auf der Veranstaltungsseite:** Liegt der Ort in Nextcloud auf der Karte, zeigt die Seite Adresse und Karte. Dafür braucht ihr die App ab 0.0.57. Je Ort könnt ihr das dort ausschalten, eure Notizen zum Ort sendet Nextcloud nie.
+- **Karte für die Startseite:** Der Block „Veranstaltungen (Karte)“ oder `[leiterrunde_karte]` zeigt alle kommenden Veranstaltungen auf einer Karte, mit `vergangene="ja"` auch, wo schon etwas war.
+- Die Karte kommt von OpenStreetMap, ist kostenlos und lädt erst nach einem Klick, weil der Dienst dabei die IP-Adresse erfährt. Bitte nehmt das in eure Datenschutzerklärung auf.
+
 ## 3.22.0
 
 ### Neu

@@ -43,7 +43,7 @@ final class EventList {
 	 * @param string[] $tags Nur Veranstaltungen mit einem dieser Schlagwörter; leer: die allgemeine Liste.
 	 * @return array{0:array,1:array} [kommende und laufende, vergangene (neueste zuerst)]
 	 */
-	private static function split( array $tags ): array {
+	public static function split( array $tags ): array {
 		$next = array();
 		$past = array();
 		foreach ( Db::events() as $e ) {

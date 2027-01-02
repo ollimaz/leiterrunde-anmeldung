@@ -11,7 +11,7 @@
  * @package LeiterrundeAnmeldung
  */
 
-use LeiterrundeAnmeldung\{Admin, Changes, ClientIp, EventList, Family, Mailer, Page, Client, Controller, Crypto, Db, Diagnostics, Event, Flow, Flyer, Form, Input, Live, Merge, Notices, OldAccount, Poller, Redactor, RateLimiter, Registrar, Settings, Shortlink, ShortlinkAdmin, Ticket, Withdrawal};
+use LeiterrundeAnmeldung\{Admin, Changes, ClientIp, EventList, Family, Mailer, Page, Client, Controller, Crypto, Db, Diagnostics, Event, Flow, Flyer, Form, Input, Live, Map, Merge, Notices, OldAccount, Poller, Redactor, RateLimiter, Registrar, Settings, Shortlink, ShortlinkAdmin, Ticket, Withdrawal};
 
 if ( ! defined( 'WP_CLI' ) || ! WP_CLI ) {
 	exit;
@@ -2474,6 +2474,29 @@ final class Lranm_Tests {
 			self::same( 422, self::push( self::event_payload( array( 'team' => $bad ) ) )->get_status(), 'Ungültige Namen abgelehnt' );
 		}
 		self::ok( in_array( 'event_team', self::push( self::event_payload() )->get_data()['features'], true ), 'Plugin nennt die Funktion' );
+	}
+
+	public static function test_map(): void {
+		$day   = gmdate( 'Y-m-d', time() + 5 * DAY_IN_SECONDS );
+		$place = array( 'location' => 'Jugendhof "Nord"', 'place' => array( 'address' => 'Weg 1, 57368 Ort <b>x</b>', 'lat' => 51.5, 'lon' => 8 ) );
+		$e     = self::event_on( 1, 'Lager', $day, null, $place );
+		$page  = Page::html( $e );
+		self::ok( str_contains( $page, '<span class="lranm-place-address">Weg 1, 57368 Ort x</span>' ) && str_contains( $page, '#map=16/51.5/8' ), 'Adresse und Karte auf der Seite' );
+		preg_match( '/data-lranm-places="([^"]*)"/', $page, $m );
+		self::same( 'Jugendhof "Nord"', json_decode( html_entity_decode( $m[1] ?? '', ENT_QUOTES ), true )[0]['name'] ?? null, 'Ort für die Karte, sicher im Attribut' );
+		self::ok( ! str_contains( $page, 'tile.openstreetmap.org' ) && ! preg_match( '/<(img|iframe|script|link)[^>]+openstreetmap/', $page ), 'Vor dem Klick lädt nichts von OpenStreetMap' );
+
+		$map = Map::shortcode();
+		self::ok( str_contains( $map, 'Lager</a>' ) && 1 === substr_count( $map, 'data-lranm-places' ), 'Karte für die Startseite' );
+		self::same( '', Map::shortcode( array( 'schlagwort' => 'gibtsnicht' ) ), 'Ohne passende Veranstaltung leer' );
+
+		self::event_on( 1, 'Lager', $day, null, array( 'place' => array( 'address' => 'Weg 1', 'lat' => null, 'lon' => null ) ) );
+		self::ok( ! str_contains( Page::html( Db::event( $e['remote_id'] ) ), 'data-lranm-places' ), 'Nur Adresse: keine Karte' );
+		self::ok( ! str_contains( Page::html( self::event_on( 1, 'Lager', $day ) ), 'lranm-place' ), 'Ältere App: wie bisher' );
+		foreach ( array( 'x', array( 'address' => 5 ), array( 'lat' => 51 ), array( 'lat' => 91, 'lon' => 8 ), array( 'lat' => '51', 'lon' => '8' ) ) as $bad ) {
+			self::same( 422, self::push( self::event_payload( array( 'place' => $bad ) ) )->get_status(), 'Ungültiger Ort abgelehnt' );
+		}
+		self::ok( in_array( 'event_place', self::push( self::event_payload() )->get_data()['features'], true ), 'Plugin nennt die Funktion' );
 	}
 
 	public static function test_31_no_registration(): void {

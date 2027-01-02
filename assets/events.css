@@ -149,3 +149,30 @@
 }
 .lranm-own { display: flex; flex-wrap: wrap; gap: .4rem 1.25rem; margin-block: 2rem 0; }
 .lranm-own a { color: inherit; text-decoration: underline; text-underline-offset: .2em; }
+
+/* Karte: auf der Veranstaltungsseite und als eigener Block. isolation hält Leaflets Ebenen unter Menüs des Themes. */
+.lranm-place { margin: 2rem 0 0; }
+.lranm-event .lranm-place h2 { margin: 0 0 .75rem; font-size: 1.35rem; line-height: 1.25; }
+.lranm-event .lranm-place-link { margin: .5rem 0 0; font-size: .95rem; }
+.lranm-event :is(.lranm-place-link a, .lranm-map-ask a, .lranm-places-list a) { color: inherit; text-decoration: underline; text-underline-offset: .2em; }
+.lranm-map { position: relative; isolation: isolate; display: grid; place-items: center; height: clamp(17rem, 45vw, 24rem); overflow: hidden; border-radius: 6px; background: color-mix(in srgb, currentColor 6%, transparent); }
+.lranm-map.is-shown { display: block; }
+.lranm-map-ask { max-width: 26rem; padding: 1.25rem; text-align: center; }
+.lranm-map-ask p { margin: .9rem 0 0; color: var(--lranm-soft); font-size: .9rem; line-height: 1.45; }
+.lranm-map-ask button { min-height: 2.9rem; padding: .6rem 1.4rem; border: 0; border-radius: 4px; background: var(--lranm-button); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.lranm-map-ask button:hover { filter: brightness(1.1); }
+.lranm-map-ask button:focus-visible, .lranm-map.is-shown:focus-visible { outline: 3px solid var(--lranm-accent); outline-offset: 3px; }
+.lranm-map-ask button[hidden] { display: none; }
+.lranm-map.is-shown { color: #222; }
+.lranm-map.is-shown a { color: #0b5c8e; }
+.lranm-map .leaflet-control-zoom a { color: #222; text-decoration: none; }
+.lranm-map .leaflet-popup-content { font-size: .95rem; line-height: 1.4; }
+.lranm-map .leaflet-popup-content > div { margin-top: .35rem; }
+.lranm-map img { max-width: none !important; margin: 0 !important; border-radius: 0; box-shadow: none; }
+.lranm-pin svg { display: block; width: 36px; height: 36px; fill: #b4480a; stroke: #fff; stroke-width: 1.2; filter: drop-shadow(0 1px 2px rgb(0 0 0 / .5)); }
+.lranm-pin circle { fill: #fff; stroke: none; }
+.lranm-place-address { display: block; font-size: 1rem; font-weight: 400; }
+
+.lranm-event :is(.lranm-places-list, .lranm-places-list ul) { margin: 0 !important; padding: 0; list-style: none; }
+.lranm-places > ul.lranm-places-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); gap: 1rem 2rem; padding-top: 1.25rem !important; }
+.lranm-places-list span { color: var(--lranm-soft); }

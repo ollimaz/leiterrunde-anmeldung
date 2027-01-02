@@ -62,6 +62,35 @@
 		}
 	} );
 
+	blocks.registerBlockType( 'leiterrunde-anmeldung/karte', {
+		edit: function ( props ) {
+			return el( 'div', editor.useBlockProps(),
+				el( components.Placeholder, {
+					icon: 'location-alt',
+					label: 'Veranstaltungen (Karte)',
+					instructions: 'Hier erscheint eine Karte mit den Orten der kommenden Veranstaltungen. Die Orte pflegt ihr in Nextcloud unter „Orte“. Liegt noch keiner auf der Karte, bleibt dieser Bereich leer.'
+				}, el( components.ToggleControl, {
+					label: 'Auch zeigen, wo schon etwas war',
+					checked: props.attributes.past,
+					onChange: function ( value ) {
+						props.setAttributes( { past: value } );
+					},
+					__nextHasNoMarginBottom: true
+				} ), el( components.TextControl, {
+					label: 'Nur mit Schlagwort (leer = alle aus der allgemeinen Liste)',
+					value: props.attributes.tag,
+					onChange: function ( value ) {
+						props.setAttributes( { tag: value } );
+					},
+					__nextHasNoMarginBottom: true
+				} ) )
+			);
+		},
+		save: function () {
+			return null;
+		}
+	} );
+
 	[ [ 'teilnahmebedingungen', 'Teilnahmebedingungen' ], [ 'datenschutz', 'Datenschutzerklärung' ] ].forEach( function ( page ) {
 		blocks.registerBlockType( 'leiterrunde-anmeldung/' + page[ 0 ], {
 			edit: function () {
