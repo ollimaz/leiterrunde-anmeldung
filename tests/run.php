@@ -1394,6 +1394,13 @@ final class Lranm_Tests {
 		$html = Page::html( Db::event( self::make_event() ), '<p>Extra</p>' );
 		self::ok( false !== strpos( $html, 'Jetzt anmelden' ) && false !== strpos( $html, 'Eine Woche am See' ) && false !== strpos( $html, '<p>Extra</p>' ), 'Anmeldung, Beschreibung und eigener Text' );
 		self::same( 1, substr_count( $html, 'Eine Woche am See' ), 'Beschreibung nur einmal' );
+		$fee = static fn( array $tickets ) => array( 'fee' => 165.0, 'tickets' => $tickets );
+		$day = gmdate( 'Y-m-d', time() + 5 * DAY_IN_SECONDS );
+		$one = Page::html( self::event_on( 51, 'Ein Preis', $day, null, $fee( array() ) ) );
+		self::ok( 1 === substr_count( $one, '165,00' ) && str_contains( $one, '<dt>Teilnahmebeitrag</dt>' ), 'Ein Preis, einmal bei den Einzelheiten' );
+		$two = Page::html( self::event_on( 52, 'Zwei Preise', $day, null, $fee( array( array( 'id' => 'member', 'label' => 'Mitglied <i>x</i>', 'price' => 140.0 ) ) ) ) );
+		self::ok( 1 === substr_count( $two, '165,00' ) && 1 === substr_count( $two, '140,00' ) && ! str_contains( $two, '<i>x' ) && ! str_contains( $two, 'lranm-prices' ), 'Mehrere Preise, nicht im Anmeldekasten' );
+		self::ok( strpos( $two, 'Jetzt anmelden' ) < strpos( $two, 'Eine Woche am See' ) && strpos( $two, 'Eine Woche am See' ) < strpos( $two, '140,00' ), 'Reihenfolge: Anmeldung, Text, Einzelheiten' );
 		$old = Page::html( self::event_on( 50, 'Vorbei', '2020-01-01' ) );
 		self::ok( false !== strpos( $old, 'ist vorbei' ) && false === strpos( $old, 'Jetzt anmelden' ) && false === strpos( $old, 'data-lranm-api' ), 'Vergangene ohne Formular' );
 	}

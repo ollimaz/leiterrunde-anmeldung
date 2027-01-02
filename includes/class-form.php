@@ -266,7 +266,8 @@ final class Form {
 		$html .= '</div>';
 
 		$tickets = Ticket::all( $e );
-		if ( 'closed' !== $state && ( count( $tickets ) > 1 || $tickets[ Ticket::REGULAR ]['price'] > 0 ) ) {
+		// Auf der Veranstaltungsseite stehen die Preise bei den Einzelheiten.
+		if ( ! $short && 'closed' !== $state && ( count( $tickets ) > 1 || $tickets[ Ticket::REGULAR ]['price'] > 0 ) ) {
 			$html .= '<ul class="lranm-prices">';
 			foreach ( $tickets as $t ) {
 				$html .= '<li><span>' . esc_html( 1 === count( $tickets ) ? __( 'Teilnahmebeitrag', 'leiterrunde-anmeldung' ) : $t['label'] ) . '</span><strong>' . esc_html( Ticket::money( $t['price'] ) ) . '</strong></li>';

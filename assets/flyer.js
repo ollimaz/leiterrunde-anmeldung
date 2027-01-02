@@ -23,13 +23,13 @@
 		canvas.height = Math.floor( viewport.height );
 		await page.render( { canvas, viewport } ).promise;
 
-		// Als Bild einsetzen, damit es sich wie jedes andere Bild verhält.
-		const blob = await new Promise( ( resolve ) => canvas.toBlob( resolve, 'image/jpeg', 0.9 ) );
+		// Als Bild einsetzen, damit es sich wie jedes andere Bild verhält. Als data:, weil manche
+		// Seiten blob: in ihrer Content-Security-Policy nicht erlauben.
 		const img = document.createElement( 'img' );
 		img.alt = alt;
 		img.width = canvas.width;
 		img.height = canvas.height;
-		img.src = URL.createObjectURL( blob );
+		img.src = canvas.toDataURL( 'image/jpeg', 0.9 );
 		await img.decode();
 		link.style.aspectRatio = '';
 		link.append( img );

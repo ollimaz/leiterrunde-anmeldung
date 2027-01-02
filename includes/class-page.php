@@ -299,41 +299,46 @@ final class Page {
 	public static function html( array $event, string $extra = '' ): string {
 		wp_enqueue_style( 'lranm-events' );
 		wp_enqueue_script( 'lranm-theme' );
-		$facts = array( __( 'Wann', 'leiterrunde-anmeldung' ) => Event::long_label( $event ) );
-		if ( '' !== $event['location'] ) {
-			$facts[ __( 'Wo', 'leiterrunde-anmeldung' ) ] = $event['location'];
-		}
-		if ( '' !== Event::age_label( $event ) ) {
-			$facts[ __( 'Alter', 'leiterrunde-anmeldung' ) ] = Event::age_label( $event );
-		}
 		$over  = Event::is_over( $event );
 		$state = Event::state( $event );
 		$none  = 'none' === $state;
-		if ( $none && ! $over && (float) $event['fee'] > 0 ) {
-			// Sonst stehen die Preise bei der Anmeldung.
-			$facts[ __( 'Teilnahmebeitrag', 'leiterrunde-anmeldung' ) ] = Ticket::money( (float) $event['fee'] );
+
+		// Oben nur das Wichtigste, der Rest steht ruhig neben dem Flyer.
+		$top = self::fact( __( 'Wann', 'leiterrunde-anmeldung' ), esc_html( Event::long_label( $event ) ) );
+		if ( '' !== $event['location'] ) {
+			$address = Map::address( $event );
+			$top    .= self::fact( __( 'Wo', 'leiterrunde-anmeldung' ), esc_html( $event['location'] ) . ( '' !== $address ? '<span class="lranm-place-address">' . esc_html( $address ) . '</span>' : '' ) );
+		}
+
+		$more = '';
+		if ( '' !== Event::age_label( $event ) ) {
+			$more .= self::fact( __( 'Alter', 'leiterrunde-anmeldung' ), esc_html( Event::age_label( $event ) ) );
 		}
 		if ( ! $over && '' !== $event['reg_deadline'] && ! in_array( $state, array( 'closed', 'none' ), true ) ) {
-			$facts[ __( 'Anmelden bis', 'leiterrunde-anmeldung' ) ] = Event::day_label( $event['reg_deadline'] );
+			$more .= self::fact( __( 'Anmelden bis', 'leiterrunde-anmeldung' ), esc_html( Event::day_label( $event['reg_deadline'] ) ) );
+		}
+		if ( ! $over && 'closed' !== $state ) {
+			$more .= self::prices( $event, $none );
 		}
 		// Nach der Veranstaltung braucht niemand mehr die Namen.
 		$team = $over ? array() : Event::options( $event )['team'];
 		foreach ( array( 'leaders' => __( 'Leitung', 'leiterrunde-anmeldung' ), 'others' => __( 'Team', 'leiterrunde-anmeldung' ) ) as $k => $label ) {
 			if ( ! empty( $team[ $k ] ) ) {
-				$facts[ $label ] = implode( ', ', $team[ $k ] );
+				$more .= self::fact( $label, esc_html( implode( ', ', $team[ $k ] ) ) );
 			}
 		}
-		$html = '<div class="lranm-event alignwide"><dl class="lranm-facts">';
-		foreach ( $facts as $k => $v ) {
-			$more  = __( 'Wo', 'leiterrunde-anmeldung' ) === $k && '' !== Map::address( $event ) ? '<span class="lranm-place-address">' . esc_html( Map::address( $event ) ) . '</span>' : '';
-			$html .= '<div><dt>' . esc_html( $k ) . '</dt><dd>' . esc_html( $v ) . $more . '</dd></div>';
-		}
-		$html .= '</dl><div class="lranm-columns' . ( $over || $none ? ' is-over' : '' ) . '">';
+		$more  = ( '' !== $more ? '<dl class="lranm-more-facts">' . $more . '</dl>' : '' ) . Map::event( $event );
+		$flyer = Flyer::html( $event );
+		$about = ( '' !== trim( (string) $event['description'] ) ? wpautop( esc_html( $event['description'] ) ) : '' ) . $extra;
+		$plain = '' === $flyer && '' === trim( $about );
+
+		// Reihenfolge wie auf dem Handy; auf breiten Seiten steht die Anmeldung mit den Einzelheiten rechts.
+		$html  = '<div class="lranm-event alignwide"><dl class="lranm-facts">' . $top . '</dl><div class="lranm-columns' . ( $plain ? ' is-plain' : '' ) . '">' . $flyer;
 		$html .= $over || $none
 			? '<p class="lranm-over">' . esc_html( $over ? __( 'Diese Veranstaltung ist vorbei.', 'leiterrunde-anmeldung' ) : Controller::closed_text( $event ) ) . '</p>'
 			: '<div class="lranm-signup" id="anmeldung">' . Form::shortcode( array( 'event' => $event['remote_id'], 'compact' => true ) ) . '</div>';
-		$text  = '' !== trim( (string) $event['description'] ) ? wpautop( esc_html( $event['description'] ) ) : '';
-		$html .= '<div class="lranm-about">' . $text . $extra . Map::event( $event ) . Flyer::html( $event ) . '</div></div>';
+		$html .= ( '' !== trim( $about ) ? '<div class="lranm-about">' . $about . '</div>' : '' )
+			. ( '' !== $more ? '<div class="lranm-details">' . $more . '</div>' : '' ) . '</div>';
 		$own  = array();
 		$over = $over || ( $none && ! Db::regs_by_event( $event['remote_id'] ) ); // Wer sich vorher angemeldet hat, braucht die Links weiter.
 		if ( ! $over && Family::enabled() ) {
@@ -344,5 +349,22 @@ final class Page {
 		}
 		$own = $own ? '<p class="lranm-own"><span>' . esc_html__( 'Schon angemeldet?', 'leiterrunde-anmeldung' ) . '</span> ' . implode( ' ', $own ) . '</p>' : '';
 		return $html . $own . '<p class="lranm-all"><a href="' . esc_url( self::list_url() ) . '">' . esc_html__( 'Alle Veranstaltungen', 'leiterrunde-anmeldung' ) . '</a></p></div>';
+	}
+
+	private static function fact( string $label, string $html ): string {
+		return '<div><dt>' . esc_html( $label ) . '</dt><dd>' . $html . '</dd></div>';
+	}
+
+	/** Preise als gewöhnliche Angabe. Ohne Anmeldung zählt nur der Beitrag selbst. */
+	private static function prices( array $event, bool $single ): string {
+		$tickets = Ticket::all( $event );
+		if ( $single || 1 === count( $tickets ) ) {
+			return (float) $event['fee'] > 0 ? self::fact( __( 'Teilnahmebeitrag', 'leiterrunde-anmeldung' ), esc_html( Ticket::money( (float) $event['fee'] ) ) ) : '';
+		}
+		$rows = '';
+		foreach ( $tickets as $t ) {
+			$rows .= '<li><span>' . esc_html( $t['label'] ) . '</span> <span>' . esc_html( Ticket::money( $t['price'] ) ) . '</span></li>';
+		}
+		return self::fact( __( 'Teilnahmebeitrag', 'leiterrunde-anmeldung' ), '<ul class="lranm-costs">' . $rows . '</ul>' );
 	}
 }

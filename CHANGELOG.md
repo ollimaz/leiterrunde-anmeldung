@@ -1,12 +1,21 @@
 # Änderungen
 
-## 3.23.0
+## 3.23.1
 
 ### Neu
 
 - **Karte auf der Veranstaltungsseite:** Liegt der Ort in Nextcloud auf der Karte, zeigt die Seite Adresse und Karte. Dafür braucht ihr die App ab 0.0.57. Je Ort könnt ihr das dort ausschalten, eure Notizen zum Ort sendet Nextcloud nie.
 - **Karte für die Startseite:** Der Block „Veranstaltungen (Karte)“ oder `[leiterrunde_karte]` zeigt alle kommenden Veranstaltungen auf einer Karte, mit `vergangene="ja"` auch, wo schon etwas war.
 - Die Karte kommt von OpenStreetMap, ist kostenlos und lädt erst nach einem Klick, weil der Dienst dabei die IP-Adresse erfährt. Bitte nehmt das in eure Datenschutzerklärung auf.
+
+### Geändert
+
+- **Veranstaltungsseite neu geordnet:** Oben stehen nur noch Wann und Wo, dann kommt der Flyer als Hauptsache. Anmeldung, Alter, Anmeldeschluss, Preise, Namen und die kleine Karte stehen daneben, auf dem Handy darunter. Die Preise sind jetzt eine gewöhnliche Angabe statt eines hervorgehobenen Kastens.
+- Flyer mit mehreren Seiten lassen sich auf dem Handy zur Seite wischen.
+
+### Behoben
+
+- Kann der Server die PDF nicht umwandeln, zeichnet der Browser den Flyer. Themes mit strenger Content-Security-Policy haben diese Bilder blockiert, zu sehen war nur der Link zur PDF.
 
 ## 3.22.0
 
